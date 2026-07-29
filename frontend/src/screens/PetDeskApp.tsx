@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react'
 import type { Appointment, Pet, Provider, Todo, User } from '../api/client'
 import { AppHeader, BottomNav, Field, PrimaryButton, Toggle, inputStyle, type TabId } from '../components/ui'
-import { colors, reminderTypes, todoColors } from '../theme'
+import { colors, reminderTypes, reminderProviderCategory, followUpReminders, locationRadii, todoColors, type ProviderSearchCategory } from '../theme'
 
 type Nav = {
   tab: TabId
@@ -672,23 +672,84 @@ export function YouTab({
 
 export function CreateTodoFlow({
   pets,
+  providers,
   initialPetId,
   onBack,
   onAddPet,
   onSaveStep1,
 }: {
   pets: Pet[]
+  providers: Provider[]
   initialPetId?: number
   onBack: () => void
   onAddPet: () => void
-  onSaveStep1: (draft: { petId: number; reminderType: string; name: string; color: string }) => void
+  onSaveStep1: (draft: {
+    petId: number
+    reminderType: string
+    name: string
+    color: string
+    providerId?: number
+    providerName?: string
+  }) => void
 }) {
   const [petId, setPetId] = useState(initialPetId || pets[0]?.id || 0)
-  const [reminderType, setReminderType] = useState(reminderTypes[0])
+  const [reminderType, setReminderType] = useState('')
   const [name, setName] = useState('')
   const [color, setColor] = useState(todoColors[1])
+  const [typeSheet, setTypeSheet] = useState(false)
+  const [providerSearch, setProviderSearch] = useState<ProviderSearchCategory | null>(null)
+  const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null)
 
   const pet = pets.find((p) => p.id === petId)
+
+  const applyType = (t: string) => {
+    setReminderType(t)
+    setName(`${t} for ${pet?.name || 'pet'}`)
+    setTypeSheet(false)
+    setSelectedProvider(null)
+    const cat = reminderProviderCategory[t]
+    if (cat) setProviderSearch(cat)
+  }
+
+  const continueNext = () => {
+    if (!petId || !reminderType) return
+    const needsProvider = Boolean(reminderProviderCategory[reminderType])
+    if (needsProvider && !selectedProvider) {
+      setProviderSearch(reminderProviderCategory[reminderType] || 'veterinarian')
+      return
+    }
+    onSaveStep1({
+      petId,
+      reminderType,
+      name: name || `${reminderType} for ${pet?.name}`,
+      color,
+      providerId: selectedProvider?.id,
+      providerName: selectedProvider?.name,
+    })
+  }
+
+  if (providerSearch) {
+    return (
+      <ProviderSearchScreen
+        category={providerSearch}
+        providers={providers}
+        initialQuery={
+          providerSearch === 'veterinarian'
+            ? 'veterinary'
+            : providerSearch === 'groomer'
+              ? 'Groomer'
+              : 'Boarder'
+        }
+        onBack={() => setProviderSearch(null)}
+        onSelect={(p) => {
+          setSelectedProvider(p)
+          setProviderSearch(null)
+          if (!name && reminderType) setName(`${reminderType} at ${p.name}`)
+          else if (reminderType) setName(`${reminderType} at ${p.name}`)
+        }}
+      />
+    )
+  }
 
   return (
     <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: colors.bg }}>
@@ -697,49 +758,328 @@ export function CreateTodoFlow({
         <h2 style={{ margin: '0 0 16px', fontSize: 24 }}>Create To Do</h2>
         <div style={{ display: 'flex', gap: 12, marginBottom: 18, overflowX: 'auto' }}>
           {pets.map((p) => (
-            <button key={p.id} type="button" onClick={() => { setPetId(p.id); if (!name) setName(`Book Appointment for ${p.name}`) }} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-              <div style={{ width: 64, height: 64, borderRadius: '50%', border: petId === p.id ? `3px solid ${colors.primary}` : '3px solid transparent', overflow: 'hidden', background: '#ede9fe' }}>
+            <button
+              key={p.id}
+              type="button"
+              onClick={() => {
+                setPetId(p.id)
+                if (reminderType) setName(`${reminderType} for ${p.name}`)
+              }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer' }}
+            >
+              <div
+                style={{
+                  width: 64,
+                  height: 64,
+                  borderRadius: '50%',
+                  border: petId === p.id ? `3px solid ${colors.primary}` : '3px solid transparent',
+                  overflow: 'hidden',
+                  background: '#ede9fe',
+                }}
+              >
                 {p.img ? <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🐾'}
               </div>
               <p style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 600 }}>{p.name}</p>
             </button>
           ))}
           <button type="button" onClick={onAddPet} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-            <div style={{ width: 64, height: 64, borderRadius: '50%', border: `2px solid ${colors.primary}`, display: 'grid', placeItems: 'center', color: colors.primary, fontWeight: 700, fontSize: 12 }}>Add Pet</div>
+            <div
+              style={{
+                width: 64,
+                height: 64,
+                borderRadius: '50%',
+                border: `2px solid ${colors.primary}`,
+                display: 'grid',
+                placeItems: 'center',
+                color: colors.primary,
+                fontWeight: 700,
+                fontSize: 12,
+              }}
+            >
+              Add Pet
+            </div>
           </button>
         </div>
+
         <Field label="Reminder type">
-          <select value={reminderType} onChange={(e) => { setReminderType(e.target.value); setName(`${e.target.value} for ${pet?.name || 'pet'}`) }} style={inputStyle}>
-            {reminderTypes.map((t) => <option key={t}>{t}</option>)}
-          </select>
+          <button type="button" onClick={() => setTypeSheet(true)} style={{ ...inputStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', color: reminderType ? '#111' : colors.muted, background: '#fff' }}>
+            <span>{reminderType || 'Select'}</span>
+            <span style={{ color: colors.muted }}>▾</span>
+          </button>
         </Field>
+
+        {selectedProvider && (
+          <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, background: colors.chip, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
+            <div>
+              <p style={{ margin: 0, fontSize: 12, color: colors.primary, fontWeight: 700 }}>Provider</p>
+              <p style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{selectedProvider.name}</p>
+              <p style={{ margin: '2px 0 0', fontSize: 12, color: colors.muted }}>{selectedProvider.address}</p>
+            </div>
+            <button type="button" onClick={() => setProviderSearch(reminderProviderCategory[reminderType] || 'veterinarian')} style={{ border: 'none', background: '#fff', borderRadius: 8, padding: '8px 10px', fontWeight: 700, color: colors.primary, cursor: 'pointer' }}>
+              Change
+            </button>
+          </div>
+        )}
+
         <Field label="Reminder name">
-          <input value={name || (pet ? `${reminderType} for ${pet.name}` : '')} onChange={(e) => setName(e.target.value)} style={inputStyle} />
+          <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} placeholder="e.g. Book Appointment for Teddy" />
         </Field>
         <p style={{ fontWeight: 600, marginBottom: 10 }}>Choose a color</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
           {todoColors.map((c) => (
-            <button key={c} type="button" onClick={() => setColor(c)} style={{ width: 36, height: 36, borderRadius: '50%', background: c, border: color === c ? '3px solid #111' : '3px solid transparent', cursor: 'pointer' }} />
+            <button
+              key={c}
+              type="button"
+              onClick={() => setColor(c)}
+              style={{ width: 36, height: 36, borderRadius: '50%', background: c, border: color === c ? '3px solid #111' : '3px solid transparent', cursor: 'pointer' }}
+            />
           ))}
         </div>
       </div>
       <div style={{ padding: 16 }}>
-        <PrimaryButton
-          disabled={!petId}
-          onClick={() =>
-            onSaveStep1({
-              petId,
-              reminderType,
-              name: name || `${reminderType} for ${pet?.name}`,
-              color,
-            })
-          }
-        >
+        <PrimaryButton disabled={!petId || !reminderType} onClick={continueNext}>
           Continue
         </PrimaryButton>
       </div>
+
+      {typeSheet && (
+        <BottomSheet title="" onClose={() => setTypeSheet(false)}>
+          <div style={{ maxHeight: 360, overflowY: 'auto' }}>
+            {reminderTypes.map((t) => (
+              <button key={t} type="button" onClick={() => applyType(t)} style={sheetRow}>
+                {t}
+                {reminderProviderCategory[t] ? <span style={{ color: colors.muted, fontSize: 11, fontWeight: 600 }}> · map search</span> : null}
+              </button>
+            ))}
+          </div>
+        </BottomSheet>
+      )}
     </div>
   )
+}
+
+export function ProviderSearchScreen({
+  category,
+  providers,
+  initialQuery,
+  onBack,
+  onSelect,
+}: {
+  category: ProviderSearchCategory
+  providers: Provider[]
+  initialQuery: string
+  onBack: () => void
+  onSelect: (p: Provider) => void
+}) {
+  const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined
+  const [query, setQuery] = useState(initialQuery)
+  const [radius, setRadius] = useState<(typeof locationRadii)[number]>('20 miles')
+  const [history, setHistory] = useState<string[]>(() => {
+    try {
+      return JSON.parse(localStorage.getItem('petdesk_provider_search_history') || '[]')
+    } catch {
+      return ['Groomer', 'veterinary']
+    }
+  })
+  const [suggested, setSuggested] = useState(['veterinary', 'animal hospital', 'grooming', 'boarder'])
+  const [searched, setSearched] = useState(false)
+  const [radiusSheet, setRadiusSheet] = useState(false)
+
+  const typedProviders = providers.filter((p) => p.type === category)
+  const results = typedProviders.filter((p) => {
+    if (!searched && !query) return true
+    const q = query.toLowerCase()
+    return (
+      p.name.toLowerCase().includes(q) ||
+      (p.address || '').toLowerCase().includes(q) ||
+      p.type.includes(q) ||
+      q.includes(p.type.slice(0, 4))
+    )
+  })
+
+  const runSearch = () => {
+    const next = [query.trim(), ...history.filter((h) => h.toLowerCase() !== query.trim().toLowerCase())].filter(Boolean).slice(0, 8)
+    setHistory(next)
+    localStorage.setItem('petdesk_provider_search_history', JSON.stringify(next))
+    setSearched(true)
+  }
+
+  const label =
+    category === 'veterinarian' ? 'Veterinarian' : category === 'groomer' ? 'Groomer' : 'Boarder'
+
+  return (
+    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#f3f4f6' }}>
+      <AppHeader title="" onBack={onBack} />
+      <div style={{ flex: 1, overflowY: 'auto', padding: '8px 16px 16px' }}>
+        <div style={{ position: 'relative', marginBottom: 10 }}>
+          <span style={{ position: 'absolute', left: 12, top: 12, color: colors.muted }}>🔍</span>
+          <input
+            value={query}
+            onChange={(e) => {
+              setQuery(e.target.value)
+              setSearched(false)
+            }}
+            onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+            placeholder={label}
+            style={{ ...inputStyle, paddingLeft: 36, paddingRight: 36 }}
+          />
+          {query && (
+            <button type="button" onClick={() => setQuery('')} style={{ position: 'absolute', right: 10, top: 10, border: 'none', background: 'none', color: colors.muted, cursor: 'pointer', fontSize: 16 }}>
+              ✕
+            </button>
+          )}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => setRadiusSheet(true)}
+          style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, cursor: 'pointer' }}
+        >
+          <span>📍</span>
+          <span style={{ flex: 1, textAlign: 'left', fontWeight: 600 }}>My location ({radius})</span>
+        </button>
+
+        {/* Map preview */}
+        <div style={{ borderRadius: 14, overflow: 'hidden', marginBottom: 16, border: `1px solid ${colors.border}`, background: '#fff' }}>
+          {mapsKey ? (
+            <iframe
+              title="Near me map"
+              src={`https://www.google.com/maps/embed/v1/search?key=${mapsKey}&q=${encodeURIComponent(`${query || label} near me`)}&zoom=12`}
+              style={{ width: '100%', height: 160, border: 'none' }}
+            />
+          ) : (
+            <a
+              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${query || label} near me`)}`}
+              target="_blank"
+              rel="noreferrer"
+              style={{ display: 'block', padding: 16, background: 'linear-gradient(135deg,#4c1d95,#7c3aed)', color: '#fff', textDecoration: 'none' }}
+            >
+              <div style={{ fontSize: 22 }}>🗺️</div>
+              <strong>Open Google Maps near me</strong>
+              <p style={{ margin: '4px 0 0', fontSize: 12, opacity: 0.9 }}>
+                Set VITE_GOOGLE_MAPS_API_KEY for embedded Maps SDK / Embed API
+              </p>
+            </a>
+          )}
+        </div>
+
+        {!searched && (
+          <>
+            <p style={{ margin: '0 0 8px', color: colors.primary, fontWeight: 700, fontSize: 14 }}>History</p>
+            {history.map((h) => (
+              <div key={h} style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${colors.border}`, padding: '10px 0' }}>
+                <button type="button" onClick={() => { setQuery(h); setSearched(true) }} style={{ flex: 1, border: 'none', background: 'none', textAlign: 'left', color: colors.muted, cursor: 'pointer', fontSize: 15 }}>
+                  {h}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = history.filter((x) => x !== h)
+                    setHistory(next)
+                    localStorage.setItem('petdesk_provider_search_history', JSON.stringify(next))
+                  }}
+                  style={{ border: 'none', background: 'none', color: colors.muted, cursor: 'pointer' }}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            <p style={{ margin: '16px 0 8px', color: colors.primary, fontWeight: 700, fontSize: 14 }}>Suggested</p>
+            {suggested.map((s) => (
+              <div key={s} style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${colors.border}`, padding: '10px 0' }}>
+                <button type="button" onClick={() => { setQuery(s); setSearched(true) }} style={{ flex: 1, border: 'none', background: 'none', textAlign: 'left', color: colors.muted, cursor: 'pointer', fontSize: 15 }}>
+                  {s}
+                </button>
+                <button type="button" onClick={() => setSuggested((prev) => prev.filter((x) => x !== s))} style={{ border: 'none', background: 'none', color: colors.muted, cursor: 'pointer' }}>
+                  ✕
+                </button>
+              </div>
+            ))}
+          </>
+        )}
+
+        {searched && (
+          <div style={{ marginTop: 8 }}>
+            <p style={{ margin: '0 0 8px', fontWeight: 700 }}>{results.length} near you · {radius}</p>
+            {results.map((p) => (
+              <button
+                key={p.id}
+                type="button"
+                onClick={() => onSelect(p)}
+                style={{
+                  width: '100%',
+                  textAlign: 'left',
+                  border: `1px solid ${colors.border}`,
+                  borderRadius: 12,
+                  padding: 12,
+                  marginBottom: 8,
+                  background: '#fff',
+                  cursor: 'pointer',
+                  fontFamily: 'inherit',
+                }}
+              >
+                <strong>{p.name}</strong>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: colors.muted }}>{p.address}</p>
+                <p style={{ margin: '4px 0 0', fontSize: 12, color: colors.primary }}>{p.phone}</p>
+              </button>
+            ))}
+            {results.length === 0 && (
+              <p style={{ color: colors.muted, fontSize: 14 }}>No {label.toLowerCase()}s match. Try another term or open Maps.</p>
+            )}
+          </div>
+        )}
+      </div>
+
+      <div style={{ padding: 16, background: '#fff', borderTop: `1px solid ${colors.border}` }}>
+        <PrimaryButton onClick={runSearch}>Search</PrimaryButton>
+      </div>
+
+      {radiusSheet && (
+        <BottomSheet title="Search radius" onClose={() => setRadiusSheet(false)}>
+          {locationRadii.map((r) => (
+            <button
+              key={r}
+              type="button"
+              onClick={() => {
+                setRadius(r)
+                setRadiusSheet(false)
+              }}
+              style={sheetRow}
+            >
+              My location ({r})
+            </button>
+          ))}
+        </BottomSheet>
+      )}
+    </div>
+  )
+}
+
+function BottomSheet({ title, onClose, children }: { title?: string; onClose: () => void; children: React.ReactNode }) {
+  return (
+    <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }} onClick={onClose}>
+      <div
+        style={{ width: '100%', background: '#fff', borderRadius: '16px 16px 0 0', padding: '10px 0 20px', maxHeight: '70%' }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div style={{ width: 40, height: 4, borderRadius: 2, background: '#d1d5db', margin: '0 auto 12px' }} />
+        {title ? <p style={{ textAlign: 'center', color: colors.muted, fontSize: 13, margin: '0 16px 8px', lineHeight: 1.4 }}>{title}</p> : null}
+        {children}
+      </div>
+    </div>
+  )
+}
+
+const sheetRow: React.CSSProperties = {
+  width: '100%',
+  border: 'none',
+  borderBottom: `1px solid ${colors.border}`,
+  background: '#fff',
+  padding: '14px 20px',
+  textAlign: 'left',
+  fontSize: 16,
+  cursor: 'pointer',
+  fontFamily: 'inherit',
 }
 
 export function TodoDetailsScreen({
@@ -748,7 +1088,7 @@ export function TodoDetailsScreen({
   onBack,
   onSave,
 }: {
-  draft?: { petId: number; reminderType: string; name: string; color: string }
+  draft?: { petId: number; reminderType: string; name: string; color: string; providerId?: number; providerName?: string }
   existing?: Todo
   onBack: () => void
   onSave: (payload: FormData) => void
@@ -760,6 +1100,7 @@ export function TodoDetailsScreen({
   const [notes, setNotes] = useState(existing?.notes || '')
   const [sync, setSync] = useState(existing?.syncCalendar || false)
   const [photo, setPhoto] = useState<File | null>(null)
+  const [remindSheet, setRemindSheet] = useState(false)
   const fileRef = useRef<HTMLInputElement>(null)
 
   return (
@@ -767,6 +1108,12 @@ export function TodoDetailsScreen({
       <AppHeader title="To Do's" onBack={onBack} />
       <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
         <h2 style={{ margin: '0 0 16px', fontSize: 24 }}>Details</h2>
+        {draft?.providerName && (
+          <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, background: colors.chip }}>
+            <p style={{ margin: 0, fontSize: 12, color: colors.primary, fontWeight: 700 }}>Linked provider</p>
+            <p style={{ margin: '2px 0 0', fontWeight: 700 }}>{draft.providerName}</p>
+          </div>
+        )}
         <Field label="Select date">
           <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} style={inputStyle} />
         </Field>
@@ -774,13 +1121,10 @@ export function TodoDetailsScreen({
           <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} style={inputStyle} />
         </Field>
         <Field label="Remind me">
-          <select value={remindMe} onChange={(e) => setRemindMe(e.target.value)} style={inputStyle}>
-            <option value="">Select</option>
-            <option>At time of event</option>
-            <option>15 minutes before</option>
-            <option>1 hour before</option>
-            <option>1 day before</option>
-          </select>
+          <button type="button" onClick={() => setRemindSheet(true)} style={{ ...inputStyle, display: 'flex', justifyContent: 'space-between', cursor: 'pointer', color: remindMe ? '#111' : colors.muted }}>
+            <span>{remindMe || 'Select'}</span>
+            <span>▾</span>
+          </button>
         </Field>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
           <span style={{ fontWeight: 600 }}>Repeating?</span>
@@ -803,14 +1147,12 @@ export function TodoDetailsScreen({
         <PrimaryButton
           onClick={() => {
             const form = new FormData()
-            if (existing) {
-              // patch path handled by parent via JSON; still build form for create
-            }
             if (draft) {
               form.append('petId', String(draft.petId))
               form.append('reminderType', draft.reminderType)
               form.append('name', draft.name)
               form.append('color', draft.color)
+              if (draft.providerId) form.append('providerId', String(draft.providerId))
             }
             if (dueDate) form.append('dueDate', dueDate)
             if (dueTime) form.append('dueTime', dueTime)
@@ -825,6 +1167,24 @@ export function TodoDetailsScreen({
           Save
         </PrimaryButton>
       </div>
+
+      {remindSheet && (
+        <BottomSheet title="Create a follow-up reminder in case you miss the first one." onClose={() => setRemindSheet(false)}>
+          {followUpReminders.map((opt) => (
+            <button
+              key={opt}
+              type="button"
+              onClick={() => {
+                setRemindMe(opt === 'None' ? '' : opt)
+                setRemindSheet(false)
+              }}
+              style={sheetRow}
+            >
+              {opt}
+            </button>
+          ))}
+        </BottomSheet>
+      )}
     </div>
   )
 }

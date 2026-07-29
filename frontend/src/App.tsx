@@ -40,7 +40,7 @@ type Stack =
   | { name: 'tabs' }
   | { name: 'add-pet' }
   | { name: 'create-todo'; petId?: number }
-  | { name: 'todo-details'; draft?: { petId: number; reminderType: string; name: string; color: string }; todo?: Todo }
+  | { name: 'todo-details'; draft?: { petId: number; reminderType: string; name: string; color: string; providerId?: number; providerName?: string }; todo?: Todo }
   | { name: 'request-appt'; petId?: number }
   | { name: 'profile' }
   | { name: 'notifications' }
@@ -210,6 +210,7 @@ export default function App() {
       return (
         <CreateTodoFlow
           pets={pets}
+          providers={allProviders}
           initialPetId={stack.petId}
           onBack={() => setStack({ name: 'tabs' })}
           onAddPet={() => setStack({ name: 'add-pet' })}
