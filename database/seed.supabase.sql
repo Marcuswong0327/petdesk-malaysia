@@ -1,3 +1,6 @@
+-- PetDesk Malaysia — Supabase seed data
+-- Run after schema.supabase.sql in SQL Editor
+
 INSERT INTO providers (name, type, address, phone, lat, lng) VALUES
   ('Citivet Animal Clinic', 'veterinarian', '24 Jalan BP 6/13, Bandar Bukit Puchong', '012-873 1663', 2.9985, 101.6145),
   ('PetDesk Emergency KL', 'veterinarian', '12 Jalan Ampang, Kuala Lumpur', '+603-2110-8800', 3.1589, 101.7116),

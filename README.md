@@ -6,7 +6,7 @@ Enterprise-style prototype (reliability / scalability / maintainability):
 |-------|------|
 | `frontend/` | Purple PetDesk mobile UI + clinic inbox |
 | `backend/` | Express OLTP API, uploads, `x-user-id` auth header |
-| `database/` | SQLite local mirror + **Neon Postgres** schema |
+| `database/` | SQLite local mirror + **Supabase Postgres** schema |
 
 ## App flow (pet parent)
 
@@ -27,17 +27,21 @@ npm run dev
 
 Seed phone: `+60123456789` (or any new number to register).
 
-## Neon
+## Supabase
 
-1. Create a Neon project and copy `DATABASE_URL`  
-2. Apply SQL:
+1. Create a project at [supabase.com](https://supabase.com) (region close to Malaysia, e.g. Singapore if available).
+2. Open **SQL Editor** and run, in order:
+   - `database/schema.supabase.sql`
+   - `database/seed.supabase.sql`
+3. Copy the connection string from **Project Settings → Database**:
+   - Prefer the **URI** (direct) or **Session pooler** for Node.
+4. Put it in `.env` / `backend/.env`:
 
 ```bash
-psql "$DATABASE_URL" -f database/schema.postgres.sql
-psql "$DATABASE_URL" -f database/seed.postgres.sql
+DATABASE_URL=postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].pooler.supabase.com:5432/postgres
 ```
 
-3. Local API currently uses **SQLite** that mirrors the same relational model (fast local OLTP). Wire `DATABASE_URL` when you want the Node driver pointed at Neon (schema is ready; swap `pg` Pool in `backend/src/db.js`).
+5. Local API currently uses **SQLite** that mirrors the same relational model. Point the backend at Supabase with `DATABASE_URL` when you wire the `pg` Pool in `backend/src/db.js`.
 
 ## Google Maps
 

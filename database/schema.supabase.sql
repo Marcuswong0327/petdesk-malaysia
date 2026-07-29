@@ -1,6 +1,8 @@
--- PetDesk Malaysia — Neon / PostgreSQL schema
+-- PetDesk Malaysia — Supabase (PostgreSQL) schema
 -- Schema-on-write for consistency; indexes for OLTP read paths.
--- Apply: psql $DATABASE_URL -f database/schema.postgres.sql
+--
+-- Apply in Supabase Dashboard → SQL Editor (run schema, then seed),
+-- or: psql "$DATABASE_URL" -f database/schema.supabase.sql
 
 CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 
@@ -103,10 +105,10 @@ CREATE TABLE IF NOT EXISTS messages (
   provider_id  INTEGER REFERENCES providers(id) ON DELETE SET NULL,
   subject      TEXT NOT NULL,
   body         TEXT NOT NULL,
-  read         BOOLEAN NOT NULL DEFAULT FALSE,
+  is_read      BOOLEAN NOT NULL DEFAULT FALSE,
   created_at   TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
-CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id, read);
+CREATE INDEX IF NOT EXISTS idx_messages_user ON messages(user_id, is_read);
 
 CREATE TABLE IF NOT EXISTS medical_records (
   id         SERIAL PRIMARY KEY,
@@ -119,7 +121,6 @@ CREATE TABLE IF NOT EXISTS medical_records (
   file_path  TEXT
 );
 
--- Clinic admin inbox (vet dashboard)
 CREATE TABLE IF NOT EXISTS inbox_items (
   id          SERIAL PRIMARY KEY,
   pet         TEXT NOT NULL,
@@ -131,4 +132,14 @@ CREATE TABLE IF NOT EXISTS inbox_items (
   age         TEXT,
   full_report TEXT NOT NULL,
   status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'declined'))
+);
+
+CREATE TABLE IF NOT EXISTS clinic_documents (
+  id         SERIAL PRIMARY KEY,
+  inbox_id   INTEGER NOT NULL REFERENCES inbox_items(id) ON DELETE CASCADE,
+  name       TEXT NOT NULL,
+  size       TEXT NOT NULL,
+  status     TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent')),
+  file_path  TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );

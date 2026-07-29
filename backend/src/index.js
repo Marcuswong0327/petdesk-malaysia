@@ -161,8 +161,8 @@ app.get('/api/health', (_req, res) => {
   res.json({
     ok: true,
     service: 'petdesk-backend',
-    database: process.env.DATABASE_URL ? 'neon-postgres' : 'sqlite-local',
-    note: 'Set DATABASE_URL to use Neon; local SQLite mirrors the same schema.',
+    database: process.env.DATABASE_URL ? 'supabase-postgres' : 'sqlite-local',
+    note: 'Set DATABASE_URL to use Supabase; local SQLite mirrors the same schema.',
   })
 })
 

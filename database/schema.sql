@@ -1,4 +1,4 @@
--- Local SQLite schema mirroring Neon Postgres (OLTP, schema-on-write)
+-- Local SQLite schema mirroring Supabase Postgres (OLTP, schema-on-write)
 PRAGMA foreign_keys = ON;
 
 CREATE TABLE IF NOT EXISTS users (
