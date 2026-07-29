@@ -39,23 +39,11 @@ export type ReminderType = (typeof reminderTypes)[number]
 
 export type ProviderSearchCategory = 'veterinarian' | 'boarder' | 'groomer'
 
-/** Reminder types that open location / near-me provider search */
+/** Reminder types that open location / near-me provider search (only explicit Find-* choices) */
 export const reminderProviderCategory: Partial<Record<string, ProviderSearchCategory>> = {
-  'Give Medication': 'veterinarian',
-  'Refill Medication': 'veterinarian',
-  Vaccinations: 'veterinarian',
-  'Gland Expression': 'veterinarian',
-  'Dental Cleaning': 'veterinarian',
-  'Book Appointment': 'veterinarian',
-  'Annual Exam': 'veterinarian',
   'Find Veterinarian': 'veterinarian',
-  Bath: 'groomer',
-  Grooming: 'groomer',
-  'Nail Trim': 'groomer',
-  'Teeth Brushing': 'groomer',
   'Find Groomer': 'groomer',
   'Find Boarder': 'boarder',
-  Boarding: 'boarder',
 }
 
 export const followUpReminders = [

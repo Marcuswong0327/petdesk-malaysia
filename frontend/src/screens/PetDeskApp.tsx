@@ -707,17 +707,14 @@ export function CreateTodoFlow({
     setName(`${t} for ${pet?.name || 'pet'}`)
     setTypeSheet(false)
     setSelectedProvider(null)
+    // Location search only for explicit Find Veterinarian / Boarder / Groomer
     const cat = reminderProviderCategory[t]
     if (cat) setProviderSearch(cat)
   }
 
   const continueNext = () => {
     if (!petId || !reminderType) return
-    const needsProvider = Boolean(reminderProviderCategory[reminderType])
-    if (needsProvider && !selectedProvider) {
-      setProviderSearch(reminderProviderCategory[reminderType] || 'veterinarian')
-      return
-    }
+    // Always go to date/time Details — do not force map search on Continue
     onSaveStep1({
       petId,
       reminderType,
