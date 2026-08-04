@@ -52,3 +52,4 @@ Set `VITE_GOOGLE_MAPS_API_KEY` in `frontend/.env` for Maps Embed on Providers. W
 ```bash
 npm run db:reset
 ```
+hi
