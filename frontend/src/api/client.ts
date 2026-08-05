@@ -1,25 +1,49 @@
+import AsyncStorage from '@react-native-async-storage/async-storage'
+
 const USER_KEY = 'petdesk_user_id'
 
-export function getUserId(): string | null {
-  return localStorage.getItem(USER_KEY)
+export const API_BASE = (process.env.EXPO_PUBLIC_API_URL || 'http://localhost:3001').replace(/\/$/, '')
+
+let cachedUserId: string | null | undefined
+
+export async function getUserId(): Promise<string | null> {
+  if (cachedUserId !== undefined) return cachedUserId
+  cachedUserId = await AsyncStorage.getItem(USER_KEY)
+  return cachedUserId
 }
 
-export function setUserId(id: string) {
-  localStorage.setItem(USER_KEY, id)
+export async function setUserId(id: string) {
+  cachedUserId = id
+  await AsyncStorage.setItem(USER_KEY, id)
 }
 
-export function clearUserId() {
-  localStorage.removeItem(USER_KEY)
+export async function clearUserId() {
+  cachedUserId = null
+  await AsyncStorage.removeItem(USER_KEY)
+}
+
+export function mediaUrl(path: string | null | undefined): string | undefined {
+  if (!path) return undefined
+  if (path.startsWith('http://') || path.startsWith('https://') || path.startsWith('file:')) return path
+  return `${API_BASE}${path.startsWith('/') ? path : `/${path}`}`
+}
+
+/** Append a local image URI for multipart upload (React Native FormData). */
+export function appendImage(form: FormData, field: string, uri: string | null | undefined) {
+  if (!uri) return
+  const name = uri.split('/').pop()?.split('?')[0] || 'photo.jpg'
+  const type = name.toLowerCase().endsWith('.png') ? 'image/png' : 'image/jpeg'
+  form.append(field, { uri, name, type } as unknown as Blob)
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const headers = new Headers(init?.headers)
-  const uid = getUserId()
+  const uid = await getUserId()
   if (uid) headers.set('x-user-id', uid)
   if (init?.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json')
   }
-  const res = await fetch(path, { ...init, headers })
+  const res = await fetch(`${API_BASE}${path}`, { ...init, headers })
   if (!res.ok) {
     const body = await res.json().catch(() => ({}))
     throw new Error((body as { error?: string }).error || `Request failed (${res.status})`)

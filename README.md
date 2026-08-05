@@ -4,7 +4,7 @@ Enterprise-style prototype (reliability / scalability / maintainability):
 
 | Layer | Role |
 |-------|------|
-| `frontend/` | Purple PetDesk mobile UI |
+| `frontend/` | **Expo / React Native** pet-parent mobile app |
 | `backend/` | Express OLTP API, uploads, `x-user-id` auth header |
 | `database/` | SQLite local mirror + **Supabase Postgres** schema |
 
@@ -22,10 +22,30 @@ npm run install:all
 npm run dev
 ```
 
-- UI http://localhost:5173  
+- Expo Metro (scan QR with Expo Go, or press `w` / `a` / `i`)  
 - API http://localhost:3001  
 
+To open in a **browser** (like the old Vite preview):
+
+```bash
+npm run dev:web
+```
+
+Then open the URL Expo prints (usually http://localhost:8081). Or run `npm run dev` and press `w` in the Expo terminal.
+
 Seed phone: `+60123456789` (or any new number to register).
+
+### API URL for devices
+
+Create `frontend/.env`:
+
+```bash
+EXPO_PUBLIC_API_URL=http://localhost:3001
+```
+
+- iOS Simulator: `localhost` is fine  
+- Android emulator: use `http://10.0.2.2:3001`  
+- Physical phone: use your computer's LAN IP, e.g. `http://192.168.1.10:3001`
 
 ## Supabase
 
@@ -43,9 +63,9 @@ DATABASE_URL=postgresql://postgres.[PROJECT-REF]:[PASSWORD]@aws-0-[REGION].poole
 
 5. Local API currently uses **SQLite** that mirrors the same relational model. Point the backend at Supabase with `DATABASE_URL` when you wire the `pg` Pool in `backend/src/db.js`.
 
-## Google Maps
+## Maps
 
-Set `VITE_GOOGLE_MAPS_API_KEY` in `frontend/.env` for Maps Embed on Providers. Without it, the UI uses an Open-in-Maps fallback (fault isolation — maps outage does not block the rest of the app).
+Provider maps open via the system Maps / browser (`Linking`). No Google Maps SDK key required for the prototype.
 
 ## Reset local DB
 

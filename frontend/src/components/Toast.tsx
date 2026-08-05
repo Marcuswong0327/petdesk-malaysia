@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { StyleSheet, Text, View } from 'react-native'
 
 type ToastProps = {
   message: string
@@ -12,26 +13,29 @@ export function Toast({ message, onClose }: ToastProps) {
   }, [message, onClose])
 
   return (
-    <div
-      className="toast-enter"
-      style={{
-        position: 'fixed',
-        bottom: 24,
-        left: '50%',
-        transform: 'translateX(-50%)',
-        zIndex: 2000,
-        background: '#134e4a',
-        color: '#fff',
-        padding: '12px 20px',
-        borderRadius: 12,
-        fontWeight: 700,
-        fontSize: 13,
-        boxShadow: '0 8px 28px rgba(0,0,0,0.2)',
-        maxWidth: '90vw',
-        textAlign: 'center',
-      }}
-    >
-      {message}
-    </div>
+    <View style={styles.wrap} pointerEvents="none">
+      <View style={styles.toast}>
+        <Text style={styles.text}>{message}</Text>
+      </View>
+    </View>
   )
 }
+
+const styles = StyleSheet.create({
+  wrap: {
+    position: 'absolute',
+    bottom: 40,
+    left: 16,
+    right: 16,
+    zIndex: 2000,
+    alignItems: 'center',
+  },
+  toast: {
+    backgroundColor: '#134e4a',
+    paddingVertical: 12,
+    paddingHorizontal: 20,
+    borderRadius: 12,
+    maxWidth: '100%',
+  },
+  text: { color: '#fff', fontWeight: '700', fontSize: 13, textAlign: 'center' },
+})

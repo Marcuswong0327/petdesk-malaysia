@@ -436,7 +436,7 @@ app.use((err, _req, res, _next) => {
   res.status(500).json({ error: err.message || 'Server error' })
 })
 
-app.listen(PORT, () => {
+app.listen(PORT, '0.0.0.0', () => {
   if (!fs.existsSync(UPLOADS_DIR)) fs.mkdirSync(UPLOADS_DIR, { recursive: true })
-  console.log(`PetDesk API http://localhost:${PORT}`)
+  console.log(`PetDesk API http://localhost:${PORT} (0.0.0.0)`)
 })

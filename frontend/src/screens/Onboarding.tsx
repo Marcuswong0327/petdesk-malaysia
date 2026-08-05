@@ -1,62 +1,101 @@
 import { useState } from 'react'
-import { AppHeader, Field, PrimaryButton, inputStyle } from '../components/ui'
+import { Pressable, StyleSheet, Text, View } from 'react-native'
+import { AppHeader, Field, PrimaryButton, TextField, screen } from '../components/ui'
 import { colors } from '../theme'
 
 export function PhoneScreen({ onContinue }: { onContinue: (phone: string) => void }) {
   const [phone, setPhone] = useState('+60')
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: colors.bg }}>
+    <View style={screen}>
       <AppHeader title="PetDesk" />
-      <div style={{ padding: 24, flex: 1 }}>
-        <h2 style={{ margin: '8px 0 8px', fontSize: 26, color: colors.header }}>Enter your phone</h2>
-        <p style={{ color: colors.muted, fontSize: 14, lineHeight: 1.5, marginBottom: 24 }}>
-          We&apos;ll use this number to secure your pet records and appointment reminders.
-        </p>
+      <View style={styles.body}>
+        <Text style={styles.title}>Enter your phone</Text>
+        <Text style={styles.sub}>
+          We'll use this number to secure your pet records and appointment reminders.
+        </Text>
         <Field label="Mobile number">
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} style={inputStyle} placeholder="+60123456789" inputMode="tel" />
+          <TextField
+            value={phone}
+            onChangeText={setPhone}
+            placeholder="+60123456789"
+            keyboardType="phone-pad"
+            autoComplete="tel"
+          />
         </Field>
-        <PrimaryButton disabled={phone.replace(/\D/g, '').length < 8} onClick={() => onContinue(phone.trim())}>
+        <PrimaryButton
+          disabled={phone.replace(/\D/g, '').length < 8}
+          onPress={() => onContinue(phone.trim())}
+        >
           Continue
         </PrimaryButton>
-      </div>
-    </div>
+      </View>
+    </View>
   )
 }
 
 export function WelcomeScreen({ name, onContinue }: { name: string; onContinue: () => void }) {
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: `linear-gradient(165deg, ${colors.header} 0%, #5b21b6 55%, #7c3aed 100%)` }}>
-      <div style={{ flex: 1, padding: '72px 28px 28px', color: '#fff', display: 'flex', flexDirection: 'column' }}>
-        <p style={{ opacity: 0.8, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', fontSize: 12 }}>Welcome to</p>
-        <h1 style={{ fontSize: 36, margin: '8px 0 16px', fontWeight: 800 }}>PetDesk</h1>
-        <p style={{ fontSize: 16, lineHeight: 1.55, opacity: 0.92, maxWidth: 280 }}>
+    <View style={styles.welcome}>
+      <View style={styles.welcomeInner}>
+        <Text style={styles.welcomeEyebrow}>Welcome to</Text>
+        <Text style={styles.welcomeBrand}>PetDesk</Text>
+        <Text style={styles.welcomeCopy}>
           Hi {name.split(' ')[0]} — manage pets, providers, to-dos, and appointments in one place.
-        </p>
-        <div style={{ marginTop: 'auto' }}>
-          <PrimaryButton onClick={onContinue}>Get started</PrimaryButton>
-        </div>
-      </div>
-    </div>
+        </Text>
+        <View style={styles.welcomeCta}>
+          <PrimaryButton onPress={onContinue}>Get started</PrimaryButton>
+        </View>
+      </View>
+    </View>
   )
 }
 
 export function PushScreen({ onEnable, onSkip }: { onEnable: () => void; onSkip: () => void }) {
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: colors.bg }}>
+    <View style={screen}>
       <AppHeader title="Notifications" />
-      <div style={{ padding: 24, flex: 1, display: 'flex', flexDirection: 'column' }}>
-        <div style={{ fontSize: 56, textAlign: 'center', margin: '24px 0' }}>🔔</div>
-        <h2 style={{ textAlign: 'center', color: colors.header, fontSize: 22 }}>Enable push notifications</h2>
-        <p style={{ textAlign: 'center', color: colors.muted, fontSize: 14, lineHeight: 1.5, marginTop: 10 }}>
+      <View style={[styles.body, styles.pushBody]}>
+        <Text style={styles.bell}>🔔</Text>
+        <Text style={styles.pushTitle}>Enable push notifications</Text>
+        <Text style={styles.pushSub}>
           Get alerts for appointments, medications, and messages from your providers.
-        </p>
-        <div style={{ marginTop: 'auto', display: 'flex', flexDirection: 'column', gap: 10 }}>
-          <PrimaryButton onClick={onEnable}>Enable notifications</PrimaryButton>
-          <button type="button" onClick={onSkip} style={{ background: 'none', border: 'none', color: colors.muted, fontWeight: 600, cursor: 'pointer', padding: 12 }}>
-            Not now
-          </button>
-        </div>
-      </div>
-    </div>
+        </Text>
+        <View style={styles.pushCta}>
+          <PrimaryButton onPress={onEnable}>Enable notifications</PrimaryButton>
+          <Pressable onPress={onSkip} style={styles.skip}>
+            <Text style={styles.skipText}>Not now</Text>
+          </Pressable>
+        </View>
+      </View>
+    </View>
   )
 }
+
+const styles = StyleSheet.create({
+  body: { padding: 24, flex: 1 },
+  title: { marginTop: 8, marginBottom: 8, fontSize: 26, color: colors.header, fontWeight: '700' },
+  sub: { color: colors.muted, fontSize: 14, lineHeight: 21, marginBottom: 24 },
+  welcome: {
+    flex: 1,
+    backgroundColor: colors.header,
+  },
+  welcomeInner: { flex: 1, paddingTop: 72, paddingHorizontal: 28, paddingBottom: 28, justifyContent: 'space-between' },
+  welcomeEyebrow: {
+    opacity: 0.8,
+    fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    fontSize: 12,
+    color: '#fff',
+  },
+  welcomeBrand: { fontSize: 36, marginTop: 8, marginBottom: 16, fontWeight: '800', color: '#fff' },
+  welcomeCopy: { fontSize: 16, lineHeight: 24, opacity: 0.92, color: '#fff', maxWidth: 280 },
+  welcomeCta: { marginTop: 48 },
+  pushBody: { alignItems: 'stretch', justifyContent: 'space-between' },
+  bell: { fontSize: 56, textAlign: 'center', marginVertical: 24 },
+  pushTitle: { textAlign: 'center', color: colors.header, fontSize: 22, fontWeight: '700' },
+  pushSub: { textAlign: 'center', color: colors.muted, fontSize: 14, lineHeight: 21, marginTop: 10 },
+  pushCta: { marginTop: 48, gap: 10 },
+  skip: { padding: 12, alignItems: 'center' },
+  skipText: { color: colors.muted, fontWeight: '600' },
+})

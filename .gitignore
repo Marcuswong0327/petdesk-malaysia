@@ -6,3 +6,7 @@ database/petdesk.db
 database/petdesk.db-*
 backend/uploads/*
 !backend/uploads/.gitkeep
+.expo/
+frontend/dist/
+_vite_backup/
+frontend-expo/

@@ -1,4 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
+import { ActivityIndicator, StyleSheet, Text, View } from 'react-native'
+import { StatusBar } from 'expo-status-bar'
+import { SafeAreaProvider } from 'react-native-safe-area-context'
 import {
   api,
   clearUserId,
@@ -10,10 +13,9 @@ import {
   type Provider,
   type Todo,
   type User,
-} from './api/client'
-import { PhoneFrame } from './components/ui'
-import { Toast } from './components/Toast'
-import { PhoneScreen, PushScreen, WelcomeScreen } from './screens/Onboarding'
+} from './src/api/client'
+import { Toast } from './src/components/Toast'
+import { PhoneScreen, PushScreen, WelcomeScreen } from './src/screens/Onboarding'
 import {
   AddPetScreen,
   AppointmentsTab,
@@ -30,16 +32,27 @@ import {
   TodoDetailsScreen,
   TodosTab,
   YouTab,
-} from './screens/PetDeskApp'
-import type { TabId } from './components/ui'
-import { colors } from './theme'
+} from './src/screens/PetDeskApp'
+import type { TabId } from './src/components/ui'
+import { colors } from './src/theme'
 
 type Phase = 'phone' | 'welcome' | 'push' | 'app'
 type Stack =
   | { name: 'tabs' }
   | { name: 'add-pet' }
   | { name: 'create-todo'; petId?: number }
-  | { name: 'todo-details'; draft?: { petId: number; reminderType: string; name: string; color: string; providerId?: number; providerName?: string }; todo?: Todo }
+  | {
+      name: 'todo-details'
+      draft?: {
+        petId: number
+        reminderType: string
+        name: string
+        color: string
+        providerId?: number
+        providerName?: string
+      }
+      todo?: Todo
+    }
   | { name: 'request-appt'; petId?: number }
   | { name: 'profile' }
   | { name: 'notifications' }
@@ -80,7 +93,7 @@ export default function App() {
   }
 
   const load = useCallback(async () => {
-    const uid = getUserId()
+    const uid = await getUserId()
     if (!uid) {
       setLoading(false)
       setPhase('phone')
@@ -90,7 +103,7 @@ export default function App() {
       const data = await api.bootstrap()
       applyBootstrap(data)
     } catch {
-      clearUserId()
+      await clearUserId()
       setPhase('phone')
     } finally {
       setLoading(false)
@@ -115,18 +128,23 @@ export default function App() {
     openProfile: () => setStack({ name: 'profile' }),
   }
 
-  if (loading) {
-    return <Centered>Loading PetDesk…</Centered>
-  }
+  const render = () => {
+    if (loading) {
+      return (
+        <View style={styles.centered}>
+          <ActivityIndicator color="#fff" size="large" />
+          <Text style={styles.loadingText}>Loading PetDesk…</Text>
+        </View>
+      )
+    }
 
-  const renderMobile = () => {
     if (phase === 'phone' || !user) {
       return (
         <PhoneScreen
           onContinue={async (phone) => {
             try {
               const u = await api.authPhone(phone)
-              setUserId(u.id)
+              await setUserId(u.id)
               setUser(u)
               const data = await api.bootstrap()
               applyBootstrap(data)
@@ -140,12 +158,7 @@ export default function App() {
     }
 
     if (phase === 'welcome') {
-      return (
-        <WelcomeScreen
-          name={user.name}
-          onContinue={() => setPhase('push')}
-        />
-      )
+      return <WelcomeScreen name={user.name} onContinue={() => setPhase('push')} />
     }
 
     if (phase === 'push') {
@@ -203,23 +216,25 @@ export default function App() {
         <TodoDetailsScreen
           draft={stack.draft}
           existing={stack.todo}
-          onBack={() => setStack(stack.draft ? { name: 'create-todo', petId: stack.draft.petId } : { name: 'tabs' })}
+          onBack={() =>
+            setStack(stack.draft ? { name: 'create-todo', petId: stack.draft.petId } : { name: 'tabs' })
+          }
+          onPatch={async (patch) => {
+            if (!stack.todo) return
+            try {
+              const updated = await api.patchTodo(stack.todo.id, patch)
+              setTodos((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
+              setStack({ name: 'tabs' })
+              setTab('todos')
+              showToast('To-do saved')
+            } catch (e) {
+              showToast(e instanceof Error ? e.message : 'Save failed')
+            }
+          }}
           onSave={async (form) => {
             try {
-              if (stack.todo) {
-                const updated = await api.patchTodo(stack.todo.id, {
-                  dueDate: form.get('dueDate') as string || null,
-                  dueTime: form.get('dueTime') as string || null,
-                  remindMe: form.get('remindMe') as string || null,
-                  repeating: form.get('repeating') === 'true',
-                  syncCalendar: form.get('syncCalendar') === 'true',
-                  notes: (form.get('notes') as string) || null,
-                })
-                setTodos((prev) => prev.map((t) => (t.id === updated.id ? updated : t)))
-              } else {
-                const created = await api.createTodo(form)
-                setTodos((prev) => [...prev, created])
-              }
+              const created = await api.createTodo(form)
+              setTodos((prev) => [...prev, created])
               setStack({ name: 'tabs' })
               setTab('todos')
               showToast('To-do saved')
@@ -298,8 +313,8 @@ export default function App() {
             showToast('Profile updated')
             setStack({ name: 'profile' })
           }}
-          onLogout={() => {
-            clearUserId()
+          onLogout={async () => {
+            await clearUserId()
             setUser(null)
             setPhase('phone')
             setStack({ name: 'tabs' })
@@ -389,39 +404,24 @@ export default function App() {
   }
 
   return (
-    <div
-      style={{
-        minHeight: '100vh',
-        background: 'linear-gradient(160deg, #1e1033 0%, #3b0764 40%, #5b21b6 100%)',
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '32px 16px',
-        gap: 20,
-        fontFamily: "'Nunito', system-ui, sans-serif",
-      }}
-    >
-      <div style={{ textAlign: 'center', color: '#fff' }}>
-        <h1 style={{ margin: 0, fontSize: 28, fontWeight: 800 }}>PetDesk Malaysia</h1>
-        <p style={{ margin: '6px 0 0', opacity: 0.8, fontSize: 13 }}>Phone → Welcome → Push → Dashboard</p>
-      </div>
-
-      <PhoneFrame>{renderMobile()}</PhoneFrame>
-
-      <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, margin: 0 }}>
-        Demo login: use any phone, or seed user <code style={{ color: '#ddd6fe' }}>+60123456789</code>
-      </p>
-
-      {toast && <Toast message={toast} onClose={() => setToast(null)} />}
-    </div>
+    <SafeAreaProvider>
+      <View style={styles.root}>
+        <StatusBar style="light" />
+        {render()}
+        {toast ? <Toast message={toast} onClose={() => setToast(null)} /> : null}
+      </View>
+    </SafeAreaProvider>
   )
 }
 
-function Centered({ children }: { children: React.ReactNode }) {
-  return (
-    <div style={{ minHeight: '100vh', display: 'grid', placeItems: 'center', background: colors.header, color: '#fff', fontFamily: "'Nunito', sans-serif" }}>
-      {children}
-    </div>
-  )
-}
+const styles = StyleSheet.create({
+  root: { flex: 1, backgroundColor: colors.bg },
+  centered: {
+    flex: 1,
+    backgroundColor: colors.header,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 12,
+  },
+  loadingText: { color: '#fff', fontWeight: '600' },
+})

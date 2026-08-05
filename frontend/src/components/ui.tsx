@@ -1,29 +1,6 @@
+import { Pressable, StyleSheet, Text, TextInput, View, type TextInputProps, type ViewStyle } from 'react-native'
+import { useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '../theme'
-
-export function PhoneFrame({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="relative mx-auto" style={{ width: 375, height: 780 }}>
-      <div
-        className="relative overflow-hidden rounded-[40px]"
-        style={{
-          width: 375,
-          height: 780,
-          background: '#fff',
-          border: '10px solid #1a1228',
-          boxShadow: '0 32px 64px rgba(47,27,77,0.35)',
-        }}
-      >
-        <div
-          className="absolute top-0 left-1/2 -translate-x-1/2 z-50"
-          style={{ width: 120, height: 28, background: '#1a1228', borderRadius: '0 0 16px 16px' }}
-        />
-        <div className="w-full h-full overflow-hidden relative" style={{ background: colors.bg }}>
-          {children}
-        </div>
-      </div>
-    </div>
-  )
-}
 
 export function AppHeader({
   title,
@@ -34,102 +11,59 @@ export function AppHeader({
   onBack?: () => void
   right?: React.ReactNode
 }) {
+  const insets = useSafeAreaInsets()
   return (
-    <div
-      style={{
-        background: colors.header,
-        padding: '44px 16px 14px',
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        color: '#fff',
-        minHeight: 88,
-      }}
-    >
-      <div style={{ width: 40 }}>
-        {onBack && (
-          <button type="button" onClick={onBack} style={iconBtn}>
-            ‹
-          </button>
-        )}
-      </div>
-      <h1 style={{ margin: 0, fontSize: 17, fontWeight: 700 }}>{title}</h1>
-      <div style={{ width: 40, display: 'flex', justifyContent: 'flex-end' }}>{right}</div>
-    </div>
+    <View style={[styles.header, { paddingTop: Math.max(insets.top, 12) + 8 }]}>
+      <View style={styles.headerSide}>
+        {onBack ? (
+          <Pressable onPress={onBack} hitSlop={8}>
+            <Text style={styles.back}>‹</Text>
+          </Pressable>
+        ) : null}
+      </View>
+      <Text style={styles.headerTitle}>{title}</Text>
+      <View style={[styles.headerSide, styles.headerRight]}>{right}</View>
+    </View>
   )
 }
 
 export function PrimaryButton({
   children,
-  onClick,
+  onPress,
   disabled,
 }: {
   children: React.ReactNode
-  onClick?: () => void
+  onPress?: () => void
   disabled?: boolean
 }) {
   return (
-    <button
-      type="button"
-      onClick={onClick}
+    <Pressable
+      onPress={onPress}
       disabled={disabled}
-      style={{
-        width: '100%',
-        border: 'none',
-        borderRadius: 999,
-        padding: '14px 18px',
-        background: disabled ? '#c4b5fd' : colors.primary,
-        color: '#fff',
-        fontWeight: 700,
-        fontSize: 16,
-        cursor: disabled ? 'not-allowed' : 'pointer',
-        fontFamily: 'inherit',
-      }}
+      style={[styles.primaryBtn, disabled && styles.primaryBtnDisabled]}
     >
-      {children}
-    </button>
+      <Text style={styles.primaryBtnText}>{children}</Text>
+    </Pressable>
   )
 }
 
-export function Field({
-  label,
-  children,
-}: {
-  label: string
-  children: React.ReactNode
-}) {
+export function Field({ label, children }: { label: string; children: React.ReactNode }) {
   return (
-    <label style={{ display: 'block', marginBottom: 14 }}>
-      <span style={{ display: 'block', fontSize: 13, fontWeight: 600, color: '#374151', marginBottom: 6 }}>{label}</span>
+    <View style={styles.field}>
+      <Text style={styles.fieldLabel}>{label}</Text>
       {children}
-    </label>
+    </View>
   )
 }
 
-export const inputStyle: React.CSSProperties = {
-  width: '100%',
-  border: `1px solid ${colors.border}`,
-  borderRadius: 10,
-  padding: '12px 12px',
-  fontSize: 14,
-  fontFamily: 'inherit',
-  outline: 'none',
-  background: '#fff',
-}
-
-const iconBtn: React.CSSProperties = {
-  background: 'transparent',
-  border: 'none',
-  color: '#fff',
-  fontSize: 28,
-  lineHeight: 1,
-  cursor: 'pointer',
-  padding: 0,
+export function TextField(props: TextInputProps) {
+  return <TextInput placeholderTextColor={colors.muted} {...props} style={[styles.input, props.style]} />
 }
 
 export type TabId = 'you' | 'pets' | 'providers' | 'todos' | 'appointments'
 
 export function BottomNav({ active, onChange }: { active: TabId; onChange: (t: TabId) => void }) {
+  const insets = useSafeAreaInsets()
   const tabs: { id: TabId; label: string; icon: string }[] = [
     { id: 'you', label: 'You', icon: '👤' },
     { id: 'pets', label: 'Pets', icon: '🐾' },
@@ -138,91 +72,108 @@ export function BottomNav({ active, onChange }: { active: TabId; onChange: (t: T
     { id: 'appointments', label: 'Appointments', icon: '📅' },
   ]
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        bottom: 0,
-        background: '#fff',
-        borderTop: `1px solid ${colors.border}`,
-        display: 'flex',
-        justifyContent: 'space-around',
-        padding: '8px 4px 12px',
-        zIndex: 30,
-      }}
-    >
+    <View style={[styles.nav, { paddingBottom: Math.max(insets.bottom, 8) }]}>
       {tabs.map((t) => {
         const on = active === t.id
         return (
-          <button
-            key={t.id}
-            type="button"
-            onClick={() => onChange(t.id)}
-            style={{
-              background: 'none',
-              border: 'none',
-              cursor: 'pointer',
-              color: on ? colors.primary : colors.muted,
-              fontSize: 10,
-              fontWeight: on ? 700 : 500,
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              gap: 2,
-              position: 'relative',
-              fontFamily: 'inherit',
-            }}
-          >
-            {on && (
-              <span
-                style={{
-                  position: 'absolute',
-                  top: -8,
-                  width: 28,
-                  height: 3,
-                  borderRadius: 2,
-                  background: colors.primary,
-                }}
-              />
-            )}
-            <span style={{ fontSize: 18 }}>{t.icon}</span>
-            {t.label}
-          </button>
+          <Pressable key={t.id} onPress={() => onChange(t.id)} style={styles.navItem}>
+            {on ? <View style={styles.navIndicator} /> : null}
+            <Text style={styles.navIcon}>{t.icon}</Text>
+            <Text style={[styles.navLabel, on && styles.navLabelOn]}>{t.label}</Text>
+          </Pressable>
         )
       })}
-    </div>
+    </View>
   )
 }
 
 export function Toggle({ on, onChange }: { on: boolean; onChange: (v: boolean) => void }) {
   return (
-    <button
-      type="button"
-      onClick={() => onChange(!on)}
-      style={{
-        width: 48,
-        height: 28,
-        borderRadius: 999,
-        border: 'none',
-        background: on ? colors.primary : '#d1d5db',
-        position: 'relative',
-        cursor: 'pointer',
-        transition: 'background 0.15s',
-      }}
-    >
-      <span
-        style={{
-          position: 'absolute',
-          top: 3,
-          left: on ? 22 : 3,
-          width: 22,
-          height: 22,
-          borderRadius: '50%',
-          background: '#fff',
-          transition: 'left 0.15s',
-        }}
-      />
-    </button>
+    <Pressable onPress={() => onChange(!on)} style={[styles.toggle, { backgroundColor: on ? colors.primary : '#d1d5db' }]}>
+      <View style={[styles.toggleKnob, { left: on ? 22 : 3 }]} />
+    </Pressable>
   )
 }
+
+export function MailButton({ onPress }: { onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8}>
+      <Text style={styles.mail}>✉</Text>
+    </Pressable>
+  )
+}
+
+export const screen: ViewStyle = { flex: 1, backgroundColor: colors.bg }
+
+const styles = StyleSheet.create({
+  header: {
+    backgroundColor: colors.header,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  headerSide: { width: 40 },
+  headerRight: { alignItems: 'flex-end' },
+  headerTitle: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  back: { color: '#fff', fontSize: 28, lineHeight: 28 },
+  primaryBtn: {
+    width: '100%',
+    borderRadius: 999,
+    paddingVertical: 14,
+    paddingHorizontal: 18,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+  },
+  primaryBtnDisabled: { backgroundColor: '#c4b5fd' },
+  primaryBtnText: { color: '#fff', fontWeight: '700', fontSize: 16 },
+  field: { marginBottom: 14 },
+  fieldLabel: { fontSize: 13, fontWeight: '600', color: '#374151', marginBottom: 6 },
+  input: {
+    width: '100%',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    fontSize: 14,
+    backgroundColor: '#fff',
+    color: '#111',
+  },
+  nav: {
+    position: 'absolute',
+    left: 0,
+    right: 0,
+    bottom: 0,
+    backgroundColor: '#fff',
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    paddingTop: 8,
+    zIndex: 30,
+  },
+  navItem: { alignItems: 'center', gap: 2, minWidth: 56, position: 'relative', paddingHorizontal: 4 },
+  navIndicator: {
+    position: 'absolute',
+    top: -8,
+    width: 28,
+    height: 3,
+    borderRadius: 2,
+    backgroundColor: colors.primary,
+  },
+  navIcon: { fontSize: 18 },
+  navLabel: { fontSize: 10, fontWeight: '500', color: colors.muted },
+  navLabelOn: { fontWeight: '700', color: colors.primary },
+  toggle: { width: 48, height: 28, borderRadius: 999, position: 'relative' },
+  toggleKnob: {
+    position: 'absolute',
+    top: 3,
+    width: 22,
+    height: 22,
+    borderRadius: 11,
+    backgroundColor: '#fff',
+  },
+  mail: { color: '#fff', fontSize: 18 },
+})

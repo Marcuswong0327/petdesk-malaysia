@@ -1,7 +1,38 @@
-import { useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
+import {
+  Image,
+  Linking,
+  Modal,
+  Pressable,
+  ScrollView,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native'
+import AsyncStorage from '@react-native-async-storage/async-storage'
+import * as ImagePicker from 'expo-image-picker'
 import type { Appointment, Pet, Provider, Todo, User } from '../api/client'
-import { AppHeader, BottomNav, Field, PrimaryButton, Toggle, inputStyle, type TabId } from '../components/ui'
-import { colors, reminderTypes, reminderProviderCategory, followUpReminders, locationRadii, todoColors, type ProviderSearchCategory } from '../theme'
+import { appendImage, mediaUrl } from '../api/client'
+import {
+  AppHeader,
+  BottomNav,
+  Field,
+  MailButton,
+  PrimaryButton,
+  TextField,
+  Toggle,
+  screen,
+  type TabId,
+} from '../components/ui'
+import {
+  colors,
+  followUpReminders,
+  locationRadii,
+  reminderProviderCategory,
+  reminderTypes,
+  todoColors,
+  type ProviderSearchCategory,
+} from '../theme'
 
 type Nav = {
   tab: TabId
@@ -13,6 +44,8 @@ type Nav = {
   openRequestAppt: (petId?: number) => void
   openProfile: () => void
 }
+
+const HISTORY_KEY = 'petdesk_provider_search_history'
 
 export function PetsTab({
   pets,
@@ -30,215 +63,169 @@ export function PetsTab({
   const [sheet, setSheet] = useState(false)
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: colors.bg }}>
-      <AppHeader
-        title="Pets"
-        right={
-          <button type="button" onClick={nav.openMessages} style={mailBtn}>
-            ✉
-          </button>
-        }
-      />
-      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px 88px' }}>
+    <View style={screen}>
+      <AppHeader title="Pets" right={<MailButton onPress={nav.openMessages} />} />
+      <ScrollView contentContainerStyle={styles.scrollPad}>
         {showMedPrompt && (
-          <div style={{ background: colors.softBg, borderRadius: 14, padding: 14, marginBottom: 14 }}>
-            <p style={{ margin: '0 0 10px', fontSize: 13, color: '#374151', lineHeight: 1.4 }}>
+          <View style={styles.medPrompt}>
+            <Text style={styles.medPromptText}>
               Do you give your pets any medication that you would like to be reminded about?
-            </p>
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button
-                type="button"
-                onClick={onDismissMedPrompt}
-                style={{ flex: 1, border: `1px solid ${colors.border}`, borderRadius: 999, padding: 8, background: '#fff', fontWeight: 600, cursor: 'pointer' }}
-              >
-                No
-              </button>
-              <button
-                type="button"
-                onClick={() => {
+            </Text>
+            <View style={styles.rowGap}>
+              <Pressable onPress={onDismissMedPrompt} style={styles.outlineBtn}>
+                <Text style={styles.outlineBtnText}>No</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => {
                   onDismissMedPrompt()
                   onMedPromptYes?.()
                   nav.openCreateTodo()
                 }}
-                style={{ flex: 1, border: `1px solid ${colors.border}`, borderRadius: 999, padding: 8, background: '#fff', fontWeight: 600, cursor: 'pointer' }}
+                style={styles.outlineBtn}
               >
-                Yes
-              </button>
-            </div>
-          </div>
+                <Text style={styles.outlineBtnText}>Yes</Text>
+              </Pressable>
+            </View>
+          </View>
         )}
 
         {pets.map((pet) => (
-          <div key={pet.id} style={{ border: `1px solid ${colors.border}`, borderRadius: 16, overflow: 'hidden', marginBottom: 14 }}>
-            <div style={{ height: 160, background: '#ddd6fe', position: 'relative' }}>
+          <View key={pet.id} style={styles.card}>
+            <View style={styles.petHero}>
               {pet.img ? (
-                <img src={pet.img} alt={pet.name} style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
+                <Image source={{ uri: mediaUrl(pet.img) }} style={styles.petHeroImg} />
               ) : (
-                <div style={{ height: '100%', display: 'grid', placeItems: 'center', fontSize: 40 }}>🐾</div>
+                <Text style={styles.heroEmoji}>🐾</Text>
               )}
-            </div>
-            <button
-              type="button"
-              onClick={() => nav.openRequestAppt(pet.id)}
-              style={{ width: '100%', border: 'none', background: '#2563eb', color: '#fff', padding: '10px 14px', display: 'flex', justifyContent: 'space-between', fontWeight: 600, cursor: 'pointer' }}
-            >
-              <span>ℹ Insure {pet.name}</span>
-              <span>›</span>
-            </button>
-            <div style={{ padding: 14 }}>
-              <h3 style={{ margin: '0 0 10px', fontSize: 20 }}>
+            </View>
+            <Pressable onPress={() => nav.openRequestAppt(pet.id)} style={styles.insureBar}>
+              <Text style={styles.insureText}>ℹ Insure {pet.name}</Text>
+              <Text style={styles.insureText}>›</Text>
+            </Pressable>
+            <View style={styles.pad14}>
+              <Text style={styles.petName}>
                 {pet.name}
                 {pet.nickname ? ` (${pet.nickname})` : ''}
-              </h3>
-              <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 10, fontSize: 13, color: '#374151' }}>
-                <span>⚥ {pet.sex || '—'}</span>
-                <span>🎂 {ageLabel(pet.birthdate)}</span>
-                <span>⏳ {pet.breed || '—'}</span>
-                <span>⚖ {pet.weight || '—'}</span>
-              </div>
-            </div>
-          </div>
+              </Text>
+              <View style={styles.petMeta}>
+                <Text style={styles.metaCell}>⚥ {pet.sex || '—'}</Text>
+                <Text style={styles.metaCell}>🎂 {ageLabel(pet.birthdate)}</Text>
+                <Text style={styles.metaCell}>⏳ {pet.breed || '—'}</Text>
+                <Text style={styles.metaCell}>⚖ {pet.weight || '—'}</Text>
+              </View>
+            </View>
+          </View>
         ))}
         {pets.length === 0 && (
-          <p style={{ textAlign: 'center', color: colors.muted, marginTop: 40 }}>No pets yet. Tap + to add one.</p>
+          <Text style={styles.empty}>No pets yet. Tap + to add one.</Text>
         )}
-      </div>
+      </ScrollView>
 
-      <button type="button" onClick={() => setSheet(true)} style={fabStyle}>
-        +
-      </button>
+      <Pressable onPress={() => setSheet(true)} style={styles.fab}>
+        <Text style={styles.fabText}>+</Text>
+      </Pressable>
 
-      {sheet && (
-        <div style={sheetBackdrop} onClick={() => setSheet(false)}>
-          <div style={sheetPanel} onClick={(e) => e.stopPropagation()}>
+      <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setSheet(false)}>
+          <View style={styles.sheetPanel}>
             {[
               { label: 'Request Appointment', icon: '📅', action: () => { setSheet(false); nav.openRequestAppt() } },
               { label: 'Create To Do', icon: '☑️', action: () => { setSheet(false); nav.openCreateTodo() } },
               { label: 'Add Pet', icon: '🐾', action: () => { setSheet(false); nav.openAddPet(true) } },
             ].map((item) => (
-              <button key={item.label} type="button" onClick={item.action} style={sheetItem}>
-                <span style={{ fontSize: 20 }}>{item.icon}</span>
-                {item.label}
-              </button>
+              <Pressable key={item.label} onPress={item.action} style={styles.sheetItem}>
+                <Text style={{ fontSize: 20 }}>{item.icon}</Text>
+                <Text style={styles.sheetItemText}>{item.label}</Text>
+              </Pressable>
             ))}
-          </div>
-        </div>
-      )}
+          </View>
+        </Pressable>
+      </Modal>
 
       <BottomNav active={nav.tab} onChange={nav.setTab} />
-    </div>
+    </View>
   )
 }
 
-export function TodosTab({ pets, todos, nav, onToggle }: { pets: Pet[]; todos: Todo[]; nav: Nav; onToggle: (t: Todo) => void }) {
+export function TodosTab({
+  pets,
+  todos,
+  nav,
+  onToggle,
+}: {
+  pets: Pet[]
+  todos: Todo[]
+  nav: Nav
+  onToggle: (t: Todo) => void
+}) {
   const [mode, setMode] = useState<'upcoming' | 'completed'>('upcoming')
   const list = todos.filter((t) => (mode === 'completed' ? t.done : !t.done))
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <div style={{ background: colors.header, padding: '44px 16px 18px', color: '#fff' }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-          <div style={{ width: 28 }} />
-          <h1 style={{ margin: 0, fontSize: 17 }}>To Do&apos;s</h1>
-          <button type="button" onClick={nav.openMessages} style={mailBtn}>✉</button>
-        </div>
-        <p style={{ fontSize: 13, opacity: 0.85, lineHeight: 1.4, margin: '14px 0 12px' }}>
-          With To Do&apos;s, create one time or repeating reminders to help be more proactive in your pet&apos;s health.
-        </p>
-        <button
-          type="button"
-          onClick={() => nav.openCreateTodo()}
-          style={{ width: '100%', border: 'none', borderRadius: 10, padding: 12, background: colors.primarySoft, color: '#fff', fontWeight: 700, cursor: 'pointer' }}
-        >
-          Create To Do
-        </button>
-      </div>
+    <View style={screen}>
+      <View style={styles.todosHeader}>
+        <View style={styles.todosHeaderRow}>
+          <View style={{ width: 28 }} />
+          <Text style={styles.headerTitleWhite}>To Do's</Text>
+          <MailButton onPress={nav.openMessages} />
+        </View>
+        <Text style={styles.todosBlurb}>
+          With To Do's, create one time or repeating reminders to help be more proactive in your pet's health.
+        </Text>
+        <Pressable onPress={() => nav.openCreateTodo()} style={styles.createTodoBtn}>
+          <Text style={styles.createTodoBtnText}>Create To Do</Text>
+        </Pressable>
+      </View>
 
-      <div style={{ display: 'flex', borderBottom: `1px solid ${colors.border}` }}>
+      <View style={styles.modeRow}>
         {(['upcoming', 'completed'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            style={{
-              flex: 1,
-              padding: 12,
-              border: 'none',
-              background: 'none',
-              fontWeight: 700,
-              color: mode === m ? colors.primary : colors.muted,
-              borderBottom: mode === m ? `3px solid ${colors.primary}` : '3px solid transparent',
-              textTransform: 'capitalize',
-              cursor: 'pointer',
-            }}
-          >
-            {m}
-          </button>
+          <Pressable key={m} onPress={() => setMode(m)} style={styles.modeTab}>
+            <Text style={[styles.modeLabel, mode === m && styles.modeLabelOn]}>{m}</Text>
+            <View style={[styles.modeUnderline, mode === m && styles.modeUnderlineOn]} />
+          </Pressable>
         ))}
-      </div>
+      </View>
 
-      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px 88px' }}>
-        <p style={{ fontSize: 12, color: colors.muted, fontWeight: 600, margin: '0 0 8px' }}>{mode === 'upcoming' ? 'Due Later' : 'Done'}</p>
+      <ScrollView contentContainerStyle={styles.scrollPad}>
+        <Text style={styles.sectionMuted}>{mode === 'upcoming' ? 'Due Later' : 'Done'}</Text>
         {list.map((todo) => {
           const pet = pets.find((p) => p.id === todo.petId)
           return (
-            <button
+            <Pressable
               key={todo.id}
-              type="button"
-              onClick={() => nav.openTodoDetails(todo)}
-              style={{
-                width: '100%',
-                display: 'flex',
-                alignItems: 'center',
-                gap: 10,
-                border: `1px solid ${colors.border}`,
-                borderRadius: 12,
-                padding: '10px 12px',
-                marginBottom: 10,
-                background: '#fff',
-                textAlign: 'left',
-                cursor: 'pointer',
-                borderLeft: `4px solid ${todo.color}`,
-                fontFamily: 'inherit',
-              }}
+              onPress={() => nav.openTodoDetails(todo)}
+              style={[styles.todoRow, { borderLeftColor: todo.color }]}
             >
-              <div style={{ width: 40, height: 40, borderRadius: '50%', overflow: 'hidden', background: '#ede9fe', flexShrink: 0 }}>
-                {pet?.img ? <img src={pet.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🐾'}
-              </div>
-              <div style={{ flex: 1, minWidth: 0 }}>
-                <p style={{ margin: 0, fontWeight: 700, fontSize: 14 }}>{todo.name}</p>
-                <p style={{ margin: '2px 0 0', fontSize: 12, color: colors.muted }}>
+              <View style={styles.avatar40}>
+                {pet?.img ? (
+                  <Image source={{ uri: mediaUrl(pet.img) }} style={styles.avatarImg} />
+                ) : (
+                  <Text>🐾</Text>
+                )}
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={styles.todoName}>{todo.name}</Text>
+                <Text style={styles.todoMeta}>
                   {todo.dueTime || '—'}
                   {todo.dueDate ? ` on ${formatDate(todo.dueDate)}` : ''}
-                </p>
-              </div>
-              <span
-                onClick={(e) => {
-                  e.stopPropagation()
+                </Text>
+              </View>
+              <Pressable
+                onPress={(e) => {
+                  e.stopPropagation?.()
                   onToggle(todo)
                 }}
-                style={{
-                  width: 22,
-                  height: 22,
-                  borderRadius: 4,
-                  border: `2px solid ${colors.primary}`,
-                  background: todo.done ? colors.primary : '#fff',
-                  color: '#fff',
-                  display: 'grid',
-                  placeItems: 'center',
-                  fontSize: 12,
-                  fontWeight: 800,
-                }}
+                style={[styles.check, todo.done && styles.checkOn]}
               >
-                {todo.done ? '✓' : ''}
-              </span>
-            </button>
+                <Text style={styles.checkMark}>{todo.done ? '✓' : ''}</Text>
+              </Pressable>
+            </Pressable>
           )
         })}
-        {list.length === 0 && <p style={{ textAlign: 'center', color: colors.muted, marginTop: 32 }}>No {mode} to-dos.</p>}
-      </div>
+        {list.length === 0 && <Text style={styles.empty}>No {mode} to-dos.</Text>}
+      </ScrollView>
       <BottomNav active={nav.tab} onChange={nav.setTab} />
-    </div>
+    </View>
   )
 }
 
@@ -255,153 +242,117 @@ export function ProvidersTab({
   onLink: (id: number) => void
   onUnlink: (id: number) => void
 }) {
-  const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined
-  const focus = myProviders[0] || allProviders.find((p) => p.type === 'veterinarian')
-
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <AppHeader title="Providers" right={<button type="button" onClick={nav.openMessages} style={mailBtn}>✉</button>} />
-      <div style={{ flex: 1, overflowY: 'auto', padding: '12px 16px 88px' }}>
+    <View style={screen}>
+      <AppHeader title="Providers" right={<MailButton onPress={nav.openMessages} />} />
+      <ScrollView contentContainerStyle={styles.scrollPad}>
         {myProviders.map((p) => (
-          <div key={p.id} style={{ border: `1px solid ${colors.border}`, borderRadius: 14, overflow: 'hidden', marginBottom: 14 }}>
-            <ProviderMap provider={p} apiKey={mapsKey} />
-            <div style={{ padding: 14 }}>
-              <h3 style={{ margin: '0 0 4px', fontSize: 18 }}>{p.name}</h3>
-              <a href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address || p.name)}`} target="_blank" rel="noreferrer" style={{ color: colors.link, fontSize: 13 }}>
-                {p.address}
-              </a>
-              <p style={{ margin: '8px 0', color: colors.primary, fontWeight: 600, fontSize: 13 }}>📞 Call for Hours</p>
-              <a href={`tel:${p.phone}`} style={{ display: 'flex', justifyContent: 'space-between', textDecoration: 'none', color: '#111', padding: '10px 0', borderTop: `1px solid ${colors.border}`, fontWeight: 600 }}>
-                <span>Call {p.phone}</span>
-                <span>›</span>
-              </a>
-              <button type="button" onClick={() => onUnlink(p.id)} style={{ width: '100%', border: 'none', background: 'none', color: colors.danger, fontWeight: 600, padding: '10px 0', cursor: 'pointer' }}>
-                🗑 Delete provider
-              </button>
-            </div>
-          </div>
+          <View key={p.id} style={styles.card}>
+            <ProviderMap provider={p} />
+            <View style={styles.pad14}>
+              <Text style={styles.providerName}>{p.name}</Text>
+              <Pressable
+                onPress={() =>
+                  void Linking.openURL(
+                    `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(p.address || p.name)}`,
+                  )
+                }
+              >
+                <Text style={styles.link}>{p.address}</Text>
+              </Pressable>
+              <Text style={styles.callHours}>📞 Call for Hours</Text>
+              <Pressable onPress={() => p.phone && void Linking.openURL(`tel:${p.phone}`)} style={styles.callRow}>
+                <Text style={styles.callRowText}>Call {p.phone}</Text>
+                <Text>›</Text>
+              </Pressable>
+              <Pressable onPress={() => onUnlink(p.id)}>
+                <Text style={styles.danger}>🗑 Delete provider</Text>
+              </Pressable>
+            </View>
+          </View>
         ))}
 
-        <h3 style={{ margin: '8px 0 12px' }}>Add Your Providers</h3>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12 }}>
+        <Text style={styles.addProvidersTitle}>Add Your Providers</Text>
+        <View style={styles.catRow}>
           {[
             { type: 'veterinarian', label: 'Veterinarian', color: '#7c3aed', icon: '🏥' },
             { type: 'boarder', label: 'Boarder', color: '#db2777', icon: '🏠' },
             { type: 'groomer', label: 'Groomer', color: '#2563eb', icon: '✂' },
           ].map((cat) => (
-            <button
+            <Pressable
               key={cat.type}
-              type="button"
-              onClick={() => {
+              onPress={() => {
                 const next = allProviders.find((p) => p.type === cat.type && !myProviders.some((m) => m.id === p.id))
                 if (next) onLink(next.id)
               }}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
+              style={styles.catItem}
             >
-              <div style={{ width: 64, height: 64, borderRadius: '50%', background: cat.color, color: '#fff', display: 'grid', placeItems: 'center', margin: '0 auto 6px', fontSize: 24 }}>
-                {cat.icon}
-              </div>
-              <span style={{ fontSize: 12, fontWeight: 600 }}>{cat.label}</span>
-            </button>
+              <View style={[styles.catCircle, { backgroundColor: cat.color }]}>
+                <Text style={{ fontSize: 24 }}>{cat.icon}</Text>
+              </View>
+              <Text style={styles.catLabel}>{cat.label}</Text>
+            </Pressable>
           ))}
-        </div>
-
-        {focus && (
-          <p style={{ marginTop: 16, fontSize: 11, color: colors.muted }}>
-            Maps: {mapsKey ? 'Google Maps Embed' : 'OSM fallback — set VITE_GOOGLE_MAPS_API_KEY for Google Maps SDK embed'}
-          </p>
-        )}
-      </div>
+        </View>
+        <Text style={styles.mapsHint}>Maps: opens in Google Maps (Expo Linking)</Text>
+      </ScrollView>
       <BottomNav active={nav.tab} onChange={nav.setTab} />
-    </div>
+    </View>
   )
 }
 
-function ProviderMap({ provider, apiKey }: { provider: Provider; apiKey?: string }) {
+function ProviderMap({ provider }: { provider: Provider }) {
   const q = encodeURIComponent(provider.address || provider.name)
-  if (apiKey && provider.lat && provider.lng) {
-    const src = `https://www.google.com/maps/embed/v1/place?key=${apiKey}&q=${provider.lat},${provider.lng}&zoom=14`
-    return <iframe title={provider.name} src={src} style={{ width: '100%', height: 140, border: 'none' }} />
-  }
   return (
-    <a
-      href={`https://www.google.com/maps/search/?api=1&query=${q}`}
-      target="_blank"
-      rel="noreferrer"
-      style={{
-        display: 'block',
-        height: 140,
-        background: 'linear-gradient(135deg, #4c1d95, #7c3aed)',
-        color: '#fff',
-        textDecoration: 'none',
-        padding: 16,
-      }}
+    <Pressable
+      onPress={() => void Linking.openURL(`https://www.google.com/maps/search/?api=1&query=${q}`)}
+      style={styles.mapFallback}
     >
-      <div style={{ fontSize: 28, marginBottom: 8 }}>🗺️</div>
-      <strong>Open in Maps</strong>
-      <p style={{ margin: '4px 0 0', fontSize: 12, opacity: 0.85 }}>{provider.address}</p>
-    </a>
+      <Text style={{ fontSize: 28, marginBottom: 8 }}>🗺️</Text>
+      <Text style={styles.mapTitle}>Open in Maps</Text>
+      <Text style={styles.mapAddr}>{provider.address}</Text>
+    </Pressable>
   )
 }
 
-export function AppointmentsTab({
-  appointments,
-  nav,
-}: {
-  appointments: Appointment[]
-  nav: Nav
-}) {
+export function AppointmentsTab({ appointments, nav }: { appointments: Appointment[]; nav: Nav }) {
   const [mode, setMode] = useState<'upcoming' | 'past'>('upcoming')
   const list = appointments.filter((a) => a.status === mode)
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
-      <AppHeader title="Appointments" right={<button type="button" onClick={nav.openMessages} style={mailBtn}>✉</button>} />
-      <div style={{ display: 'flex', borderBottom: `1px solid ${colors.border}` }}>
+    <View style={screen}>
+      <AppHeader title="Appointments" right={<MailButton onPress={nav.openMessages} />} />
+      <View style={styles.modeRow}>
         {(['upcoming', 'past'] as const).map((m) => (
-          <button
-            key={m}
-            type="button"
-            onClick={() => setMode(m)}
-            style={{
-              flex: 1,
-              padding: 12,
-              border: 'none',
-              background: 'none',
-              fontWeight: 700,
-              color: mode === m ? colors.primary : '#111',
-              borderBottom: mode === m ? `3px solid ${colors.primary}` : '3px solid transparent',
-              textTransform: 'capitalize',
-              cursor: 'pointer',
-            }}
-          >
-            {m}
-          </button>
+          <Pressable key={m} onPress={() => setMode(m)} style={styles.modeTab}>
+            <Text style={[styles.modeLabel, mode === m && styles.modeLabelOn]}>{m}</Text>
+            <View style={[styles.modeUnderline, mode === m && styles.modeUnderlineOn]} />
+          </Pressable>
         ))}
-      </div>
-      <div style={{ flex: 1, overflowY: 'auto', padding: '24px 16px 88px' }}>
+      </View>
+      <ScrollView contentContainerStyle={[styles.scrollPad, { paddingTop: 24 }]}>
         {list.length === 0 ? (
-          <div style={{ textAlign: 'center', marginTop: 40 }}>
-            <div style={{ fontSize: 56, marginBottom: 12 }}>📅</div>
-            <p style={{ fontWeight: 700, margin: '0 0 8px' }}>You have no {mode} appointments.</p>
-            <p style={{ color: colors.muted, fontSize: 14 }}>
+          <View style={{ alignItems: 'center', marginTop: 40 }}>
+            <Text style={{ fontSize: 56, marginBottom: 12 }}>📅</Text>
+            <Text style={{ fontWeight: '700', marginBottom: 8 }}>You have no {mode} appointments.</Text>
+            <Text style={{ color: colors.muted, fontSize: 14, textAlign: 'center' }}>
               You can book an appointment from the{' '}
-              <button type="button" onClick={() => nav.setTab('providers')} style={{ background: 'none', border: 'none', color: colors.link, textDecoration: 'underline', cursor: 'pointer', padding: 0, font: 'inherit' }}>
+              <Text style={{ color: colors.link, textDecorationLine: 'underline' }} onPress={() => nav.setTab('providers')}>
                 Providers page.
-              </button>
-            </p>
-          </div>
+              </Text>
+            </Text>
+          </View>
         ) : (
           list.map((a) => (
-            <div key={a.id} style={{ border: `1px solid ${colors.border}`, borderRadius: 12, padding: 14, marginBottom: 10 }}>
-              <p style={{ margin: 0, fontWeight: 700 }}>{a.title}</p>
-              <p style={{ margin: '4px 0 0', color: colors.muted, fontSize: 13 }}>{new Date(a.startsAt).toLocaleString()}</p>
-            </div>
+            <View key={a.id} style={styles.apptCard}>
+              <Text style={{ fontWeight: '700' }}>{a.title}</Text>
+              <Text style={styles.todoMeta}>{new Date(a.startsAt).toLocaleString()}</Text>
+            </View>
           ))
         )}
-      </div>
+      </ScrollView>
       <BottomNav active={nav.tab} onChange={nav.setTab} />
-    </div>
+    </View>
   )
 }
 
@@ -464,211 +415,91 @@ export function YouTab({
         ? `Keep ${pets[0].name}'s records, weight, and care notes up to date.`
         : 'Add a pet to build their health profile.',
       cta: pets[0] ? 'View Pets' : 'Add Pet',
-      img: pets[0]?.img || 'https://images.unsplash.com/photo-1450778869180-41d0601e046e?w=600&h=360&fit=crop&auto=format',
+      img: mediaUrl(pets[0]?.img) || 'https://images.unsplash.com/photo-1450778869180-41d0601e046e?w=600&h=360&fit=crop&auto=format',
       action: () => (pets[0] ? nav.setTab('pets') : nav.openAddPet()),
     },
   ]
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#fff' }}>
-      {/* Brand header */}
-      <div
-        style={{
-          background: colors.header,
-          padding: '44px 16px 14px',
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'space-between',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
-          <span
-            style={{
-              width: 28,
-              height: 28,
-              borderRadius: 8,
-              background: 'rgba(255,255,255,0.15)',
-              display: 'grid',
-              placeItems: 'center',
-              fontSize: 14,
-            }}
-          >
-            🐾
-          </span>
-          <span style={{ color: '#fff', fontWeight: 800, fontSize: 18, letterSpacing: '-0.02em' }}>PetDesk</span>
-        </div>
-        <div style={{ display: 'flex', gap: 4 }}>
-          <button type="button" onClick={nav.openMessages} style={mailBtn} aria-label="Messages">
-            ✉
-          </button>
-          <button type="button" onClick={nav.openProfile} style={mailBtn} aria-label="Settings">
-            ⚙
-          </button>
-        </div>
-      </div>
+    <View style={screen}>
+      <View style={styles.youHeader}>
+        <View style={styles.brandRow}>
+          <View style={styles.brandBadge}>
+            <Text>🐾</Text>
+          </View>
+          <Text style={styles.brandText}>PetDesk</Text>
+        </View>
+        <View style={styles.rowGap}>
+          <MailButton onPress={nav.openMessages} />
+          <Pressable onPress={nav.openProfile} hitSlop={8}>
+            <Text style={{ color: '#fff', fontSize: 18 }}>⚙</Text>
+          </Pressable>
+        </View>
+      </View>
 
-      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 88 }}>
-        {/* Greeting + quick actions */}
-        <div style={{ padding: '18px 16px 8px' }}>
-          <h2 style={{ margin: 0, fontSize: 26, fontWeight: 800, color: '#111827', letterSpacing: '-0.03em' }}>
+      <ScrollView contentContainerStyle={{ paddingBottom: 88 }}>
+        <View style={{ paddingHorizontal: 16, paddingTop: 18, paddingBottom: 8 }}>
+          <Text style={styles.greeting}>
             {greeting}, {firstName}!
-          </h2>
-          <p style={{ margin: '6px 0 16px', color: '#4b5563', fontSize: 15 }}>How can we help you today?</p>
-
-          <div
-            className="flex gap-2 overflow-x-auto pb-1"
-            style={{ scrollbarWidth: 'none', marginLeft: -2, paddingLeft: 2 }}
-          >
+          </Text>
+          <Text style={styles.helpLine}>How can we help you today?</Text>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
             {[
               { label: 'Request Appointment', bg: '#e11d8a', action: () => nav.openRequestAppt() },
               { label: 'Contact Provider', bg: '#16a34a', action: () => nav.setTab('providers') },
               { label: 'Create To Do', bg: colors.primary, action: () => nav.openCreateTodo() },
             ].map((btn) => (
-              <button
-                key={btn.label}
-                type="button"
-                onClick={btn.action}
-                style={{
-                  flexShrink: 0,
-                  border: 'none',
-                  borderRadius: 12,
-                  padding: '14px 16px',
-                  background: btn.bg,
-                  color: '#fff',
-                  fontWeight: 700,
-                  fontSize: 13,
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                  minWidth: 128,
-                  boxShadow: '0 4px 12px rgba(0,0,0,0.12)',
-                }}
-              >
-                {btn.label}
-              </button>
+              <Pressable key={btn.label} onPress={btn.action} style={[styles.quickBtn, { backgroundColor: btn.bg }]}>
+                <Text style={styles.quickBtnText}>{btn.label}</Text>
+              </Pressable>
             ))}
-          </div>
-        </div>
+          </ScrollView>
+        </View>
 
-        {/* Pet Health Support */}
-        <div style={{ padding: '18px 0 8px' }}>
-          <h3 style={{ margin: '0 16px 12px', fontSize: 20, fontWeight: 800, color: '#111827' }}>Pet Health Support</h3>
-          <div className="flex gap-3 overflow-x-auto px-4 pb-2" style={{ scrollbarWidth: 'none' }}>
-            {healthCards.map((card) => (
-              <div
-                key={card.id}
-                style={{
-                  flexShrink: 0,
-                  width: 260,
-                  borderRadius: 16,
-                  overflow: 'hidden',
-                  background: '#fff',
-                  boxShadow: '0 8px 24px rgba(17,24,39,0.1)',
-                  border: '1px solid #f3f4f6',
-                }}
-              >
-                <div style={{ height: 130, position: 'relative' }}>
-                  <img src={card.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                  <span
-                    style={{
-                      position: 'absolute',
-                      top: 10,
-                      left: 10,
-                      background: 'rgba(17,24,39,0.55)',
-                      color: '#fff',
-                      fontSize: 12,
-                      fontWeight: 700,
-                      padding: '4px 10px',
-                      borderRadius: 8,
-                    }}
-                  >
-                    {card.label}
-                  </span>
-                </div>
-                <div style={{ padding: '12px 14px 14px' }}>
-                  <p style={{ margin: '0 0 12px', fontSize: 13, color: '#4b5563', lineHeight: 1.45, minHeight: 38 }}>{card.body}</p>
-                  <button
-                    type="button"
-                    onClick={card.action}
-                    style={{
-                      background: 'none',
-                      border: 'none',
-                      color: colors.primary,
-                      fontWeight: 800,
-                      fontSize: 13,
-                      cursor: 'pointer',
-                      padding: 0,
-                      fontFamily: 'inherit',
-                    }}
-                  >
-                    {card.cta} →
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
+        <Text style={styles.sectionTitle}>Pet Health Support</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12 }}>
+          {healthCards.map((card) => (
+            <View key={card.id} style={styles.healthCard}>
+              <View style={{ height: 130, position: 'relative' }}>
+                <Image source={{ uri: card.img }} style={styles.healthImg} />
+                <View style={styles.healthBadge}>
+                  <Text style={styles.healthBadgeText}>{card.label}</Text>
+                </View>
+              </View>
+              <View style={{ padding: 14 }}>
+                <Text style={styles.healthBody}>{card.body}</Text>
+                <Pressable onPress={card.action}>
+                  <Text style={styles.healthCta}>{card.cta} →</Text>
+                </Pressable>
+              </View>
+            </View>
+          ))}
+        </ScrollView>
 
-        {/* Pet Care */}
-        <div style={{ padding: '12px 0 20px' }}>
-          <h3 style={{ margin: '0 16px 12px', fontSize: 20, fontWeight: 800, color: '#111827' }}>Pet Care</h3>
-          <div className="flex gap-2 overflow-x-auto px-4 pb-3" style={{ scrollbarWidth: 'none' }}>
-            {['All', 'Costs of Care', 'Nutrition', 'Wellness'].map((chip) => {
-              const on = careFilter === chip
-              return (
-                <button
-                  key={chip}
-                  type="button"
-                  onClick={() => setCareFilter(chip)}
-                  style={{
-                    flexShrink: 0,
-                    border: 'none',
-                    borderRadius: 999,
-                    padding: '8px 14px',
-                    background: on ? '#e5e7eb' : '#f3f4f6',
-                    color: '#111827',
-                    fontWeight: on ? 700 : 600,
-                    fontSize: 12,
-                    cursor: 'pointer',
-                    fontFamily: 'inherit',
-                  }}
-                >
-                  {chip}
-                </button>
-              )
-            })}
-          </div>
-          <div className="flex gap-3 overflow-x-auto px-4" style={{ scrollbarWidth: 'none' }}>
-            {careArticles.map((article) => (
-              <button
-                key={article.id}
-                type="button"
-                onClick={() => onToast?.(article.title)}
-                style={{
-                  flexShrink: 0,
-                  width: 148,
-                  background: 'none',
-                  border: 'none',
-                  padding: 0,
-                  cursor: 'pointer',
-                  textAlign: 'left',
-                  fontFamily: 'inherit',
-                }}
-              >
-                <div style={{ height: 110, borderRadius: 12, overflow: 'hidden', marginBottom: 8, background: '#e5e7eb' }}>
-                  <img src={article.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} />
-                </div>
-                <p style={{ margin: 0, fontSize: 13, fontWeight: 700, color: '#111827', lineHeight: 1.35 }}>{article.title}</p>
-              </button>
-            ))}
-          </div>
-        </div>
-      </div>
-
+        <Text style={[styles.sectionTitle, { marginTop: 12 }]}>Pet Care</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 8, marginBottom: 12 }}>
+          {['All', 'Costs of Care', 'Nutrition', 'Wellness'].map((chip) => {
+            const on = careFilter === chip
+            return (
+              <Pressable key={chip} onPress={() => setCareFilter(chip)} style={[styles.chip, on && styles.chipOn]}>
+                <Text style={styles.chipText}>{chip}</Text>
+              </Pressable>
+            )
+          })}
+        </ScrollView>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ paddingHorizontal: 16, gap: 12, paddingBottom: 20 }}>
+          {careArticles.map((article) => (
+            <Pressable key={article.id} onPress={() => onToast?.(article.title)} style={{ width: 148 }}>
+              <Image source={{ uri: article.img }} style={styles.articleImg} />
+              <Text style={styles.articleTitle}>{article.title}</Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </ScrollView>
       <BottomNav active={nav.tab} onChange={nav.setTab} />
-    </div>
+    </View>
   )
 }
-
 
 export function CreateTodoFlow({
   pets,
@@ -699,7 +530,6 @@ export function CreateTodoFlow({
   const [typeSheet, setTypeSheet] = useState(false)
   const [providerSearch, setProviderSearch] = useState<ProviderSearchCategory | null>(null)
   const [selectedProvider, setSelectedProvider] = useState<Provider | null>(null)
-
   const pet = pets.find((p) => p.id === petId)
 
   const applyType = (t: string) => {
@@ -707,22 +537,8 @@ export function CreateTodoFlow({
     setName(`${t} for ${pet?.name || 'pet'}`)
     setTypeSheet(false)
     setSelectedProvider(null)
-    // Location search only for explicit Find Veterinarian / Boarder / Groomer
     const cat = reminderProviderCategory[t]
     if (cat) setProviderSearch(cat)
-  }
-
-  const continueNext = () => {
-    if (!petId || !reminderType) return
-    // Always go to date/time Details — do not force map search on Continue
-    onSaveStep1({
-      petId,
-      reminderType,
-      name: name || `${reminderType} for ${pet?.name}`,
-      color,
-      providerId: selectedProvider?.id,
-      providerName: selectedProvider?.name,
-    })
   }
 
   if (providerSearch) {
@@ -731,127 +547,116 @@ export function CreateTodoFlow({
         category={providerSearch}
         providers={providers}
         initialQuery={
-          providerSearch === 'veterinarian'
-            ? 'veterinary'
-            : providerSearch === 'groomer'
-              ? 'Groomer'
-              : 'Boarder'
+          providerSearch === 'veterinarian' ? 'veterinary' : providerSearch === 'groomer' ? 'Groomer' : 'Boarder'
         }
         onBack={() => setProviderSearch(null)}
         onSelect={(p) => {
           setSelectedProvider(p)
           setProviderSearch(null)
-          if (!name && reminderType) setName(`${reminderType} at ${p.name}`)
-          else if (reminderType) setName(`${reminderType} at ${p.name}`)
+          if (reminderType) setName(`${reminderType} at ${p.name}`)
         }}
       />
     )
   }
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: colors.bg }}>
+    <View style={screen}>
       <AppHeader title="To Do's" onBack={onBack} />
-      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-        <h2 style={{ margin: '0 0 16px', fontSize: 24 }}>Create To Do</h2>
-        <div style={{ display: 'flex', gap: 12, marginBottom: 18, overflowX: 'auto' }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Text style={styles.pageTitle}>Create To Do</Text>
+        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 12, marginBottom: 18 }}>
           {pets.map((p) => (
-            <button
+            <Pressable
               key={p.id}
-              type="button"
-              onClick={() => {
+              onPress={() => {
                 setPetId(p.id)
                 if (reminderType) setName(`${reminderType} for ${p.name}`)
               }}
-              style={{ background: 'none', border: 'none', cursor: 'pointer' }}
             >
-              <div
-                style={{
-                  width: 64,
-                  height: 64,
-                  borderRadius: '50%',
-                  border: petId === p.id ? `3px solid ${colors.primary}` : '3px solid transparent',
-                  overflow: 'hidden',
-                  background: '#ede9fe',
-                }}
-              >
-                {p.img ? <img src={p.img} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : '🐾'}
-              </div>
-              <p style={{ margin: '4px 0 0', fontSize: 11, fontWeight: 600 }}>{p.name}</p>
-            </button>
+              <View style={[styles.petPick, petId === p.id && styles.petPickOn]}>
+                {p.img ? <Image source={{ uri: mediaUrl(p.img) }} style={styles.avatarImg} /> : <Text>🐾</Text>}
+              </View>
+              <Text style={styles.petPickLabel}>{p.name}</Text>
+            </Pressable>
           ))}
-          <button type="button" onClick={onAddPet} style={{ background: 'none', border: 'none', cursor: 'pointer' }}>
-            <div
-              style={{
-                width: 64,
-                height: 64,
-                borderRadius: '50%',
-                border: `2px solid ${colors.primary}`,
-                display: 'grid',
-                placeItems: 'center',
-                color: colors.primary,
-                fontWeight: 700,
-                fontSize: 12,
-              }}
-            >
-              Add Pet
-            </div>
-          </button>
-        </div>
+          <Pressable onPress={onAddPet}>
+            <View style={styles.addPetCircle}>
+              <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>Add Pet</Text>
+            </View>
+          </Pressable>
+        </ScrollView>
 
         <Field label="Reminder type">
-          <button type="button" onClick={() => setTypeSheet(true)} style={{ ...inputStyle, display: 'flex', justifyContent: 'space-between', alignItems: 'center', cursor: 'pointer', color: reminderType ? '#111' : colors.muted, background: '#fff' }}>
-            <span>{reminderType || 'Select'}</span>
-            <span style={{ color: colors.muted }}>▾</span>
-          </button>
+          <Pressable onPress={() => setTypeSheet(true)} style={styles.selectLike}>
+            <Text style={{ color: reminderType ? '#111' : colors.muted }}>{reminderType || 'Select'}</Text>
+            <Text style={{ color: colors.muted }}>▾</Text>
+          </Pressable>
         </Field>
 
         {selectedProvider && (
-          <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, background: colors.chip, display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 8 }}>
-            <div>
-              <p style={{ margin: 0, fontSize: 12, color: colors.primary, fontWeight: 700 }}>Provider</p>
-              <p style={{ margin: '2px 0 0', fontWeight: 700, fontSize: 14 }}>{selectedProvider.name}</p>
-              <p style={{ margin: '2px 0 0', fontSize: 12, color: colors.muted }}>{selectedProvider.address}</p>
-            </div>
-            <button type="button" onClick={() => setProviderSearch(reminderProviderCategory[reminderType] || 'veterinarian')} style={{ border: 'none', background: '#fff', borderRadius: 8, padding: '8px 10px', fontWeight: 700, color: colors.primary, cursor: 'pointer' }}>
-              Change
-            </button>
-          </div>
+          <View style={styles.providerChip}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.providerChipLabel}>Provider</Text>
+              <Text style={{ fontWeight: '700', fontSize: 14 }}>{selectedProvider.name}</Text>
+              <Text style={styles.todoMeta}>{selectedProvider.address}</Text>
+            </View>
+            <Pressable
+              onPress={() => setProviderSearch(reminderProviderCategory[reminderType] || 'veterinarian')}
+              style={styles.changeBtn}
+            >
+              <Text style={{ fontWeight: '700', color: colors.primary }}>Change</Text>
+            </Pressable>
+          </View>
         )}
 
         <Field label="Reminder name">
-          <input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} placeholder="e.g. Book Appointment for Teddy" />
+          <TextField value={name} onChangeText={setName} placeholder="e.g. Book Appointment for Teddy" />
         </Field>
-        <p style={{ fontWeight: 600, marginBottom: 10 }}>Choose a color</p>
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 12, marginBottom: 24 }}>
+        <Text style={{ fontWeight: '600', marginBottom: 10 }}>Choose a color</Text>
+        <View style={styles.colorRow}>
           {todoColors.map((c) => (
-            <button
+            <Pressable
               key={c}
-              type="button"
-              onClick={() => setColor(c)}
-              style={{ width: 36, height: 36, borderRadius: '50%', background: c, border: color === c ? '3px solid #111' : '3px solid transparent', cursor: 'pointer' }}
+              onPress={() => setColor(c)}
+              style={[styles.colorDot, { backgroundColor: c, borderColor: color === c ? '#111' : 'transparent' }]}
             />
           ))}
-        </div>
-      </div>
-      <div style={{ padding: 16 }}>
-        <PrimaryButton disabled={!petId || !reminderType} onClick={continueNext}>
+        </View>
+      </ScrollView>
+      <View style={{ padding: 16 }}>
+        <PrimaryButton
+          disabled={!petId || !reminderType}
+          onPress={() => {
+            if (!petId || !reminderType) return
+            onSaveStep1({
+              petId,
+              reminderType,
+              name: name || `${reminderType} for ${pet?.name}`,
+              color,
+              providerId: selectedProvider?.id,
+              providerName: selectedProvider?.name,
+            })
+          }}
+        >
           Continue
         </PrimaryButton>
-      </div>
+      </View>
 
-      {typeSheet && (
-        <BottomSheet title="" onClose={() => setTypeSheet(false)}>
-          <div style={{ maxHeight: 360, overflowY: 'auto' }}>
-            {reminderTypes.map((t) => (
-              <button key={t} type="button" onClick={() => applyType(t)} style={sheetRow}>
+      <BottomSheet visible={typeSheet} onClose={() => setTypeSheet(false)}>
+        <ScrollView style={{ maxHeight: 360 }}>
+          {reminderTypes.map((t) => (
+            <Pressable key={t} onPress={() => applyType(t)} style={styles.sheetRow}>
+              <Text style={{ fontSize: 16 }}>
                 {t}
-                {reminderProviderCategory[t] ? <span style={{ color: colors.muted, fontSize: 11, fontWeight: 600 }}> · map search</span> : null}
-              </button>
-            ))}
-          </div>
-        </BottomSheet>
-      )}
-    </div>
+                {reminderProviderCategory[t] ? (
+                  <Text style={{ color: colors.muted, fontSize: 11, fontWeight: '600' }}> · map search</Text>
+                ) : null}
+              </Text>
+            </Pressable>
+          ))}
+        </ScrollView>
+      </BottomSheet>
+    </View>
   )
 }
 
@@ -868,19 +673,24 @@ export function ProviderSearchScreen({
   onBack: () => void
   onSelect: (p: Provider) => void
 }) {
-  const mapsKey = import.meta.env.VITE_GOOGLE_MAPS_API_KEY as string | undefined
   const [query, setQuery] = useState(initialQuery)
   const [radius, setRadius] = useState<(typeof locationRadii)[number]>('20 miles')
-  const [history, setHistory] = useState<string[]>(() => {
-    try {
-      return JSON.parse(localStorage.getItem('petdesk_provider_search_history') || '[]')
-    } catch {
-      return ['Groomer', 'veterinary']
-    }
-  })
+  const [history, setHistory] = useState<string[]>(['Groomer', 'veterinary'])
   const [suggested, setSuggested] = useState(['veterinary', 'animal hospital', 'grooming', 'boarder'])
   const [searched, setSearched] = useState(false)
   const [radiusSheet, setRadiusSheet] = useState(false)
+
+  useEffect(() => {
+    void AsyncStorage.getItem(HISTORY_KEY).then((raw) => {
+      if (!raw) return
+      try {
+        const parsed = JSON.parse(raw) as string[]
+        if (Array.isArray(parsed)) setHistory(parsed)
+      } catch {
+        /* ignore */
+      }
+    })
+  }, [])
 
   const typedProviders = providers.filter((p) => p.type === category)
   const results = typedProviders.filter((p) => {
@@ -894,189 +704,159 @@ export function ProviderSearchScreen({
     )
   })
 
-  const runSearch = () => {
-    const next = [query.trim(), ...history.filter((h) => h.toLowerCase() !== query.trim().toLowerCase())].filter(Boolean).slice(0, 8)
+  const runSearch = async () => {
+    const next = [query.trim(), ...history.filter((h) => h.toLowerCase() !== query.trim().toLowerCase())]
+      .filter(Boolean)
+      .slice(0, 8)
     setHistory(next)
-    localStorage.setItem('petdesk_provider_search_history', JSON.stringify(next))
+    await AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next))
     setSearched(true)
   }
 
-  const label =
-    category === 'veterinarian' ? 'Veterinarian' : category === 'groomer' ? 'Groomer' : 'Boarder'
+  const label = category === 'veterinarian' ? 'Veterinarian' : category === 'groomer' ? 'Groomer' : 'Boarder'
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column', background: '#f3f4f6' }}>
+    <View style={[screen, { backgroundColor: '#f3f4f6' }]}>
       <AppHeader title="" onBack={onBack} />
-      <div style={{ flex: 1, overflowY: 'auto', padding: '8px 16px 16px' }}>
-        <div style={{ position: 'relative', marginBottom: 10 }}>
-          <span style={{ position: 'absolute', left: 12, top: 12, color: colors.muted }}>🔍</span>
-          <input
+      <ScrollView contentContainerStyle={{ padding: 16, paddingTop: 8 }}>
+        <View style={{ marginBottom: 10 }}>
+          <TextField
             value={query}
-            onChange={(e) => {
-              setQuery(e.target.value)
+            onChangeText={(t) => {
+              setQuery(t)
               setSearched(false)
             }}
-            onKeyDown={(e) => e.key === 'Enter' && runSearch()}
+            onSubmitEditing={() => void runSearch()}
             placeholder={label}
-            style={{ ...inputStyle, paddingLeft: 36, paddingRight: 36 }}
+            style={{ paddingLeft: 12 }}
           />
-          {query && (
-            <button type="button" onClick={() => setQuery('')} style={{ position: 'absolute', right: 10, top: 10, border: 'none', background: 'none', color: colors.muted, cursor: 'pointer', fontSize: 16 }}>
-              ✕
-            </button>
-          )}
-        </div>
+        </View>
+        <Pressable onPress={() => setRadiusSheet(true)} style={[styles.selectLike, { marginBottom: 16 }]}>
+          <Text>📍</Text>
+          <Text style={{ flex: 1, fontWeight: '600' }}>My location ({radius})</Text>
+        </Pressable>
 
-        <button
-          type="button"
-          onClick={() => setRadiusSheet(true)}
-          style={{ ...inputStyle, display: 'flex', alignItems: 'center', gap: 8, marginBottom: 16, cursor: 'pointer' }}
+        <Pressable
+          onPress={() =>
+            void Linking.openURL(
+              `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${query || label} near me`)}`,
+            )
+          }
+          style={styles.mapFallback}
         >
-          <span>📍</span>
-          <span style={{ flex: 1, textAlign: 'left', fontWeight: 600 }}>My location ({radius})</span>
-        </button>
-
-        {/* Map preview */}
-        <div style={{ borderRadius: 14, overflow: 'hidden', marginBottom: 16, border: `1px solid ${colors.border}`, background: '#fff' }}>
-          {mapsKey ? (
-            <iframe
-              title="Near me map"
-              src={`https://www.google.com/maps/embed/v1/search?key=${mapsKey}&q=${encodeURIComponent(`${query || label} near me`)}&zoom=12`}
-              style={{ width: '100%', height: 160, border: 'none' }}
-            />
-          ) : (
-            <a
-              href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${query || label} near me`)}`}
-              target="_blank"
-              rel="noreferrer"
-              style={{ display: 'block', padding: 16, background: 'linear-gradient(135deg,#4c1d95,#7c3aed)', color: '#fff', textDecoration: 'none' }}
-            >
-              <div style={{ fontSize: 22 }}>🗺️</div>
-              <strong>Open Google Maps near me</strong>
-              <p style={{ margin: '4px 0 0', fontSize: 12, opacity: 0.9 }}>
-                Set VITE_GOOGLE_MAPS_API_KEY for embedded Maps SDK / Embed API
-              </p>
-            </a>
-          )}
-        </div>
+          <Text style={{ fontSize: 22 }}>🗺️</Text>
+          <Text style={styles.mapTitle}>Open Google Maps near me</Text>
+          <Text style={styles.mapAddr}>Search {label.toLowerCase()}s around you</Text>
+        </Pressable>
 
         {!searched && (
           <>
-            <p style={{ margin: '0 0 8px', color: colors.primary, fontWeight: 700, fontSize: 14 }}>History</p>
+            <Text style={styles.historyTitle}>History</Text>
             {history.map((h) => (
-              <div key={h} style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${colors.border}`, padding: '10px 0' }}>
-                <button type="button" onClick={() => { setQuery(h); setSearched(true) }} style={{ flex: 1, border: 'none', background: 'none', textAlign: 'left', color: colors.muted, cursor: 'pointer', fontSize: 15 }}>
-                  {h}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
+              <View key={h} style={styles.historyRow}>
+                <Pressable
+                  onPress={() => {
+                    setQuery(h)
+                    setSearched(true)
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <Text style={{ color: colors.muted, fontSize: 15 }}>{h}</Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => {
                     const next = history.filter((x) => x !== h)
                     setHistory(next)
-                    localStorage.setItem('petdesk_provider_search_history', JSON.stringify(next))
+                    void AsyncStorage.setItem(HISTORY_KEY, JSON.stringify(next))
                   }}
-                  style={{ border: 'none', background: 'none', color: colors.muted, cursor: 'pointer' }}
                 >
-                  ✕
-                </button>
-              </div>
+                  <Text style={{ color: colors.muted }}>✕</Text>
+                </Pressable>
+              </View>
             ))}
-            <p style={{ margin: '16px 0 8px', color: colors.primary, fontWeight: 700, fontSize: 14 }}>Suggested</p>
+            <Text style={[styles.historyTitle, { marginTop: 16 }]}>Suggested</Text>
             {suggested.map((s) => (
-              <div key={s} style={{ display: 'flex', alignItems: 'center', borderBottom: `1px solid ${colors.border}`, padding: '10px 0' }}>
-                <button type="button" onClick={() => { setQuery(s); setSearched(true) }} style={{ flex: 1, border: 'none', background: 'none', textAlign: 'left', color: colors.muted, cursor: 'pointer', fontSize: 15 }}>
-                  {s}
-                </button>
-                <button type="button" onClick={() => setSuggested((prev) => prev.filter((x) => x !== s))} style={{ border: 'none', background: 'none', color: colors.muted, cursor: 'pointer' }}>
-                  ✕
-                </button>
-              </div>
+              <View key={s} style={styles.historyRow}>
+                <Pressable
+                  onPress={() => {
+                    setQuery(s)
+                    setSearched(true)
+                  }}
+                  style={{ flex: 1 }}
+                >
+                  <Text style={{ color: colors.muted, fontSize: 15 }}>{s}</Text>
+                </Pressable>
+                <Pressable onPress={() => setSuggested((prev) => prev.filter((x) => x !== s))}>
+                  <Text style={{ color: colors.muted }}>✕</Text>
+                </Pressable>
+              </View>
             ))}
           </>
         )}
 
         {searched && (
-          <div style={{ marginTop: 8 }}>
-            <p style={{ margin: '0 0 8px', fontWeight: 700 }}>{results.length} near you · {radius}</p>
+          <View style={{ marginTop: 8 }}>
+            <Text style={{ fontWeight: '700', marginBottom: 8 }}>
+              {results.length} near you · {radius}
+            </Text>
             {results.map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => onSelect(p)}
-                style={{
-                  width: '100%',
-                  textAlign: 'left',
-                  border: `1px solid ${colors.border}`,
-                  borderRadius: 12,
-                  padding: 12,
-                  marginBottom: 8,
-                  background: '#fff',
-                  cursor: 'pointer',
-                  fontFamily: 'inherit',
-                }}
-              >
-                <strong>{p.name}</strong>
-                <p style={{ margin: '4px 0 0', fontSize: 12, color: colors.muted }}>{p.address}</p>
-                <p style={{ margin: '4px 0 0', fontSize: 12, color: colors.primary }}>{p.phone}</p>
-              </button>
+              <Pressable key={p.id} onPress={() => onSelect(p)} style={styles.resultCard}>
+                <Text style={{ fontWeight: '700' }}>{p.name}</Text>
+                <Text style={styles.todoMeta}>{p.address}</Text>
+                <Text style={{ marginTop: 4, fontSize: 12, color: colors.primary }}>{p.phone}</Text>
+              </Pressable>
             ))}
             {results.length === 0 && (
-              <p style={{ color: colors.muted, fontSize: 14 }}>No {label.toLowerCase()}s match. Try another term or open Maps.</p>
+              <Text style={{ color: colors.muted, fontSize: 14 }}>
+                No {label.toLowerCase()}s match. Try another term or open Maps.
+              </Text>
             )}
-          </div>
+          </View>
         )}
-      </div>
-
-      <div style={{ padding: 16, background: '#fff', borderTop: `1px solid ${colors.border}` }}>
-        <PrimaryButton onClick={runSearch}>Search</PrimaryButton>
-      </div>
-
-      {radiusSheet && (
-        <BottomSheet title="Search radius" onClose={() => setRadiusSheet(false)}>
-          {locationRadii.map((r) => (
-            <button
-              key={r}
-              type="button"
-              onClick={() => {
-                setRadius(r)
-                setRadiusSheet(false)
-              }}
-              style={sheetRow}
-            >
-              My location ({r})
-            </button>
-          ))}
-        </BottomSheet>
-      )}
-    </div>
+      </ScrollView>
+      <View style={{ padding: 16, backgroundColor: '#fff', borderTopWidth: 1, borderTopColor: colors.border }}>
+        <PrimaryButton onPress={() => void runSearch()}>Search</PrimaryButton>
+      </View>
+      <BottomSheet visible={radiusSheet} title="Search radius" onClose={() => setRadiusSheet(false)}>
+        {locationRadii.map((r) => (
+          <Pressable
+            key={r}
+            onPress={() => {
+              setRadius(r)
+              setRadiusSheet(false)
+            }}
+            style={styles.sheetRow}
+          >
+            <Text style={{ fontSize: 16 }}>My location ({r})</Text>
+          </Pressable>
+        ))}
+      </BottomSheet>
+    </View>
   )
 }
 
-function BottomSheet({ title, onClose, children }: { title?: string; onClose: () => void; children: React.ReactNode }) {
+function BottomSheet({
+  visible,
+  title,
+  onClose,
+  children,
+}: {
+  visible: boolean
+  title?: string
+  onClose: () => void
+  children: React.ReactNode
+}) {
   return (
-    <div style={{ position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 50, display: 'flex', alignItems: 'flex-end' }} onClick={onClose}>
-      <div
-        style={{ width: '100%', background: '#fff', borderRadius: '16px 16px 0 0', padding: '10px 0 20px', maxHeight: '70%' }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div style={{ width: 40, height: 4, borderRadius: 2, background: '#d1d5db', margin: '0 auto 12px' }} />
-        {title ? <p style={{ textAlign: 'center', color: colors.muted, fontSize: 13, margin: '0 16px 8px', lineHeight: 1.4 }}>{title}</p> : null}
-        {children}
-      </div>
-    </div>
+    <Modal visible={visible} transparent animationType="slide" onRequestClose={onClose}>
+      <Pressable style={styles.backdrop} onPress={onClose}>
+        <Pressable style={styles.bottomSheet} onPress={(e) => e.stopPropagation?.()}>
+          <View style={styles.handle} />
+          {title ? <Text style={styles.sheetTitle}>{title}</Text> : null}
+          {children}
+        </Pressable>
+      </Pressable>
+    </Modal>
   )
-}
-
-const sheetRow: React.CSSProperties = {
-  width: '100%',
-  border: 'none',
-  borderBottom: `1px solid ${colors.border}`,
-  background: '#fff',
-  padding: '14px 20px',
-  textAlign: 'left',
-  fontSize: 16,
-  cursor: 'pointer',
-  fontFamily: 'inherit',
 }
 
 export function TodoDetailsScreen({
@@ -1084,11 +864,13 @@ export function TodoDetailsScreen({
   existing,
   onBack,
   onSave,
+  onPatch,
 }: {
   draft?: { petId: number; reminderType: string; name: string; color: string; providerId?: number; providerName?: string }
   existing?: Todo
   onBack: () => void
   onSave: (payload: FormData) => void
+  onPatch?: (payload: Partial<Todo>) => void
 }) {
   const [dueDate, setDueDate] = useState(existing?.dueDate || '')
   const [dueTime, setDueTime] = useState(existing?.dueTime || '')
@@ -1096,53 +878,71 @@ export function TodoDetailsScreen({
   const [repeating, setRepeating] = useState(existing?.repeating || false)
   const [notes, setNotes] = useState(existing?.notes || '')
   const [sync, setSync] = useState(existing?.syncCalendar || false)
-  const [photo, setPhoto] = useState<File | null>(null)
+  const [photoUri, setPhotoUri] = useState<string | null>(null)
   const [remindSheet, setRemindSheet] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
+
+  const pickPhoto = async () => {
+    const res = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 })
+    if (!res.canceled && res.assets[0]) setPhotoUri(res.assets[0].uri)
+  }
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="To Do's" onBack={onBack} />
-      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-        <h2 style={{ margin: '0 0 16px', fontSize: 24 }}>Details</h2>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <Text style={styles.pageTitle}>Details</Text>
         {draft?.providerName && (
-          <div style={{ marginBottom: 14, padding: 12, borderRadius: 12, background: colors.chip }}>
-            <p style={{ margin: 0, fontSize: 12, color: colors.primary, fontWeight: 700 }}>Linked provider</p>
-            <p style={{ margin: '2px 0 0', fontWeight: 700 }}>{draft.providerName}</p>
-          </div>
+          <View style={[styles.providerChip, { marginBottom: 14 }]}>
+            <View>
+              <Text style={styles.providerChipLabel}>Linked provider</Text>
+              <Text style={{ fontWeight: '700' }}>{draft.providerName}</Text>
+            </View>
+          </View>
         )}
         <Field label="Select date">
-          <input type="date" value={dueDate} onChange={(e) => setDueDate(e.target.value)} style={inputStyle} />
+          <TextField value={dueDate} onChangeText={setDueDate} placeholder="YYYY-MM-DD" />
         </Field>
         <Field label="Select time">
-          <input type="time" value={dueTime} onChange={(e) => setDueTime(e.target.value)} style={inputStyle} />
+          <TextField value={dueTime} onChangeText={setDueTime} placeholder="HH:MM or 9:00 AM" />
         </Field>
         <Field label="Remind me">
-          <button type="button" onClick={() => setRemindSheet(true)} style={{ ...inputStyle, display: 'flex', justifyContent: 'space-between', cursor: 'pointer', color: remindMe ? '#111' : colors.muted }}>
-            <span>{remindMe || 'Select'}</span>
-            <span>▾</span>
-          </button>
+          <Pressable onPress={() => setRemindSheet(true)} style={styles.selectLike}>
+            <Text style={{ color: remindMe ? '#111' : colors.muted }}>{remindMe || 'Select'}</Text>
+            <Text>▾</Text>
+          </Pressable>
         </Field>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 }}>
-          <span style={{ fontWeight: 600 }}>Repeating?</span>
+        <View style={styles.toggleRow}>
+          <Text style={{ fontWeight: '600' }}>Repeating?</Text>
           <Toggle on={repeating} onChange={setRepeating} />
-        </div>
+        </View>
         <Field label="Notes">
-          <textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
+          <TextField value={notes} onChangeText={setNotes} multiline numberOfLines={3} style={{ minHeight: 72, textAlignVertical: 'top' }} />
         </Field>
-        <button type="button" onClick={() => fileRef.current?.click()} style={{ display: 'flex', alignItems: 'center', gap: 10, background: 'none', border: 'none', color: colors.primary, fontWeight: 600, cursor: 'pointer', marginBottom: 14, padding: 0 }}>
-          <span style={{ width: 36, height: 36, borderRadius: '50%', background: '#ede9fe', display: 'grid', placeItems: 'center' }}>📷</span>
-          {photo ? photo.name : 'Add photo'}
-        </button>
-        <input ref={fileRef} type="file" accept="image/*" hidden onChange={(e) => setPhoto(e.target.files?.[0] || null)} />
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 20 }}>
-          <span style={{ fontWeight: 600, fontSize: 14 }}>Sync with my phone&apos;s calendar</span>
+        <Pressable onPress={() => void pickPhoto()} style={styles.photoLink}>
+          <View style={styles.photoIcon}>
+            <Text>📷</Text>
+          </View>
+          <Text style={{ color: colors.primary, fontWeight: '600' }}>{photoUri ? 'Photo added' : 'Add photo'}</Text>
+        </Pressable>
+        <View style={styles.toggleRow}>
+          <Text style={{ fontWeight: '600', fontSize: 14 }}>Sync with my phone's calendar</Text>
           <Toggle on={sync} onChange={setSync} />
-        </div>
-      </div>
-      <div style={{ padding: 16 }}>
+        </View>
+      </ScrollView>
+      <View style={{ padding: 16 }}>
         <PrimaryButton
-          onClick={() => {
+          onPress={() => {
+            if (existing && onPatch) {
+              onPatch({
+                dueDate: dueDate || null,
+                dueTime: dueTime || null,
+                remindMe: remindMe || null,
+                repeating,
+                syncCalendar: sync,
+                notes: notes || null,
+              })
+              return
+            }
             const form = new FormData()
             if (draft) {
               form.append('petId', String(draft.petId))
@@ -1157,40 +957,38 @@ export function TodoDetailsScreen({
             form.append('repeating', String(repeating))
             form.append('syncCalendar', String(sync))
             if (notes) form.append('notes', notes)
-            if (photo) form.append('photo', photo)
+            appendImage(form, 'photo', photoUri)
             onSave(form)
           }}
         >
           Save
         </PrimaryButton>
-      </div>
-
-      {remindSheet && (
-        <BottomSheet title="Create a follow-up reminder in case you miss the first one." onClose={() => setRemindSheet(false)}>
-          {followUpReminders.map((opt) => (
-            <button
-              key={opt}
-              type="button"
-              onClick={() => {
-                setRemindMe(opt === 'None' ? '' : opt)
-                setRemindSheet(false)
-              }}
-              style={sheetRow}
-            >
-              {opt}
-            </button>
-          ))}
-        </BottomSheet>
-      )}
-    </div>
+      </View>
+      <BottomSheet
+        visible={remindSheet}
+        title="Create a follow-up reminder in case you miss the first one."
+        onClose={() => setRemindSheet(false)}
+      >
+        {followUpReminders.map((opt) => (
+          <Pressable
+            key={opt}
+            onPress={() => {
+              setRemindMe(opt === 'None' ? '' : opt)
+              setRemindSheet(false)
+            }}
+            style={styles.sheetRow}
+          >
+            <Text style={{ fontSize: 16 }}>{opt}</Text>
+          </Pressable>
+        ))}
+      </BottomSheet>
+    </View>
   )
 }
 
 export function AddPetScreen({ onBack, onSave }: { onBack: () => void; onSave: (form: FormData) => void }) {
-  const [photo, setPhoto] = useState<File | null>(null)
-  const [preview, setPreview] = useState<string | null>(null)
+  const [photoUri, setPhotoUri] = useState<string | null>(null)
   const [sheet, setSheet] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
   const [form, setForm] = useState({
     name: '',
     nickname: '',
@@ -1206,120 +1004,118 @@ export function AddPetScreen({ onBack, onSave }: { onBack: () => void; onSave: (
     rabiesTag: '',
     notes: '',
   })
-
   const set = (k: string, v: string) => setForm((f) => ({ ...f, [k]: v }))
 
+  const pick = async (fromCamera: boolean) => {
+    setSheet(false)
+    const res = fromCamera
+      ? await ImagePicker.launchCameraAsync({ quality: 0.8 })
+      : await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.8 })
+    if (!res.canceled && res.assets[0]) setPhotoUri(res.assets[0].uri)
+  }
+
+  const optionField = (key: 'species' | 'sex', options: string[]) => (
+    <View style={styles.optionWrap}>
+      {options.map((opt) => (
+        <Pressable
+          key={opt}
+          onPress={() => set(key, opt)}
+          style={[styles.optionChip, form[key] === opt && styles.optionChipOn]}
+        >
+          <Text style={[styles.optionChipText, form[key] === opt && { color: '#fff' }]}>{opt || 'Select'}</Text>
+        </Pressable>
+      ))}
+    </View>
+  )
+
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="Add Your Pet" onBack={onBack} />
-      <div style={{ flex: 1, overflowY: 'auto', paddingBottom: 16 }}>
-        <div style={{ height: 160, background: '#e5e7eb', position: 'relative', display: 'grid', placeItems: 'center' }}>
-          {preview ? <img src={preview} alt="" style={{ width: '100%', height: '100%', objectFit: 'cover' }} /> : <div style={{ width: 72, height: 72, borderRadius: '50%', background: '#fff', display: 'grid', placeItems: 'center', fontSize: 28 }}>🧳</div>}
-          <button type="button" onClick={() => setSheet(true)} style={{ position: 'absolute', top: 12, right: 12, width: 36, height: 36, borderRadius: '50%', border: 'none', background: '#4b5563', color: '#fff', cursor: 'pointer' }}>📷</button>
-        </div>
-        <div style={{ padding: 16 }}>
-          {([
-            ['name', 'Name', '🐾'],
-            ['nickname', 'Nickname', '💬'],
-            ['species', 'Species', '🌿'],
-            ['breed', 'Breed', '⏳'],
-            ['sex', 'Sex', '⚥'],
-            ['birthdate', 'Birthdate', '🎂'],
-            ['weight', 'Weight', '⚖'],
-            ['insuranceProvider', 'Insurance Provider', '🛡'],
-            ['policyNumber', 'Policy #', '#'],
-            ['food', 'Food', '🦴'],
-            ['microchip', 'Microchip #', '💳'],
-            ['rabiesTag', 'Rabies Tag #', '🏷'],
-          ] as const).map(([key, label]) => (
+      <ScrollView contentContainerStyle={{ paddingBottom: 16 }}>
+        <View style={styles.addPetHero}>
+          {photoUri ? (
+            <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} />
+          ) : (
+            <Text style={{ fontSize: 28 }}>🧳</Text>
+          )}
+          <Pressable onPress={() => setSheet(true)} style={styles.cameraFab}>
+            <Text>📷</Text>
+          </Pressable>
+        </View>
+        <View style={{ padding: 16 }}>
+          {(
+            [
+              ['name', 'Name'],
+              ['nickname', 'Nickname'],
+              ['species', 'Species'],
+              ['breed', 'Breed'],
+              ['sex', 'Sex'],
+              ['birthdate', 'Birthdate'],
+              ['weight', 'Weight'],
+              ['insuranceProvider', 'Insurance Provider'],
+              ['policyNumber', 'Policy #'],
+              ['food', 'Food'],
+              ['microchip', 'Microchip #'],
+              ['rabiesTag', 'Rabies Tag #'],
+            ] as const
+          ).map(([key, label]) => (
             <Field key={key} label={label}>
-              {key === 'species' || key === 'sex' ? (
-                <select value={form[key]} onChange={(e) => set(key, e.target.value)} style={inputStyle}>
-                  {key === 'species' ? (
-                    <>
-                      <option>Dog</option>
-                      <option>Cat</option>
-                      <option>Rabbit</option>
-                      <option>Other</option>
-                    </>
-                  ) : (
-                    <>
-                      <option value="">Select</option>
-                      <option>Female Spayed</option>
-                      <option>Male Neutered</option>
-                      <option>Female</option>
-                      <option>Male</option>
-                    </>
+              {key === 'species'
+                ? optionField('species', ['Dog', 'Cat', 'Rabbit', 'Other'])
+                : key === 'sex'
+                  ? optionField('sex', ['', 'Female Spayed', 'Male Neutered', 'Female', 'Male'])
+                  : (
+                    <TextField
+                      value={form[key]}
+                      onChangeText={(v) => set(key, v)}
+                      placeholder={key === 'birthdate' ? 'YYYY-MM-DD' : undefined}
+                    />
                   )}
-                </select>
-              ) : (
-                <input
-                  type={key === 'birthdate' ? 'date' : 'text'}
-                  value={form[key]}
-                  onChange={(e) => set(key, e.target.value)}
-                  style={inputStyle}
-                />
-              )}
             </Field>
           ))}
           <Field label="Notes">
-            <textarea value={form.notes} onChange={(e) => set('notes', e.target.value)} rows={3} style={{ ...inputStyle, resize: 'vertical' }} />
+            <TextField
+              value={form.notes}
+              onChangeText={(v) => set('notes', v)}
+              multiline
+              numberOfLines={3}
+              style={{ minHeight: 72, textAlignVertical: 'top' }}
+            />
           </Field>
-        </div>
-      </div>
-      <div style={{ padding: 16 }}>
+        </View>
+      </ScrollView>
+      <View style={{ padding: 16 }}>
         <PrimaryButton
           disabled={!form.name.trim()}
-          onClick={() => {
+          onPress={() => {
             const fd = new FormData()
             Object.entries(form).forEach(([k, v]) => {
               if (v) fd.append(k, v)
             })
-            if (photo) fd.append('photo', photo)
+            appendImage(fd, 'photo', photoUri)
             onSave(fd)
           }}
         >
           Save
         </PrimaryButton>
-      </div>
-
-      {sheet && (
-        <div style={sheetBackdrop} onClick={() => setSheet(false)}>
-          <div style={{ ...sheetPanel, textAlign: 'center' }} onClick={(e) => e.stopPropagation()}>
-            <p style={{ color: colors.muted, margin: '0 0 8px' }}>Add a Background</p>
-            {['Take photo', 'Choose from library'].map((label) => (
-              <button
-                key={label}
-                type="button"
-                onClick={() => {
-                  setSheet(false)
-                  fileRef.current?.click()
-                }}
-                style={{ ...sheetItem, color: colors.link, justifyContent: 'center' }}
-              >
-                {label}
-              </button>
-            ))}
-            <button type="button" onClick={() => setSheet(false)} style={{ ...sheetItem, justifyContent: 'center', marginTop: 8, borderRadius: 12, background: '#fff' }}>
-              Cancel
-            </button>
-          </div>
-        </div>
-      )}
-      <input
-        ref={fileRef}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        hidden
-        onChange={(e) => {
-          const f = e.target.files?.[0]
-          if (!f) return
-          setPhoto(f)
-          setPreview(URL.createObjectURL(f))
-        }}
-      />
-    </div>
+      </View>
+      <Modal visible={sheet} transparent animationType="slide" onRequestClose={() => setSheet(false)}>
+        <Pressable style={styles.backdrop} onPress={() => setSheet(false)}>
+          <View style={[styles.sheetPanel, { alignItems: 'stretch' }]}>
+            <Text style={{ color: colors.muted, marginBottom: 8, textAlign: 'center' }}>Add a Background</Text>
+            <Pressable onPress={() => void pick(true)} style={[styles.sheetItem, { justifyContent: 'center' }]}>
+              <Text style={{ color: colors.link, fontWeight: '600' }}>Take photo</Text>
+            </Pressable>
+            <Pressable onPress={() => void pick(false)} style={[styles.sheetItem, { justifyContent: 'center' }]}>
+              <Text style={{ color: colors.link, fontWeight: '600' }}>Choose from library</Text>
+            </Pressable>
+            <Pressable onPress={() => setSheet(false)} style={[styles.sheetItem, { justifyContent: 'center' }]}>
+              <Text style={{ fontWeight: '600' }}>Cancel</Text>
+            </Pressable>
+          </View>
+        </Pressable>
+      </Modal>
+    </View>
   )
 }
 
@@ -1339,162 +1135,217 @@ export function ProfileScreen({
     { id: 'support' as const, label: 'Help Center', icon: '?' },
   ]
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="My Profile" onBack={onBack} />
-      <div style={{ flex: 1, overflowY: 'auto' }}>
-        <button type="button" onClick={() => onOpen('edit')} style={{ width: '100%', display: 'flex', gap: 12, padding: 16, alignItems: 'center', border: 'none', borderBottom: `1px solid ${colors.border}`, background: '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-          <div style={{ width: 56, height: 56, borderRadius: '50%', background: '#ede9fe', display: 'grid', placeItems: 'center', fontSize: 24 }}>👤</div>
-          <div style={{ flex: 1 }}>
-            <p style={{ margin: 0, fontWeight: 800 }}>{user.name}</p>
-            <p style={{ margin: '2px 0', color: colors.muted, fontSize: 13 }}>{user.email}</p>
-            <p style={{ margin: 0, color: colors.muted, fontSize: 13 }}>{user.cellPhone}</p>
-          </div>
-          <span>›</span>
-        </button>
+      <ScrollView>
+        <Pressable onPress={() => onOpen('edit')} style={styles.profileHero}>
+          <View style={styles.profileAvatar}>
+            <Text style={{ fontSize: 24 }}>👤</Text>
+          </View>
+          <View style={{ flex: 1 }}>
+            <Text style={{ fontWeight: '800' }}>{user.name}</Text>
+            <Text style={styles.todoMeta}>{user.email}</Text>
+            <Text style={styles.todoMeta}>{user.cellPhone}</Text>
+          </View>
+          <Text>›</Text>
+        </Pressable>
         {rows.map((r) => (
-          <button key={r.id} type="button" onClick={() => onOpen(r.id)} style={listRow}>
-            <span>{r.icon}</span>
-            <span style={{ flex: 1, textAlign: 'left' }}>{r.label}</span>
-            <span>›</span>
-          </button>
+          <Pressable key={r.id} onPress={() => onOpen(r.id)} style={styles.listRow}>
+            <Text>{r.icon}</Text>
+            <Text style={{ flex: 1, fontWeight: '600' }}>{r.label}</Text>
+            <Text>›</Text>
+          </Pressable>
         ))}
-        <button type="button" onClick={() => onOpen('support')} style={listRow}>
-          <span>✉</span>
-          <span style={{ flex: 1, textAlign: 'left' }}>PetDesk Mobile App Support</span>
-          <span>›</span>
-        </button>
-        <p style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 24 }}>Version 10.0</p>
-      </div>
-    </div>
+        <Pressable onPress={() => onOpen('support')} style={styles.listRow}>
+          <Text>✉</Text>
+          <Text style={{ flex: 1, fontWeight: '600' }}>PetDesk Mobile App Support</Text>
+          <Text>›</Text>
+        </Pressable>
+        <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 24 }}>Version 10.0</Text>
+      </ScrollView>
+    </View>
   )
 }
 
-export function NotificationsSettings({ user, onBack, onSave }: { user: User; onBack: () => void; onSave: (u: Partial<User>) => void }) {
+export function NotificationsSettings({
+  user,
+  onBack,
+  onSave,
+}: {
+  user: User
+  onBack: () => void
+  onSave: (u: Partial<User>) => void
+}) {
   const [push, setPush] = useState(user.pushEnabled)
   const [email, setEmail] = useState(user.emailEnabled)
   const [sms, setSms] = useState(user.smsEnabled)
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="Notifications" onBack={onBack} />
-      <div style={{ padding: 16, flex: 1 }}>
-        <h3 style={{ margin: '0 0 6px' }}>Preferences</h3>
-        <p style={{ color: colors.muted, fontSize: 13, marginBottom: 16 }}>Manage your communication preferences for real-time updates and alerts.</p>
+      <View style={{ padding: 16, flex: 1 }}>
+        <Text style={{ fontWeight: '700', fontSize: 18, marginBottom: 6 }}>Preferences</Text>
+        <Text style={{ color: colors.muted, fontSize: 13, marginBottom: 16 }}>
+          Manage your communication preferences for real-time updates and alerts.
+        </Text>
         {[
           { label: 'Push Notifications', desc: 'Appointments, health reminders, prescription pickups.', value: push, set: setPush },
           { label: 'Email Notifications', desc: 'Email for appointments and pet pickups.', value: email, set: setEmail },
           { label: 'SMS Notifications', desc: 'SMS alerts. Message rates may apply.', value: sms, set: setSms },
         ].map((item) => (
-          <div key={item.label} style={{ display: 'flex', gap: 12, padding: '12px 0', borderBottom: `1px solid ${colors.border}` }}>
-            <div style={{ flex: 1 }}>
-              <p style={{ margin: 0, fontWeight: 700 }}>{item.label}</p>
-              <p style={{ margin: '4px 0 0', fontSize: 12, color: colors.muted, lineHeight: 1.4 }}>{item.desc}</p>
-            </div>
+          <View key={item.label} style={styles.prefRow}>
+            <View style={{ flex: 1 }}>
+              <Text style={{ fontWeight: '700' }}>{item.label}</Text>
+              <Text style={[styles.todoMeta, { marginTop: 4 }]}>{item.desc}</Text>
+            </View>
             <Toggle on={item.value} onChange={item.set} />
-          </div>
+          </View>
         ))}
-      </div>
-      <div style={{ padding: 16 }}>
-        <PrimaryButton onClick={() => onSave({ pushEnabled: push, emailEnabled: email, smsEnabled: sms })}>Save</PrimaryButton>
-      </div>
-    </div>
+      </View>
+      <View style={{ padding: 16 }}>
+        <PrimaryButton onPress={() => onSave({ pushEnabled: push, emailEnabled: email, smsEnabled: sms })}>
+          Save
+        </PrimaryButton>
+      </View>
+    </View>
   )
 }
 
-export function EditProfileScreen({ user, onBack, onSave, onLogout }: { user: User; onBack: () => void; onSave: (u: Partial<User> & { cellPhone?: string }) => void; onLogout: () => void }) {
+export function EditProfileScreen({
+  user,
+  onBack,
+  onSave,
+  onLogout,
+}: {
+  user: User
+  onBack: () => void
+  onSave: (u: Partial<User> & { cellPhone?: string }) => void
+  onLogout: () => void
+}) {
   const [name, setName] = useState(user.name)
   const [email, setEmail] = useState(user.email || '')
   const [cell, setCell] = useState(user.cellPhone || '')
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title={user.name} onBack={onBack} />
-      <div style={{ flex: 1, overflowY: 'auto', padding: 16 }}>
-        <div style={{ textAlign: 'center', marginBottom: 20 }}>
-          <div style={{ width: 88, height: 88, borderRadius: '50%', background: '#ede9fe', display: 'grid', placeItems: 'center', margin: '0 auto', fontSize: 36, position: 'relative' }}>
-            👤
-            <span style={{ position: 'absolute', right: 0, bottom: 0, width: 28, height: 28, borderRadius: '50%', background: '#6b7280', color: '#fff', display: 'grid', placeItems: 'center', fontSize: 14 }}>📷</span>
-          </div>
-        </div>
-        <h3>User Info</h3>
-        <Field label="Name"><input value={name} onChange={(e) => setName(e.target.value)} style={inputStyle} /></Field>
-        <Field label="Email"><input value={email} onChange={(e) => setEmail(e.target.value)} style={inputStyle} /></Field>
-        <Field label="Cell Phone"><input value={cell} onChange={(e) => setCell(e.target.value)} style={inputStyle} /></Field>
-        <button type="button" style={listRow}>Change Password <span>›</span></button>
-        <button type="button" style={listRow}>Delete Account <span>›</span></button>
-        <button type="button" onClick={onLogout} style={{ ...listRow, color: colors.danger }}>Log out</button>
-      </div>
-      <div style={{ padding: 16 }}>
-        <PrimaryButton onClick={() => onSave({ name, email, cellPhone: cell })}>Save</PrimaryButton>
-      </div>
-    </div>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
+        <View style={{ alignItems: 'center', marginBottom: 20 }}>
+          <View style={styles.editAvatar}>
+            <Text style={{ fontSize: 36 }}>👤</Text>
+          </View>
+        </View>
+        <Text style={{ fontWeight: '700', fontSize: 18, marginBottom: 8 }}>User Info</Text>
+        <Field label="Name">
+          <TextField value={name} onChangeText={setName} />
+        </Field>
+        <Field label="Email">
+          <TextField value={email} onChangeText={setEmail} keyboardType="email-address" autoCapitalize="none" />
+        </Field>
+        <Field label="Cell Phone">
+          <TextField value={cell} onChangeText={setCell} keyboardType="phone-pad" />
+        </Field>
+        <Pressable style={styles.listRow}>
+          <Text style={{ flex: 1, fontWeight: '600' }}>Change Password</Text>
+          <Text>›</Text>
+        </Pressable>
+        <Pressable style={styles.listRow}>
+          <Text style={{ flex: 1, fontWeight: '600' }}>Delete Account</Text>
+          <Text>›</Text>
+        </Pressable>
+        <Pressable onPress={onLogout} style={styles.listRow}>
+          <Text style={{ flex: 1, fontWeight: '600', color: colors.danger }}>Log out</Text>
+        </Pressable>
+      </ScrollView>
+      <View style={{ padding: 16 }}>
+        <PrimaryButton onPress={() => onSave({ name, email, cellPhone: cell })}>Save</PrimaryButton>
+      </View>
+    </View>
   )
 }
 
-export function HistoryScreen({ appointments, onBack, goProviders }: { appointments: Appointment[]; onBack: () => void; goProviders: () => void }) {
+export function HistoryScreen({
+  appointments,
+  onBack,
+  goProviders,
+}: {
+  appointments: Appointment[]
+  onBack: () => void
+  goProviders: () => void
+}) {
   const past = appointments.filter((a) => a.status === 'past')
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="Appointment History" onBack={onBack} />
-      <div style={{ flex: 1, padding: 16 }}>
+      <View style={{ flex: 1, padding: 16 }}>
         {past.length === 0 ? (
-          <p style={{ color: '#374151', lineHeight: 1.5 }}>Looks like you don&apos;t have any past appointments yet! Tap below to request an appointment with your provider.</p>
+          <Text style={{ color: '#374151', lineHeight: 22 }}>
+            Looks like you don't have any past appointments yet! Tap below to request an appointment with your provider.
+          </Text>
         ) : (
           past.map((a) => (
-            <div key={a.id} style={{ border: `1px solid ${colors.border}`, borderRadius: 12, padding: 12, marginBottom: 8 }}>
-              <strong>{a.title}</strong>
-              <p style={{ margin: '4px 0 0', color: colors.muted, fontSize: 13 }}>{new Date(a.startsAt).toLocaleString()}</p>
-            </div>
+            <View key={a.id} style={styles.apptCard}>
+              <Text style={{ fontWeight: '700' }}>{a.title}</Text>
+              <Text style={styles.todoMeta}>{new Date(a.startsAt).toLocaleString()}</Text>
+            </View>
           ))
         )}
-      </div>
-      <div style={{ padding: 16 }}>
-        <PrimaryButton onClick={goProviders}>Take me to my provider</PrimaryButton>
-      </div>
-    </div>
+      </View>
+      <View style={{ padding: 16 }}>
+        <PrimaryButton onPress={goProviders}>Take me to my provider</PrimaryButton>
+      </View>
+    </View>
   )
 }
 
 export function SupportScreen({ onBack, onMessages }: { onBack: () => void; onMessages: () => void }) {
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="Support" onBack={onBack} />
-      <div style={{ padding: 16 }}>
-        <p style={{ fontWeight: 700, marginBottom: 16 }}>Which of the following best describes your situation:</p>
+      <View style={{ padding: 16 }}>
+        <Text style={{ fontWeight: '700', marginBottom: 16 }}>Which of the following best describes your situation:</Text>
         {[
           { icon: '🏥', text: 'I want to contact my pet care provider about my pet', action: onBack },
           { icon: '📱', text: 'I am having a problem with my PetDesk app', action: onMessages },
         ].map((c) => (
-          <button key={c.text} type="button" onClick={c.action} style={{ width: '100%', display: 'flex', gap: 12, alignItems: 'center', border: `1px solid ${colors.border}`, borderRadius: 12, padding: 14, marginBottom: 12, background: '#fff', cursor: 'pointer', textAlign: 'left', fontFamily: 'inherit' }}>
-            <span style={{ fontSize: 28 }}>{c.icon}</span>
-            <span style={{ fontWeight: 600, fontSize: 14 }}>{c.text}</span>
-          </button>
+          <Pressable key={c.text} onPress={c.action} style={styles.supportCard}>
+            <Text style={{ fontSize: 28 }}>{c.icon}</Text>
+            <Text style={{ flex: 1, fontWeight: '600', fontSize: 14 }}>{c.text}</Text>
+          </Pressable>
         ))}
-        <p style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 20 }}>If you are experiencing an emergency, please call your provider directly.</p>
-      </div>
-    </div>
+        <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 12, marginTop: 20 }}>
+          If you are experiencing an emergency, please call your provider directly.
+        </Text>
+      </View>
+    </View>
   )
 }
 
-export function MessagesScreen({ messages, onBack }: { messages: { id: number; subject: string; body: string }[]; onBack: () => void }) {
+export function MessagesScreen({
+  messages,
+  onBack,
+}: {
+  messages: { id: number; subject: string; body: string }[]
+  onBack: () => void
+}) {
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="Messages" onBack={onBack} />
-      <div style={{ flex: 1, padding: 16 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
         {messages.length === 0 ? (
-          <div style={{ textAlign: 'center', marginTop: 48 }}>
-            <div style={{ fontSize: 64 }}>📬</div>
-            <p style={{ fontWeight: 700, margin: '12px 0 6px' }}>You don&apos;t have any messages</p>
-            <p style={{ color: colors.muted, fontSize: 14 }}>View messages from pet providers here.</p>
-          </div>
+          <View style={{ alignItems: 'center', marginTop: 48 }}>
+            <Text style={{ fontSize: 64 }}>📬</Text>
+            <Text style={{ fontWeight: '700', marginTop: 12, marginBottom: 6 }}>You don't have any messages</Text>
+            <Text style={{ color: colors.muted, fontSize: 14 }}>View messages from pet providers here.</Text>
+          </View>
         ) : (
           messages.map((m) => (
-            <div key={m.id} style={{ border: `1px solid ${colors.border}`, borderRadius: 12, padding: 12, marginBottom: 8 }}>
-              <strong>{m.subject}</strong>
-              <p style={{ margin: '4px 0 0', color: colors.muted, fontSize: 13 }}>{m.body}</p>
-            </div>
+            <View key={m.id} style={styles.apptCard}>
+              <Text style={{ fontWeight: '700' }}>{m.subject}</Text>
+              <Text style={styles.todoMeta}>{m.body}</Text>
+            </View>
           ))
         )}
-      </div>
-    </div>
+      </ScrollView>
+    </View>
   )
 }
 
@@ -1519,26 +1370,46 @@ export function RequestAppointmentScreen({
   const provider = providers.find((p) => p.id === providerId)
 
   return (
-    <div style={{ height: '100%', display: 'flex', flexDirection: 'column' }}>
+    <View style={screen}>
       <AppHeader title="Request Appointment" onBack={onBack} />
-      <div style={{ padding: 16, flex: 1 }}>
+      <ScrollView contentContainerStyle={{ padding: 16 }}>
         <Field label="Pet">
-          <select value={petId} onChange={(e) => setPetId(Number(e.target.value))} style={inputStyle}>
-            {pets.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <View style={styles.optionWrap}>
+            {pets.map((p) => (
+              <Pressable
+                key={p.id}
+                onPress={() => setPetId(p.id)}
+                style={[styles.optionChip, petId === p.id && styles.optionChipOn]}
+              >
+                <Text style={[styles.optionChipText, petId === p.id && { color: '#fff' }]}>{p.name}</Text>
+              </Pressable>
+            ))}
+          </View>
         </Field>
         <Field label="Provider">
-          <select value={providerId} onChange={(e) => setProviderId(Number(e.target.value))} style={inputStyle}>
-            {providers.map((p) => <option key={p.id} value={p.id}>{p.name}</option>)}
-          </select>
+          <View style={styles.optionWrap}>
+            {providers.map((p) => (
+              <Pressable
+                key={p.id}
+                onPress={() => setProviderId(p.id)}
+                style={[styles.optionChip, providerId === p.id && styles.optionChipOn]}
+              >
+                <Text style={[styles.optionChipText, providerId === p.id && { color: '#fff' }]}>{p.name}</Text>
+              </Pressable>
+            ))}
+          </View>
         </Field>
-        <Field label="Date"><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={inputStyle} /></Field>
-        <Field label="Time"><input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={inputStyle} /></Field>
-      </div>
-      <div style={{ padding: 16 }}>
+        <Field label="Date">
+          <TextField value={date} onChangeText={setDate} placeholder="YYYY-MM-DD" />
+        </Field>
+        <Field label="Time">
+          <TextField value={time} onChangeText={setTime} placeholder="HH:MM" />
+        </Field>
+      </ScrollView>
+      <View style={{ padding: 16 }}>
         <PrimaryButton
           disabled={!date || !provider}
-          onClick={() =>
+          onPress={() =>
             onSave({
               petId,
               providerId,
@@ -1549,8 +1420,8 @@ export function RequestAppointmentScreen({
         >
           Submit request
         </PrimaryButton>
-      </div>
-    </div>
+      </View>
+    </View>
   )
 }
 
@@ -1567,24 +1438,375 @@ function formatDate(iso: string) {
   return `${d.getMonth() + 1}/${d.getDate()}/${d.getFullYear()}`
 }
 
-const mailBtn: React.CSSProperties = { background: 'none', border: 'none', color: '#fff', fontSize: 18, cursor: 'pointer' }
-const fabStyle: React.CSSProperties = {
-  position: 'absolute',
-  right: 18,
-  bottom: 78,
-  width: 56,
-  height: 56,
-  borderRadius: '50%',
-  border: 'none',
-  background: colors.primary,
-  color: '#fff',
-  fontSize: 28,
-  fontWeight: 700,
-  boxShadow: '0 8px 20px rgba(124,58,237,0.4)',
-  cursor: 'pointer',
-  zIndex: 25,
-}
-const sheetBackdrop: React.CSSProperties = { position: 'absolute', inset: 0, background: 'rgba(0,0,0,0.35)', zIndex: 40, display: 'flex', alignItems: 'flex-end' }
-const sheetPanel: React.CSSProperties = { width: '100%', background: '#f9fafb', borderRadius: '16px 16px 0 0', padding: '12px 12px 24px' }
-const sheetItem: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: 14, border: 'none', background: '#fff', borderRadius: 10, marginBottom: 8, fontWeight: 600, cursor: 'pointer', fontFamily: 'inherit', fontSize: 15 }
-const listRow: React.CSSProperties = { width: '100%', display: 'flex', alignItems: 'center', gap: 12, padding: '14px 16px', border: 'none', borderBottom: `1px solid ${colors.border}`, background: '#fff', cursor: 'pointer', fontFamily: 'inherit', fontSize: 15, fontWeight: 600 }
+const styles = StyleSheet.create({
+  scrollPad: { paddingHorizontal: 16, paddingTop: 12, paddingBottom: 88 },
+  medPrompt: { backgroundColor: colors.softBg, borderRadius: 14, padding: 14, marginBottom: 14 },
+  medPromptText: { marginBottom: 10, fontSize: 13, color: '#374151', lineHeight: 18 },
+  rowGap: { flexDirection: 'row', gap: 8, alignItems: 'center' },
+  outlineBtn: {
+    flex: 1,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    padding: 8,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+  },
+  outlineBtnText: { fontWeight: '600' },
+  card: { borderWidth: 1, borderColor: colors.border, borderRadius: 16, overflow: 'hidden', marginBottom: 14 },
+  petHero: { height: 160, backgroundColor: '#ddd6fe', alignItems: 'center', justifyContent: 'center' },
+  petHeroImg: { width: '100%', height: '100%' },
+  heroEmoji: { fontSize: 40 },
+  insureBar: {
+    backgroundColor: '#2563eb',
+    paddingVertical: 10,
+    paddingHorizontal: 14,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+  },
+  insureText: { color: '#fff', fontWeight: '600' },
+  pad14: { padding: 14 },
+  petName: { fontSize: 20, fontWeight: '700', marginBottom: 10 },
+  petMeta: { flexDirection: 'row', flexWrap: 'wrap' },
+  metaCell: { width: '50%', fontSize: 13, color: '#374151', marginBottom: 8 },
+  empty: { textAlign: 'center', color: colors.muted, marginTop: 40 },
+  fab: {
+    position: 'absolute',
+    right: 18,
+    bottom: 90,
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    zIndex: 25,
+    elevation: 4,
+  },
+  fabText: { color: '#fff', fontSize: 28, fontWeight: '700' },
+  backdrop: { flex: 1, backgroundColor: 'rgba(0,0,0,0.35)', justifyContent: 'flex-end' },
+  sheetPanel: { backgroundColor: '#f9fafb', borderTopLeftRadius: 16, borderTopRightRadius: 16, padding: 12, paddingBottom: 24 },
+  sheetItem: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    padding: 14,
+    backgroundColor: '#fff',
+    borderRadius: 10,
+    marginBottom: 8,
+  },
+  sheetItemText: { fontWeight: '600', fontSize: 15 },
+  todosHeader: { backgroundColor: colors.header, paddingTop: 52, paddingHorizontal: 16, paddingBottom: 18 },
+  todosHeaderRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
+  headerTitleWhite: { color: '#fff', fontSize: 17, fontWeight: '700' },
+  todosBlurb: { fontSize: 13, opacity: 0.85, lineHeight: 18, marginVertical: 12, color: '#fff' },
+  createTodoBtn: {
+    borderRadius: 10,
+    padding: 12,
+    backgroundColor: colors.primarySoft,
+    alignItems: 'center',
+  },
+  createTodoBtnText: { color: '#fff', fontWeight: '700' },
+  modeRow: { flexDirection: 'row', borderBottomWidth: 1, borderBottomColor: colors.border },
+  modeTab: { flex: 1, paddingVertical: 12, alignItems: 'center' },
+  modeLabel: { fontWeight: '700', color: colors.muted, textTransform: 'capitalize' },
+  modeLabelOn: { color: colors.primary },
+  modeUnderline: { marginTop: 8, height: 3, width: '100%', backgroundColor: 'transparent' },
+  modeUnderlineOn: { backgroundColor: colors.primary },
+  sectionMuted: { fontSize: 12, color: colors.muted, fontWeight: '600', marginBottom: 8 },
+  todoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderLeftWidth: 4,
+    borderRadius: 12,
+    paddingVertical: 10,
+    paddingHorizontal: 12,
+    marginBottom: 10,
+    backgroundColor: '#fff',
+  },
+  avatar40: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    overflow: 'hidden',
+    backgroundColor: '#ede9fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  avatarImg: { width: '100%', height: '100%' },
+  todoName: { fontWeight: '700', fontSize: 14 },
+  todoMeta: { marginTop: 2, fontSize: 12, color: colors.muted },
+  check: {
+    width: 22,
+    height: 22,
+    borderRadius: 4,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  checkOn: { backgroundColor: colors.primary },
+  checkMark: { color: '#fff', fontSize: 12, fontWeight: '800' },
+  providerName: { fontSize: 18, fontWeight: '700', marginBottom: 4 },
+  link: { color: colors.link, fontSize: 13 },
+  callHours: { marginVertical: 8, color: colors.primary, fontWeight: '600', fontSize: 13 },
+  callRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    paddingVertical: 10,
+    borderTopWidth: 1,
+    borderTopColor: colors.border,
+  },
+  callRowText: { fontWeight: '600' },
+  danger: { color: colors.danger, fontWeight: '600', paddingVertical: 10, textAlign: 'center' },
+  addProvidersTitle: { marginTop: 8, marginBottom: 12, fontSize: 18, fontWeight: '700' },
+  catRow: { flexDirection: 'row', justifyContent: 'space-between' },
+  catItem: { alignItems: 'center', width: '30%' },
+  catCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 6,
+  },
+  catLabel: { fontSize: 12, fontWeight: '600' },
+  mapsHint: { marginTop: 16, fontSize: 11, color: colors.muted },
+  mapFallback: {
+    height: 140,
+    backgroundColor: '#4c1d95',
+    padding: 16,
+    justifyContent: 'center',
+  },
+  mapTitle: { color: '#fff', fontWeight: '700' },
+  mapAddr: { marginTop: 4, fontSize: 12, color: 'rgba(255,255,255,0.85)' },
+  apptCard: { borderWidth: 1, borderColor: colors.border, borderRadius: 12, padding: 14, marginBottom: 10 },
+  youHeader: {
+    backgroundColor: colors.header,
+    paddingTop: 52,
+    paddingHorizontal: 16,
+    paddingBottom: 14,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+  brandRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  brandBadge: {
+    width: 28,
+    height: 28,
+    borderRadius: 8,
+    backgroundColor: 'rgba(255,255,255,0.15)',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  brandText: { color: '#fff', fontWeight: '800', fontSize: 18 },
+  greeting: { fontSize: 26, fontWeight: '800', color: '#111827' },
+  helpLine: { marginTop: 6, marginBottom: 16, color: '#4b5563', fontSize: 15 },
+  quickBtn: { borderRadius: 12, paddingVertical: 14, paddingHorizontal: 16, minWidth: 128 },
+  quickBtnText: { color: '#fff', fontWeight: '700', fontSize: 13 },
+  sectionTitle: { marginHorizontal: 16, marginBottom: 12, marginTop: 18, fontSize: 20, fontWeight: '800', color: '#111827' },
+  healthCard: {
+    width: 260,
+    borderRadius: 16,
+    overflow: 'hidden',
+    backgroundColor: '#fff',
+    borderWidth: 1,
+    borderColor: '#f3f4f6',
+  },
+  healthImg: { width: '100%', height: '100%' },
+  healthBadge: {
+    position: 'absolute',
+    top: 10,
+    left: 10,
+    backgroundColor: 'rgba(17,24,39,0.55)',
+    paddingHorizontal: 10,
+    paddingVertical: 4,
+    borderRadius: 8,
+  },
+  healthBadgeText: { color: '#fff', fontSize: 12, fontWeight: '700' },
+  healthBody: { fontSize: 13, color: '#4b5563', lineHeight: 18, minHeight: 38, marginBottom: 12 },
+  healthCta: { color: colors.primary, fontWeight: '800', fontSize: 13 },
+  chip: { borderRadius: 999, paddingVertical: 8, paddingHorizontal: 14, backgroundColor: '#f3f4f6' },
+  chipOn: { backgroundColor: '#e5e7eb' },
+  chipText: { fontWeight: '600', fontSize: 12, color: '#111827' },
+  articleImg: { height: 110, borderRadius: 12, marginBottom: 8, backgroundColor: '#e5e7eb' },
+  articleTitle: { fontSize: 13, fontWeight: '700', color: '#111827', lineHeight: 18 },
+  pageTitle: { fontSize: 24, fontWeight: '700', marginBottom: 16 },
+  petPick: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 3,
+    borderColor: 'transparent',
+    overflow: 'hidden',
+    backgroundColor: '#ede9fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  petPickOn: { borderColor: colors.primary },
+  petPickLabel: { marginTop: 4, fontSize: 11, fontWeight: '600', textAlign: 'center' },
+  addPetCircle: {
+    width: 64,
+    height: 64,
+    borderRadius: 32,
+    borderWidth: 2,
+    borderColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  selectLike: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+    paddingVertical: 12,
+    backgroundColor: '#fff',
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: 8,
+  },
+  providerChip: {
+    marginBottom: 14,
+    padding: 12,
+    borderRadius: 12,
+    backgroundColor: colors.chip,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+  },
+  providerChipLabel: { fontSize: 12, color: colors.primary, fontWeight: '700' },
+  changeBtn: { backgroundColor: '#fff', borderRadius: 8, paddingHorizontal: 10, paddingVertical: 8 },
+  colorRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 12, marginBottom: 24 },
+  colorDot: { width: 36, height: 36, borderRadius: 18, borderWidth: 3 },
+  sheetRow: {
+    width: '100%',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: '#fff',
+    paddingVertical: 14,
+    paddingHorizontal: 20,
+  },
+  bottomSheet: {
+    width: '100%',
+    backgroundColor: '#fff',
+    borderTopLeftRadius: 16,
+    borderTopRightRadius: 16,
+    paddingTop: 10,
+    paddingBottom: 20,
+    maxHeight: '70%',
+  },
+  handle: { width: 40, height: 4, borderRadius: 2, backgroundColor: '#d1d5db', alignSelf: 'center', marginBottom: 12 },
+  sheetTitle: { textAlign: 'center', color: colors.muted, fontSize: 13, marginHorizontal: 16, marginBottom: 8, lineHeight: 18 },
+  historyTitle: { color: colors.primary, fontWeight: '700', fontSize: 14, marginBottom: 8 },
+  historyRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    paddingVertical: 10,
+  },
+  resultCard: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 12,
+    marginBottom: 8,
+    backgroundColor: '#fff',
+  },
+  toggleRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginBottom: 14 },
+  photoLink: { flexDirection: 'row', alignItems: 'center', gap: 10, marginBottom: 14 },
+  photoIcon: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#ede9fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  addPetHero: {
+    height: 160,
+    backgroundColor: '#e5e7eb',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  cameraFab: {
+    position: 'absolute',
+    top: 12,
+    right: 12,
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    backgroundColor: '#4b5563',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  optionWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  optionChip: {
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 999,
+    paddingHorizontal: 12,
+    paddingVertical: 8,
+    backgroundColor: '#fff',
+  },
+  optionChipOn: { backgroundColor: colors.primary, borderColor: colors.primary },
+  optionChipText: { fontSize: 13, fontWeight: '600', color: '#111' },
+  profileHero: {
+    flexDirection: 'row',
+    gap: 12,
+    padding: 16,
+    alignItems: 'center',
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: '#fff',
+  },
+  profileAvatar: {
+    width: 56,
+    height: 56,
+    borderRadius: 28,
+    backgroundColor: '#ede9fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  listRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    paddingVertical: 14,
+    paddingHorizontal: 16,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+    backgroundColor: '#fff',
+  },
+  prefRow: {
+    flexDirection: 'row',
+    gap: 12,
+    paddingVertical: 12,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
+  },
+  editAvatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#ede9fe',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  supportCard: {
+    flexDirection: 'row',
+    gap: 12,
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 12,
+    padding: 14,
+    marginBottom: 12,
+    backgroundColor: '#fff',
+  },
+})

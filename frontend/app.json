@@ -1,0 +1,42 @@
+{
+  "expo": {
+    "name": "PetDesk Malaysia",
+    "slug": "petdesk-malaysia",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/icon.png",
+    "userInterfaceStyle": "light",
+    "splash": {
+      "backgroundColor": "#2f1b4d"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "infoPlist": {
+        "NSCameraUsageDescription": "PetDesk needs the camera to add pet photos.",
+        "NSPhotoLibraryUsageDescription": "PetDesk needs photo library access to add pet photos."
+      }
+    },
+    "android": {
+      "adaptiveIcon": {
+        "backgroundColor": "#2f1b4d",
+        "foregroundImage": "./assets/android-icon-foreground.png",
+        "backgroundImage": "./assets/android-icon-background.png",
+        "monochromeImage": "./assets/android-icon-monochrome.png"
+      },
+      "permissions": ["CAMERA", "READ_MEDIA_IMAGES"],
+      "predictiveBackGestureEnabled": false
+    },
+    "web": {
+      "favicon": "./assets/favicon.png"
+    },
+    "plugins": [
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Allow PetDesk to access your photos for pet profiles.",
+          "cameraPermission": "Allow PetDesk to take pet photos."
+        }
+      ]
+    ]
+  }
+}
