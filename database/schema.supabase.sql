@@ -121,25 +121,3 @@ CREATE TABLE IF NOT EXISTS medical_records (
   file_path  TEXT
 );
 
-CREATE TABLE IF NOT EXISTS inbox_items (
-  id          SERIAL PRIMARY KEY,
-  pet         TEXT NOT NULL,
-  owner       TEXT NOT NULL,
-  time        TEXT NOT NULL,
-  symptoms    TEXT NOT NULL,
-  urgent      BOOLEAN NOT NULL DEFAULT FALSE,
-  breed       TEXT,
-  age         TEXT,
-  full_report TEXT NOT NULL,
-  status      TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'confirmed', 'declined'))
-);
-
-CREATE TABLE IF NOT EXISTS clinic_documents (
-  id         SERIAL PRIMARY KEY,
-  inbox_id   INTEGER NOT NULL REFERENCES inbox_items(id) ON DELETE CASCADE,
-  name       TEXT NOT NULL,
-  size       TEXT NOT NULL,
-  status     TEXT NOT NULL DEFAULT 'queued' CHECK (status IN ('queued', 'sent')),
-  file_path  TEXT,
-  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);

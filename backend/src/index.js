@@ -128,21 +128,6 @@ function mapMessage(row) {
   }
 }
 
-function mapInbox(row) {
-  return {
-    id: row.id,
-    pet: row.pet,
-    owner: row.owner,
-    time: row.time,
-    symptoms: row.symptoms,
-    urgent: bool(row.urgent),
-    breed: row.breed,
-    age: row.age,
-    full: row.full_report,
-    status: row.status,
-  }
-}
-
 function requireUser(req, res) {
   const userId = req.header('x-user-id') || req.query.userId || req.body?.userId
   if (!userId) {
@@ -247,7 +232,6 @@ app.get('/api/bootstrap', (req, res) => {
     .prepare('SELECT * FROM messages WHERE user_id = ? ORDER BY id DESC')
     .all(user.id)
     .map(mapMessage)
-  const inbox = db().prepare('SELECT * FROM inbox_items ORDER BY id').all().map(mapInbox)
 
   res.json({
     user: mapUser(user),
@@ -257,7 +241,6 @@ app.get('/api/bootstrap', (req, res) => {
     allProviders,
     appointments,
     messages,
-    inbox,
   })
 })
 
@@ -446,52 +429,6 @@ app.get('/api/messages', (req, res) => {
   const user = requireUser(req, res)
   if (!user) return
   res.json(db().prepare('SELECT * FROM messages WHERE user_id = ? ORDER BY id DESC').all(user.id).map(mapMessage))
-})
-
-app.get('/api/inbox', (_req, res) => {
-  res.json(db().prepare('SELECT * FROM inbox_items ORDER BY id').all().map(mapInbox))
-})
-
-app.patch('/api/inbox/:id', (req, res) => {
-  const id = Number(req.params.id)
-  if (req.body.status) {
-    db().prepare('UPDATE inbox_items SET status = ? WHERE id = ?').run(req.body.status, id)
-  }
-  const row = db().prepare('SELECT * FROM inbox_items WHERE id = ?').get(id)
-  if (!row) return res.status(404).json({ error: 'Not found' })
-  res.json(mapInbox(row))
-})
-
-app.post('/api/inbox/:id/documents', upload.array('files', 10), (req, res) => {
-  const inboxId = Number(req.params.id)
-  const created = []
-  for (const file of req.files || []) {
-    const size =
-      file.size < 1024 ? `${file.size} B` : file.size < 1024 * 1024 ? `${(file.size / 1024).toFixed(0)} KB` : `${(file.size / (1024 * 1024)).toFixed(1)} MB`
-    const result = db()
-      .prepare(`INSERT INTO clinic_documents (inbox_id, name, size, status, file_path) VALUES (?, ?, ?, 'queued', ?)`)
-      .run(inboxId, file.originalname, size, file.filename)
-    created.push(db().prepare('SELECT id, name, size, status, file_path AS filePath FROM clinic_documents WHERE id = ?').get(result.lastInsertRowid))
-  }
-  res.status(201).json(created)
-})
-
-app.get('/api/inbox/:id/documents', (req, res) => {
-  res.json(
-    db()
-      .prepare('SELECT id, name, size, status, file_path AS filePath FROM clinic_documents WHERE inbox_id = ? ORDER BY id DESC')
-      .all(Number(req.params.id)),
-  )
-})
-
-app.post('/api/inbox/:id/documents/send', (req, res) => {
-  const inboxId = Number(req.params.id)
-  db().prepare(`UPDATE clinic_documents SET status = 'sent' WHERE inbox_id = ?`).run(inboxId)
-  res.json(
-    db()
-      .prepare('SELECT id, name, size, status, file_path AS filePath FROM clinic_documents WHERE inbox_id = ? ORDER BY id DESC')
-      .all(inboxId),
-  )
 })
 
 app.use((err, _req, res, _next) => {

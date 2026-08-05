@@ -107,25 +107,3 @@ CREATE TABLE IF NOT EXISTS medical_records (
   file_path TEXT
 );
 
-CREATE TABLE IF NOT EXISTS inbox_items (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  pet TEXT NOT NULL,
-  owner TEXT NOT NULL,
-  time TEXT NOT NULL,
-  symptoms TEXT NOT NULL,
-  urgent INTEGER NOT NULL DEFAULT 0,
-  breed TEXT,
-  age TEXT,
-  full_report TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'pending'
-);
-
-CREATE TABLE IF NOT EXISTS clinic_documents (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  inbox_id INTEGER NOT NULL REFERENCES inbox_items(id) ON DELETE CASCADE,
-  name TEXT NOT NULL,
-  size TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'queued',
-  file_path TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
-);

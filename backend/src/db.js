@@ -17,7 +17,7 @@ function runSqlFile(database, filePath) {
 }
 
 /** Reset DB when schema version changes (local prototype). */
-const SCHEMA_VERSION = '3-med-prompt'
+const SCHEMA_VERSION = '4-no-clinic'
 
 export function openDatabase() {
   fs.mkdirSync(DB_DIR, { recursive: true })

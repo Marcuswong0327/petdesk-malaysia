@@ -18,13 +18,3 @@ INSERT INTO pets (id, user_id, name, nickname, species, breed, sex, birthdate, w
 
 INSERT INTO todos (id, user_id, pet_id, reminder_type, name, color, due_date, due_time, done) VALUES
   (1, 'demo-user', 1, 'Book Appointment', 'Book Appointment for Teddy', '#ec4899', '2026-07-30', '9:00 AM', 0);
-
-INSERT INTO inbox_items (id, pet, owner, time, symptoms, urgent, breed, age, full_report, status) VALUES
-  (1, 'Max', 'Sarah Chen', '9:14 AM', 'Lethargy, not eating for 2 days', 1, 'Labrador Retriever', '4 yrs',
-   'Max has been lethargic for two days and stopped eating. Slight fever 39.5°C.', 'pending'),
-  (2, 'Cleo', 'Marcus Webb', '8:45 AM', 'Limping on right foreleg', 0, 'Beagle Mix', '2 yrs',
-   'Cleo started limping after morning walk. Prefer afternoon appointment.', 'pending'),
-  (3, 'Whiskers', 'Priya Nair', '8:02 AM', 'Frequent hairballs', 0, 'Persian Cat', '7 yrs',
-   'Hairballs daily this week; vomited twice.', 'pending'),
-  (4, 'Thor', 'James O''Brien', 'Yesterday', 'Excessive scratching', 0, 'German Shepherd', '3 yrs',
-   'Red patches on belly after new dog food.', 'pending');

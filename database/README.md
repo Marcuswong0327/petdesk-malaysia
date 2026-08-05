@@ -11,6 +11,6 @@
 ## Design notes (DDIA)
 
 - **Relational model** for pets ↔ todos ↔ providers ↔ appointments (many joins).
-- **Schema-on-write** for consistency across mobile + clinic clients.
+- **Schema-on-write** for consistency across mobile clients.
 - **Indexes** on `user_id`, `due_date`, geospatial columns for OLTP read paths.
 - Local SQLite for operability; Supabase Postgres for managed durability & scale-out reads.

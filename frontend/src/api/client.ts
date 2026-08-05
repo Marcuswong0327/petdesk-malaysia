@@ -108,19 +108,6 @@ export type Message = {
   createdAt: string
 }
 
-export type InboxItem = {
-  id: number
-  pet: string
-  owner: string
-  time: string
-  symptoms: string
-  urgent: boolean
-  breed: string
-  age: string
-  full: string
-  status: 'pending' | 'confirmed' | 'declined'
-}
-
 export type Bootstrap = {
   user: User
   pets: Pet[]
@@ -129,7 +116,6 @@ export type Bootstrap = {
   allProviders: Provider[]
   appointments: Appointment[]
   messages: Message[]
-  inbox: InboxItem[]
 }
 
 export const api = {
@@ -146,21 +132,4 @@ export const api = {
   unlinkProvider: (id: number) => request<{ ok: boolean }>(`/api/providers/${id}/link`, { method: 'DELETE' }),
   createAppointment: (body: { petId?: number; providerId?: number; title: string; startsAt: string; notes?: string }) =>
     request<Appointment>('/api/appointments', { method: 'POST', body: JSON.stringify(body) }),
-  updateInbox: (id: number, status: string) =>
-    request<InboxItem>(`/api/inbox/${id}`, { method: 'PATCH', body: JSON.stringify({ status }) }),
-  fetchClinicDocs: (inboxId: number) =>
-    request<{ id: number; name: string; size: string; status: string }[]>(`/api/inbox/${inboxId}/documents`),
-  uploadClinicDocs: (inboxId: number, files: FileList | File[]) => {
-    const form = new FormData()
-    Array.from(files).forEach((f) => form.append('files', f))
-    return request<{ id: number; name: string; size: string; status: string }[]>(`/api/inbox/${inboxId}/documents`, {
-      method: 'POST',
-      body: form,
-    })
-  },
-  sendClinicDocs: (inboxId: number) =>
-    request<{ id: number; name: string; size: string; status: string }[]>(`/api/inbox/${inboxId}/documents/send`, {
-      method: 'POST',
-      body: '{}',
-    }),
 }

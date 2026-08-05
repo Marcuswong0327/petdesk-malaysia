@@ -4,7 +4,7 @@ Enterprise-style prototype (reliability / scalability / maintainability):
 
 | Layer | Role |
 |-------|------|
-| `frontend/` | Purple PetDesk mobile UI + clinic inbox |
+| `frontend/` | Purple PetDesk mobile UI |
 | `backend/` | Express OLTP API, uploads, `x-user-id` auth header |
 | `database/` | SQLite local mirror + **Supabase Postgres** schema |
 
@@ -52,4 +52,3 @@ Set `VITE_GOOGLE_MAPS_API_KEY` in `frontend/.env` for Maps Embed on Providers. W
 ```bash
 npm run db:reset
 ```
-hi

@@ -32,7 +32,6 @@ import {
   YouTab,
 } from './screens/PetDeskApp'
 import type { TabId } from './components/ui'
-import { VetDashboardLite } from './screens/VetDashboardLite'
 import { colors } from './theme'
 
 type Phase = 'phone' | 'welcome' | 'push' | 'app'
@@ -50,7 +49,6 @@ type Stack =
   | { name: 'messages' }
 
 export default function App() {
-  const [view, setView] = useState<'mobile' | 'clinic'>('mobile')
   const [phase, setPhase] = useState<Phase>('phone')
   const [tab, setTab] = useState<TabId>('you')
   const [stack, setStack] = useState<Stack>({ name: 'tabs' })
@@ -61,7 +59,6 @@ export default function App() {
   const [allProviders, setAllProviders] = useState<Provider[]>([])
   const [appointments, setAppointments] = useState<Appointment[]>([])
   const [messages, setMessages] = useState<Bootstrap['messages']>([])
-  const [inbox, setInbox] = useState<Bootstrap['inbox']>([])
   const [loading, setLoading] = useState(true)
   const [toast, setToast] = useState<string | null>(null)
 
@@ -75,7 +72,6 @@ export default function App() {
     setAllProviders(data.allProviders)
     setAppointments(data.appointments)
     setMessages(data.messages)
-    setInbox(data.inbox)
     if (!data.user.onboardingDone) {
       setPhase(data.user.pushPrompted ? 'app' : 'welcome')
     } else {
@@ -121,23 +117,6 @@ export default function App() {
 
   if (loading) {
     return <Centered>Loading PetDesk…</Centered>
-  }
-
-  if (view === 'clinic') {
-    return (
-      <>
-        <VetDashboardLite
-          inbox={inbox}
-          onUpdateStatus={async (id, status) => {
-            const updated = await api.updateInbox(id, status)
-            setInbox((prev) => prev.map((i) => (i.id === id ? updated : i)))
-          }}
-          onToast={showToast}
-          onBack={() => setView('mobile')}
-        />
-        {toast && <Toast message={toast} onClose={() => setToast(null)} />}
-      </>
-    )
   }
 
   const renderMobile = () => {
@@ -428,15 +407,6 @@ export default function App() {
         <p style={{ margin: '6px 0 0', opacity: 0.8, fontSize: 13 }}>Phone → Welcome → Push → Dashboard</p>
       </div>
 
-      <div style={{ display: 'flex', gap: 8, background: 'rgba(255,255,255,0.12)', borderRadius: 12, padding: 6 }}>
-        <button type="button" onClick={() => setView('mobile')} style={chip(true)}>
-          📱 Pet Parent
-        </button>
-        <button type="button" onClick={() => setView('clinic')} style={chip(false)}>
-          🖥️ Vet Clinic
-        </button>
-      </div>
-
       <PhoneFrame>{renderMobile()}</PhoneFrame>
 
       <p style={{ color: 'rgba(255,255,255,0.55)', fontSize: 12, margin: 0 }}>
@@ -454,18 +424,4 @@ function Centered({ children }: { children: React.ReactNode }) {
       {children}
     </div>
   )
-}
-
-function chip(active: boolean): React.CSSProperties {
-  return {
-    border: 'none',
-    borderRadius: 8,
-    padding: '8px 14px',
-    background: active ? '#fff' : 'transparent',
-    color: active ? colors.header : '#fff',
-    fontWeight: 700,
-    cursor: 'pointer',
-    fontFamily: 'inherit',
-    fontSize: 13,
-  }
 }
