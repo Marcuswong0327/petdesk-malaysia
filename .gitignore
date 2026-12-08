@@ -1,8 +1,10 @@
 node_modules
 dist
+.env
+.env.local
+.env.*.local
+*.log
 .DS_Store
-*.local
-database/petdesk.db
-database/petdesk.db-*
-backend/uploads/*
-!backend/uploads/.gitkeep
+petdesk/api/uploads
+coverage
+.neon

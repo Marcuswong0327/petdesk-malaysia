@@ -1,0 +1,61 @@
+import cors from 'cors'
+import express, { type NextFunction, type Request, type Response } from 'express'
+import helmet from 'helmet'
+import { HttpError } from './lib/errors.js'
+import { healthRouter } from './routes/health.js'
+import { authRouter } from './routes/auth.js'
+import { usersRouter } from './routes/users.js'
+import { uploadsRouter, LOCAL_UPLOADS_DIR } from './routes/uploads.js'
+import { postsRouter } from './routes/posts.js'
+import { commentsRouter } from './routes/comments.js'
+
+export function createApp() {
+  const app = express()
+
+  const allowedOrigins = (process.env.WEB_ORIGIN || 'http://localhost:5173')
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+
+  app.use(
+    helmet({
+      crossOriginResourcePolicy: { policy: 'cross-origin' },
+    }),
+  )
+  app.use(
+    cors({
+      origin: (origin, callback) => {
+        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+          callback(null, true)
+          return
+        }
+        callback(null, false)
+      },
+      credentials: true,
+    }),
+  )
+  app.use(express.json({ limit: '2mb' }))
+  app.use('/uploads', express.static(LOCAL_UPLOADS_DIR))
+
+  app.use('/api/health', healthRouter)
+  app.use('/api/auth', authRouter)
+  app.use('/api/users', usersRouter)
+  app.use('/api/uploads', uploadsRouter)
+  app.use('/api/posts', postsRouter)
+  app.use('/api', commentsRouter)
+
+  app.use((_req, res) => {
+    res.status(404).json({ error: 'Route not found', code: 'NOT_FOUND' })
+  })
+
+  app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+    if (err instanceof HttpError) {
+      res.status(err.status).json({ error: err.message, code: err.code })
+      return
+    }
+    console.error('[petdesk-api] unhandled error:', err)
+    res.status(500).json({ error: 'Internal server error', code: 'INTERNAL_ERROR' })
+  })
+
+  return app
+}

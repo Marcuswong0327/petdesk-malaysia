@@ -1,0 +1,262 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { prisma } from '../lib/prisma.js'
+import { requireAuth, USER_SELECT, type AuthedRequest } from '../middleware/auth.js'
+import { decodeCursor, encodeCursor } from '../lib/cursor.js'
+import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
+import {
+  hydratePostsForViewer,
+  POST_CORE_SELECT,
+  serializePostCore,
+} from '../services/postHydration.js'
+
+const patchMeSchema = z.object({
+  displayName: z.string().trim().min(1).max(60).optional(),
+  bio: z.string().trim().max(240).nullable().optional(),
+  avatarUrl: z.string().url().max(1000).nullable().optional(),
+})
+
+const pageQuerySchema = z.object({
+  cursor: z.string().optional(),
+  limit: z.coerce.number().int().min(1).max(50).default(20),
+})
+
+export const usersRouter = Router()
+
+usersRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const userId = req.user!.id
+    const [user, savedCount] = await Promise.all([
+      prisma.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
+      prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
+    ])
+    if (!user) throw new HttpError(404, 'User not found', 'NOT_FOUND')
+    res.json({ user: { ...user, savedCount } })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = patchMeSchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, parsed.error.issues[0]?.message || 'Invalid profile update', 'VALIDATION_ERROR')
+    }
+
+    const userId = req.user!.id
+    const [updated, savedCount] = await Promise.all([
+      prisma.user.update({
+        where: { id: userId },
+        data: {
+          ...(parsed.data.displayName !== undefined ? { displayName: parsed.data.displayName } : {}),
+          ...(parsed.data.bio !== undefined ? { bio: parsed.data.bio } : {}),
+          ...(parsed.data.avatarUrl !== undefined ? { avatarUrl: parsed.data.avatarUrl } : {}),
+        },
+        select: USER_SELECT,
+      }),
+      prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
+    ])
+
+    res.json({ user: { ...updated, savedCount } })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.get('/me/posts', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = pageQuerySchema.safeParse(req.query)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid pagination params', 'VALIDATION_ERROR')
+    }
+
+    const { cursor: rawCursor, limit } = parsed.data
+    const userId = req.user!.id
+    const cursor = decodeCursor(rawCursor)
+    const cursorDate = cursor ? new Date(cursor.createdAt) : null
+
+    const rows = await prisma.post.findMany({
+      where: {
+        authorId: userId,
+        deletedAt: null,
+        ...(cursor && cursorDate
+          ? {
+              OR: [
+                { createdAt: { lt: cursorDate } },
+                { createdAt: cursorDate, id: { lt: cursor.id } },
+              ],
+            }
+          : {}),
+      },
+      select: POST_CORE_SELECT,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    })
+
+    const hasMore = rows.length > limit
+    const slice = hasMore ? rows.slice(0, limit) : rows
+    const items = await hydratePostsForViewer(slice.map(serializePostCore), userId)
+    const last = slice[slice.length - 1]
+    const nextCursor = hasMore && last ? encodeCursor(last.createdAt, last.id) : null
+
+    res.json({ items, nextCursor })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.get('/me/stars', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = pageQuerySchema.safeParse(req.query)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid pagination params', 'VALIDATION_ERROR')
+    }
+
+    const { cursor: rawCursor, limit } = parsed.data
+    const userId = req.user!.id
+    const cursor = decodeCursor(rawCursor)
+    const cursorDate = cursor ? new Date(cursor.createdAt) : null
+
+    const starRows = await prisma.postStar.findMany({
+      where: {
+        userId,
+        post: { deletedAt: null },
+        ...(cursor && cursorDate
+          ? {
+              OR: [
+                { createdAt: { lt: cursorDate } },
+                { createdAt: cursorDate, postId: { lt: cursor.id } },
+              ],
+            }
+          : {}),
+      },
+      select: {
+        postId: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: 'desc' }, { postId: 'desc' }],
+      take: limit + 1,
+    })
+
+    const hasMore = starRows.length > limit
+    const slice = hasMore ? starRows.slice(0, limit) : starRows
+    const orderedIds = slice.map((s) => s.postId)
+
+    const postRows =
+      orderedIds.length > 0
+        ? await prisma.post.findMany({
+            where: { id: { in: orderedIds }, deletedAt: null },
+            select: POST_CORE_SELECT,
+          })
+        : []
+
+    const byId = new Map(postRows.map((p) => [p.id, serializePostCore(p)]))
+    const orderedPosts = orderedIds
+      .map((id) => byId.get(id))
+      .filter((p): p is NonNullable<typeof p> => Boolean(p))
+
+    const items = await hydratePostsForViewer(orderedPosts, userId)
+    const last = slice[slice.length - 1]
+    const nextCursor = hasMore && last ? encodeCursor(last.createdAt, last.postId) : null
+
+    res.json({ items, nextCursor })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const targetUserId = String(req.params.userId)
+    const followerId = req.user!.id
+
+    if (targetUserId === followerId) {
+      throw new HttpError(400, 'You cannot follow yourself', 'SELF_FOLLOW')
+    }
+
+    const result = await prisma.$transaction(async (tx) => {
+      const target = await tx.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true, followersCount: true },
+      })
+      if (!target) throw new HttpError(404, 'User not found', 'NOT_FOUND')
+
+      try {
+        await tx.follow.create({
+          data: { followerId, followingId: targetUserId },
+          select: { followingId: true },
+        })
+      } catch (err) {
+        if (isPrismaErrorCode(err, 'P2002')) {
+          return { isFollowing: true, followersCount: target.followersCount }
+        }
+        throw err
+      }
+
+      const [updatedTarget] = await Promise.all([
+        tx.user.update({
+          where: { id: targetUserId },
+          data: { followersCount: { increment: 1 } },
+          select: { followersCount: true },
+        }),
+        tx.user.update({
+          where: { id: followerId },
+          data: { followingCount: { increment: 1 } },
+          select: { id: true },
+        }),
+      ])
+
+      return { isFollowing: true, followersCount: updatedTarget.followersCount }
+    })
+
+    res.json(result)
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.delete('/:userId/follow', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const targetUserId = String(req.params.userId)
+    const followerId = req.user!.id
+
+    const result = await prisma.$transaction(async (tx) => {
+      const target = await tx.user.findUnique({
+        where: { id: targetUserId },
+        select: { id: true, followersCount: true },
+      })
+      if (!target) throw new HttpError(404, 'User not found', 'NOT_FOUND')
+
+      const deleted = await tx.follow.deleteMany({
+        where: { followerId, followingId: targetUserId },
+      })
+
+      if (deleted.count === 0) {
+        return { isFollowing: false, followersCount: target.followersCount }
+      }
+
+      await Promise.all([
+        tx.user.updateMany({
+          where: { id: targetUserId, followersCount: { gt: 0 } },
+          data: { followersCount: { decrement: 1 } },
+        }),
+        tx.user.updateMany({
+          where: { id: followerId, followingCount: { gt: 0 } },
+          data: { followingCount: { decrement: 1 } },
+        }),
+      ])
+
+      const refreshed = await tx.user.findUnique({
+        where: { id: targetUserId },
+        select: { followersCount: true },
+      })
+
+      return { isFollowing: false, followersCount: refreshed?.followersCount ?? 0 }
+    })
+
+    res.json(result)
+  } catch (err) {
+    next(err)
+  }
+})
