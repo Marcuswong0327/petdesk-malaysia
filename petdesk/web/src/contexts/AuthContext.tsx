@@ -1,0 +1,159 @@
+import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { onAuthStateChanged, type User as FirebaseUser } from 'firebase/auth'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  getFirebaseAuth,
+  isFirebaseConfigured,
+  resolveFirebaseRedirectError,
+  signInWithGoogleOneClick,
+  signOutFirebase,
+} from '../lib/firebase'
+import { api, setAuthHeaderProvider, type UserProfile } from '../lib/api'
+
+const DEV_STORAGE_KEY = 'petdesk_dev_session_v2'
+
+interface DevSession {
+  uid: string
+  email: string
+  name: string
+}
+
+function readDevSession(): DevSession | null {
+  try {
+    const raw = localStorage.getItem(DEV_STORAGE_KEY)
+    return raw ? (JSON.parse(raw) as DevSession) : null
+  } catch {
+    return null
+  }
+}
+
+interface AuthContextValue {
+  user: UserProfile | null
+  isLoading: boolean
+  isAuthenticated: boolean
+  authMode: 'firebase' | 'dev-demo'
+  authError: string | null
+  signInWithGoogle: () => Promise<void>
+  signInDemo: () => Promise<void>
+  signOut: () => Promise<void>
+  refreshUser: () => Promise<void>
+}
+
+const AuthContext = createContext<AuthContextValue | null>(null)
+
+export function AuthProvider({ children }: { children: ReactNode }) {
+  const queryClient = useQueryClient()
+  const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null)
+  const [firebaseReady, setFirebaseReady] = useState<boolean>(() => !isFirebaseConfigured)
+  const [redirectError, setRedirectError] = useState<string | null>(null)
+  const [devSession, setDevSession] = useState<DevSession | null>(() =>
+    isFirebaseConfigured ? null : readDevSession(),
+  )
+
+  // External Firebase SDK subscription only (AGENTS.md Section 4.6)
+  useEffect(() => {
+    const auth = getFirebaseAuth()
+    if (!auth) return
+    let active = true
+    void resolveFirebaseRedirectError().then((msg) => {
+      if (active && msg) setRedirectError(msg)
+    })
+    const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      setFirebaseUser(fbUser)
+      setFirebaseReady(true)
+    })
+    return () => {
+      active = false
+      unsubscribe()
+    }
+  }, [])
+
+  const sessionKey = isFirebaseConfigured
+    ? firebaseUser?.uid ?? null
+    : devSession?.uid ?? null
+
+  setAuthHeaderProvider(async (): Promise<Record<string, string>> => {
+    if (isFirebaseConfigured && firebaseUser) {
+      const token = await firebaseUser.getIdToken()
+      return { Authorization: `Bearer ${token}` }
+    }
+    if (!isFirebaseConfigured && devSession) {
+      return {
+        'x-dev-firebase-uid': devSession.uid,
+        'x-dev-email': devSession.email,
+        'x-dev-name': devSession.name,
+      }
+    }
+    return {}
+  })
+
+  const profileQuery = useQuery({
+    queryKey: ['auth', 'me', sessionKey],
+    queryFn: async () => {
+      const res = await api.syncAuth()
+      return res.user
+    },
+    enabled: Boolean(sessionKey) && firebaseReady,
+    staleTime: 60_000,
+    retry: 1,
+  })
+
+  const signInWithGoogle = async () => {
+    setRedirectError(null)
+    await signInWithGoogleOneClick()
+  }
+
+  const signInDemo = async () => {
+    const session: DevSession = {
+      uid: 'demo-petparent-harman',
+      email: 'harman@petdesk.local',
+      name: 'Harman & Milo',
+    }
+    localStorage.setItem(DEV_STORAGE_KEY, JSON.stringify(session))
+    setDevSession(session)
+    await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+  }
+
+  const signOut = async () => {
+    await signOutFirebase()
+    localStorage.removeItem(DEV_STORAGE_KEY)
+    setDevSession(null)
+    setFirebaseUser(null)
+    setRedirectError(null)
+    queryClient.clear()
+  }
+
+  const refreshUser = async () => {
+    await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+  }
+
+  const isLoading = !firebaseReady || (Boolean(sessionKey) && profileQuery.isLoading)
+  const user = sessionKey ? (profileQuery.data ?? null) : null
+  const syncError =
+    sessionKey && profileQuery.error instanceof Error ? profileQuery.error.message : null
+  const authError = redirectError ?? syncError
+
+  return (
+    <AuthContext.Provider
+      value={{
+        user,
+        isLoading,
+        isAuthenticated: Boolean(user),
+        authMode: isFirebaseConfigured ? 'firebase' : 'dev-demo',
+        authError,
+        signInWithGoogle,
+        signInDemo,
+        signOut,
+        refreshUser,
+      }}
+    >
+      {children}
+    </AuthContext.Provider>
+  )
+}
+
+export function useAuth(): AuthContextValue {
+  const ctx = useContext(AuthContext)
+  if (!ctx) throw new Error('useAuth must be used inside AuthProvider')
+  return ctx
+}

@@ -1,0 +1,15 @@
+import { describe, expect, it } from 'vitest'
+import { formatRelativeTime } from './time'
+
+describe('formatRelativeTime', () => {
+  it('formats recent timestamps clearly', () => {
+    const now = new Date().toISOString()
+    expect(formatRelativeTime(now)).toBe('Just now')
+
+    const fiveMinAgo = new Date(Date.now() - 5 * 60 * 1000).toISOString()
+    expect(formatRelativeTime(fiveMinAgo)).toBe('5m ago')
+
+    const twoHrsAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
+    expect(formatRelativeTime(twoHrsAgo)).toBe('2h ago')
+  })
+})

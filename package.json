@@ -1,16 +1,28 @@
 {
-  "name": "petdesk-malaysia",
+  "name": "petdesk-monorepo",
   "private": true,
-  "version": "1.0.0",
-  "scripts": {
-    "dev": "concurrently -n api,web -c teal,cyan \"npm run dev --prefix backend\" \"npm run dev --prefix frontend\"",
-    "dev:frontend": "npm run dev --prefix frontend",
-    "dev:backend": "npm run dev --prefix backend",
-    "install:all": "npm install --prefix backend && npm install --prefix frontend && npm install",
-    "db:reset": "npm run db:reset --prefix backend",
-    "build": "npm run build --prefix frontend"
+  "version": "2.0.0",
+  "packageManager": "pnpm@9.15.0",
+  "engines": {
+    "node": ">=20.0.0",
+    "pnpm": ">=9.0.0"
   },
-  "devDependencies": {
-    "concurrently": "^9.1.2"
+  "scripts": {
+    "dev": "pnpm --parallel --filter @petdesk/api --filter @petdesk/web dev",
+    "dev:api": "pnpm --filter @petdesk/api dev",
+    "dev:web": "pnpm --filter @petdesk/web dev",
+    "build": "pnpm --filter @petdesk/api build && pnpm --filter @petdesk/web build",
+    "lint": "pnpm --filter @petdesk/api lint && pnpm --filter @petdesk/web lint",
+    "typecheck": "pnpm --filter @petdesk/api typecheck && pnpm --filter @petdesk/web typecheck",
+    "test": "pnpm --filter @petdesk/api test && pnpm --filter @petdesk/web test",
+    "test:integration": "pnpm --filter @petdesk/api test:integration",
+    "db:generate": "pnpm --filter @petdesk/api exec prisma generate",
+    "db:migrate": "pnpm --filter @petdesk/api exec prisma migrate deploy",
+    "db:migrate:dev": "pnpm --filter @petdesk/api exec prisma migrate dev",
+    "db:seed": "pnpm --filter @petdesk/api db:seed"
+  },
+  "dependencies": {
+    "@neon/config": "^1.14.18",
+    "@neon/env": "^2.1.21"
   }
 }

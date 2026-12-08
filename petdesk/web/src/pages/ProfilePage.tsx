@@ -1,0 +1,275 @@
+import { useState, type FormEvent } from 'react'
+import { useSearchParams } from 'react-router-dom'
+import { Edit3, Loader2, LogOut, Star, FileText } from 'lucide-react'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useAuth } from '../contexts/AuthContext'
+import { api, type PostItem } from '../lib/api'
+import { AppShell } from '../components/Layout/AppShell'
+import { Avatar } from '../components/Common/Avatar'
+import { PostCard } from '../components/Feed/PostCard'
+
+export function ProfilePage() {
+  const { user, signOut, refreshUser } = useAuth()
+  const queryClient = useQueryClient()
+  const [searchParams, setSearchParams] = useSearchParams()
+  const activeTab = searchParams.get('tab') === 'saved' ? 'saved' : 'posts'
+
+  const [editing, setEditing] = useState(false)
+  const [displayName, setDisplayName] = useState(user?.displayName ?? '')
+  const [bio, setBio] = useState(user?.bio ?? '')
+
+  const myPostsQuery = useInfiniteQuery({
+    queryKey: ['my-posts'],
+    queryFn: ({ pageParam }) => api.getMyPosts(pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: activeTab === 'posts',
+  })
+
+  const myStarsQuery = useInfiniteQuery({
+    queryKey: ['my-stars'],
+    queryFn: ({ pageParam }) => api.getMyStars(pageParam ?? undefined),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: activeTab === 'saved',
+  })
+
+  const updateProfileMutation = useMutation({
+    mutationFn: () =>
+      api.patchMe({
+        displayName: displayName.trim() || undefined,
+        bio: bio.trim() || null,
+      }),
+    onSuccess: async () => {
+      await refreshUser()
+      setEditing(false)
+    },
+  })
+
+  const likeMutation = useMutation({
+    mutationFn: (post: PostItem) =>
+      post.isLiked ? api.unlikePost(post.id) : api.likePost(post.id),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
+        queryClient.invalidateQueries({ queryKey: ['feed'] }),
+      ])
+    },
+  })
+
+  const starMutation = useMutation({
+    mutationFn: (post: PostItem) =>
+      post.isStarred ? api.unstarPost(post.id) : api.starPost(post.id),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
+        queryClient.invalidateQueries({ queryKey: ['feed'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ])
+    },
+  })
+
+  const deleteMutation = useMutation({
+    mutationFn: (postId: string) => api.deletePost(postId),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
+        queryClient.invalidateQueries({ queryKey: ['feed'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ])
+    },
+  })
+
+  const currentQuery = activeTab === 'saved' ? myStarsQuery : myPostsQuery
+  const items = currentQuery.data?.pages.flatMap((p) => p.items) ?? []
+
+  const handleSaveProfile = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    updateProfileMutation.mutate()
+  }
+
+  return (
+    <AppShell>
+      {/* Profile Header Card */}
+      {user && (
+        <section className="petdesk-card p-6">
+          <div className="flex flex-wrap items-start justify-between gap-4">
+            <div className="flex items-center gap-4">
+              <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
+              <div>
+                <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
+                  {user.displayName}
+                </h1>
+                {user.email && (
+                  <p className="text-xs text-[var(--color-text-muted)]">{user.email}</p>
+                )}
+                {user.bio && (
+                  <p className="mt-1.5 text-sm text-[var(--color-text-soft)]">{user.bio}</p>
+                )}
+              </div>
+            </div>
+
+            <div className="flex gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setDisplayName(user.displayName)
+                  setBio(user.bio ?? '')
+                  setEditing((prev) => !prev)
+                }}
+                className="petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+              >
+                <Edit3 className="h-3.5 w-3.5" />
+                Edit
+              </button>
+              <button
+                type="button"
+                onClick={() => void signOut()}
+                className="petdesk-pill inline-flex items-center gap-1.5 border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 cursor-pointer"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                Sign Out
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-5 grid grid-cols-4 gap-2 rounded-xl bg-[var(--color-bg)] p-3 text-center">
+            <div>
+              <p className="font-heading text-base font-bold text-[var(--color-primary)]">
+                {user.postsCount}
+              </p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Posts</p>
+            </div>
+            <div>
+              <p className="font-heading text-base font-bold text-[var(--color-secondary)]">
+                {user.savedCount ?? 0}
+              </p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Saved</p>
+            </div>
+            <div>
+              <p className="font-heading text-base font-bold text-[var(--color-text)]">
+                {user.followersCount}
+              </p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Followers</p>
+            </div>
+            <div>
+              <p className="font-heading text-base font-bold text-[var(--color-text)]">
+                {user.followingCount}
+              </p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Following</p>
+            </div>
+          </div>
+
+          {editing && (
+            <form onSubmit={handleSaveProfile} className="mt-4 space-y-3 border-t border-[var(--color-divider)] pt-4">
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-text-soft)]">
+                  Display Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={60}
+                  value={displayName}
+                  onChange={(e) => setDisplayName(e.target.value)}
+                  className="petdesk-pill w-full border border-[var(--color-border)] px-4 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-semibold text-[var(--color-text-soft)]">
+                  Bio
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={240}
+                  value={bio}
+                  onChange={(e) => setBio(e.target.value)}
+                  placeholder="Tell fellow pet parents about your furry companions..."
+                  className="w-full rounded-2xl border border-[var(--color-border)] p-3 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+              <div className="flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setEditing(false)}
+                  className="petdesk-pill px-4 py-2 text-xs font-bold text-[var(--color-text-muted)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={updateProfileMutation.isPending}
+                  className="petdesk-pill bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white cursor-pointer"
+                >
+                  {updateProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
+                </button>
+              </div>
+            </form>
+          )}
+        </section>
+      )}
+
+      {/* My Posts / Saved Collections Tabs */}
+      <div className="my-4 flex gap-2.5">
+        <button
+          type="button"
+          onClick={() => setSearchParams({})}
+          className={`petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+            activeTab === 'posts'
+              ? 'bg-[var(--color-secondary)] text-white'
+              : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
+          }`}
+        >
+          <FileText className="h-4 w-4" />
+          My Posts
+        </button>
+        <button
+          type="button"
+          onClick={() => setSearchParams({ tab: 'saved' })}
+          className={`petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+            activeTab === 'saved'
+              ? 'bg-[var(--color-secondary)] text-white'
+              : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
+          }`}
+        >
+          <Star className="h-4 w-4" />
+          Saved Collections
+        </button>
+      </div>
+
+      {currentQuery.isLoading ? (
+        <div className="flex justify-center py-12">
+          <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
+        </div>
+      ) : items.length === 0 ? (
+        <div className="petdesk-card p-8 text-center">
+          <p className="font-heading text-sm font-bold text-[var(--color-text)]">
+            {activeTab === 'saved'
+              ? 'No collected posts yet'
+              : 'You have not shared any posts yet'}
+          </p>
+          <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+            {activeTab === 'saved'
+              ? 'Tap the Star icon on any helpful community post to save it here.'
+              : 'Head to Community to ask a question or share a pet photo!'}
+          </p>
+        </div>
+      ) : (
+        <div className="space-y-3">
+          {items.map((post) => (
+            <PostCard
+              key={post.id}
+              post={post}
+              currentUserId={user?.id ?? ''}
+              onToggleLike={(p) => likeMutation.mutate(p)}
+              onToggleStar={(p) => starMutation.mutate(p)}
+              onDelete={activeTab === 'posts' ? (id) => deleteMutation.mutate(id) : undefined}
+            />
+          ))}
+        </div>
+      )}
+    </AppShell>
+  )
+}
