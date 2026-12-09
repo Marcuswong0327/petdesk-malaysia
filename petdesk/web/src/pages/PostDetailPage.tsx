@@ -1,5 +1,5 @@
 import { useRef, useState, type FormEvent } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { Link, useNavigate, useParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Heart,
@@ -153,17 +153,20 @@ export function PostDetailPage() {
           </button>
 
           {post && (
-            <div className="flex items-center gap-2.5 min-w-0">
+            <Link
+              to={isOwner ? '/profile' : `/users/${post.authorId}`}
+              className="group flex items-center gap-2.5 min-w-0 focus:outline-none"
+            >
               <Avatar name={post.author.displayName} src={post.author.avatarUrl} size="md" />
               <div className="min-w-0">
-                <p className="truncate text-sm font-bold text-[var(--color-text)]">
+                <p className="truncate text-sm font-bold text-[var(--color-text)] transition group-hover:text-[var(--color-primary)]">
                   {post.author.displayName}
                 </p>
                 <p className="text-xs text-[var(--color-text-muted)]">
                   {formatRelativeTime(post.createdAt)}
                 </p>
               </div>
-            </div>
+            </Link>
           )}
         </div>
 

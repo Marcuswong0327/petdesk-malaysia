@@ -16,6 +16,8 @@ export function createApp() {
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean)
+  const isDevLike = process.env.NODE_ENV !== 'production'
+  const localOriginPattern = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 
   app.use(
     helmet({
@@ -25,7 +27,12 @@ export function createApp() {
   app.use(
     cors({
       origin: (origin, callback) => {
-        if (!origin || allowedOrigins.includes('*') || allowedOrigins.includes(origin)) {
+        if (
+          !origin ||
+          allowedOrigins.includes('*') ||
+          allowedOrigins.includes(origin) ||
+          (isDevLike && localOriginPattern.test(origin))
+        ) {
           callback(null, true)
           return
         }

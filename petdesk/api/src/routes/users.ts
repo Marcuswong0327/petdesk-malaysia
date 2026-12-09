@@ -21,6 +21,17 @@ const pageQuerySchema = z.object({
   limit: z.coerce.number().int().min(1).max(50).default(20),
 })
 
+const PUBLIC_PROFILE_SELECT = {
+  id: true,
+  displayName: true,
+  avatarUrl: true,
+  bio: true,
+  postsCount: true,
+  followersCount: true,
+  followingCount: true,
+  createdAt: true,
+} as const
+
 export const usersRouter = Router()
 
 usersRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
@@ -159,6 +170,97 @@ usersRouter.get('/me/stars', requireAuth, async (req: AuthedRequest, res, next) 
     const items = await hydratePostsForViewer(orderedPosts, userId)
     const last = slice[slice.length - 1]
     const nextCursor = hasMore && last ? encodeCursor(last.createdAt, last.postId) : null
+
+    res.json({ items, nextCursor })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const targetUserId = String(req.params.userId)
+    const viewerId = req.user!.id
+
+    const [profile, followRow] = await Promise.all([
+      prisma.user.findUnique({
+        where: { id: targetUserId },
+        select: PUBLIC_PROFILE_SELECT,
+      }),
+      targetUserId !== viewerId
+        ? prisma.follow.findUnique({
+            where: {
+              followerId_followingId: {
+                followerId: viewerId,
+                followingId: targetUserId,
+              },
+            },
+            select: { followingId: true },
+          })
+        : Promise.resolve(null),
+    ])
+
+    if (!profile) {
+      throw new HttpError(404, 'User not found', 'NOT_FOUND')
+    }
+
+    res.json({
+      user: {
+        ...profile,
+        createdAt: profile.createdAt.toISOString(),
+        isMe: targetUserId === viewerId,
+        isFollowing: Boolean(followRow),
+      },
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.get('/:userId/posts', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const targetUserId = String(req.params.userId)
+    const viewerId = req.user!.id
+    const parsed = pageQuerySchema.safeParse(req.query)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid pagination params', 'VALIDATION_ERROR')
+    }
+
+    const exists = await prisma.user.findUnique({
+      where: { id: targetUserId },
+      select: { id: true },
+    })
+    if (!exists) {
+      throw new HttpError(404, 'User not found', 'NOT_FOUND')
+    }
+
+    const { cursor: rawCursor, limit } = parsed.data
+    const cursor = decodeCursor(rawCursor)
+    const cursorDate = cursor ? new Date(cursor.createdAt) : null
+
+    const rows = await prisma.post.findMany({
+      where: {
+        authorId: targetUserId,
+        deletedAt: null,
+        ...(cursor && cursorDate
+          ? {
+              OR: [
+                { createdAt: { lt: cursorDate } },
+                { createdAt: cursorDate, id: { lt: cursor.id } },
+              ],
+            }
+          : {}),
+      },
+      select: POST_CORE_SELECT,
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: limit + 1,
+    })
+
+    const hasMore = rows.length > limit
+    const slice = hasMore ? rows.slice(0, limit) : rows
+    const items = await hydratePostsForViewer(slice.map(serializePostCore), viewerId)
+    const last = slice[slice.length - 1]
+    const nextCursor = hasMore && last ? encodeCursor(last.createdAt, last.id) : null
 
     res.json({ items, nextCursor })
   } catch (err) {

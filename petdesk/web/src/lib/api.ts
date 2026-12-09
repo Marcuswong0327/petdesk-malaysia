@@ -11,6 +11,19 @@ export interface UserProfile {
   savedCount?: number
 }
 
+export interface PublicUserProfile {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+  bio: string | null
+  postsCount: number
+  followersCount: number
+  followingCount: number
+  createdAt: string
+  isMe: boolean
+  isFollowing: boolean
+}
+
 export interface PostImageItem {
   id: string
   objectKey: string
@@ -123,6 +136,12 @@ export const api = {
   getMyStars: (cursor?: string | null) =>
     requestJson<PaginatedResponse<PostItem>>(
       `/api/users/me/stars${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
+    ),
+  getUserProfile: (userId: string) =>
+    requestJson<{ user: PublicUserProfile }>(`/api/users/${userId}`),
+  getUserPosts: (userId: string, cursor?: string | null) =>
+    requestJson<PaginatedResponse<PostItem>>(
+      `/api/users/${userId}/posts${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
   followUser: (userId: string) =>
     requestJson<{ isFollowing: boolean; followersCount: number }>(`/api/users/${userId}/follow`, {
