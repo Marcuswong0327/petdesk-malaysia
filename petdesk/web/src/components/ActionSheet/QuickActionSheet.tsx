@@ -146,6 +146,7 @@ function QuickActionSheetInner({
   const [petName, setPetName] = useState('')
   const [petSpecies, setPetSpecies] = useState<'Dog' | 'Cat' | 'Rabbit' | 'Bird' | 'Other'>('Dog')
   const [petBreed, setPetBreed] = useState('')
+  const [petBirthdate, setPetBirthdate] = useState('')
 
   const typesQuery = useQuery({
     queryKey: ['care-log-types'],
@@ -168,12 +169,14 @@ function QuickActionSheetInner({
         name: petName.trim(),
         species: petSpecies,
         breed: petBreed.trim() || null,
+        birthdate: petBirthdate.trim() || null,
       }),
     onSuccess: async (res) => {
       await queryClient.invalidateQueries({ queryKey: ['pets'] })
       setSelectedPetId(res.pet.id)
       setPetName('')
       setPetBreed('')
+      setPetBirthdate('')
       setErrorMsg(null)
       setStepDir('back')
       setStep(returnStepAfterPet)
@@ -1076,6 +1079,21 @@ function QuickActionSheetInner({
                   placeholder="e.g., Toy Poodle, British Shorthair"
                   className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Birthday / Adoption Date (optional)
+                </label>
+                <input
+                  type="date"
+                  value={petBirthdate}
+                  onChange={(e) => setPetBirthdate(e.target.value)}
+                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                />
+                <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
+                  Unlocks automatic pet age badges (e.g., 4 mos old) in Growth Gallery.
+                </p>
               </div>
             </form>
           )}

@@ -9,6 +9,7 @@ import {
   signOutFirebase,
 } from '../lib/firebase'
 import { api, setAuthHeaderProvider, type UserProfile } from '../lib/api'
+import { clearStoredPushToken, readStoredPushToken } from '../lib/pushNotifications'
 
 const DEV_STORAGE_KEY = 'petdesk_dev_session_v2'
 
@@ -115,6 +116,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }
 
   const signOut = async () => {
+    const storedToken = readStoredPushToken()
+    if (storedToken) {
+      try {
+        await api.unregisterPushDevice(storedToken)
+      } catch {
+        // Non-blocking cleanup on sign-out
+      }
+      clearStoredPushToken()
+    }
     await signOutFirebase()
     localStorage.removeItem(DEV_STORAGE_KEY)
     setDevSession(null)

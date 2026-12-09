@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Loader2, PenSquare, Search, X } from 'lucide-react'
+import { Bell, Loader2, PenSquare, Search, X } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
+import { useNotifications } from '../contexts/NotificationContext'
 import { api, type PostItem } from '../lib/api'
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
@@ -13,6 +14,7 @@ import { CreatePostModal } from '../components/Post/CreatePostModal'
 export function FeedPage() {
   const { user } = useAuth()
   const { openSheet } = useQuickAction()
+  const { unreadCount, openDrawer } = useNotifications()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: 'all' | 'following' = searchParams.get('tab') === 'following' ? 'following' : 'all'
@@ -103,14 +105,30 @@ export function FeedPage() {
           Community
         </h1>
 
-        <button
-          type="button"
-          onClick={() => setComposeOpen(true)}
-          aria-label="Create post"
-          className="flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
-        >
-          <PenSquare className="h-5 w-5" />
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={openDrawer}
+            aria-label="Open notifications"
+            className="motion-press relative flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] cursor-pointer"
+          >
+            <Bell className="h-5 w-5" />
+            {unreadCount > 0 && (
+              <span className="motion-pop absolute -right-0.5 -top-0.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-[10px] font-extrabold text-white ring-2 ring-[var(--color-bg)]">
+                {unreadCount > 99 ? '99+' : unreadCount}
+              </span>
+            )}
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setComposeOpen(true)}
+            aria-label="Create post"
+            className="motion-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
+          >
+            <PenSquare className="h-5 w-5" />
+          </button>
+        </div>
       </header>
 
       {searchOpen && (

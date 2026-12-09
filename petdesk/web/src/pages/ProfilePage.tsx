@@ -1,12 +1,13 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, Loader2, LogOut, Star, FileText } from 'lucide-react'
+import { Edit3, FileText, Loader2, LogOut, Megaphone, Star } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { api, type PostItem } from '../lib/api'
 import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
+import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 
 export function ProfilePage() {
   const { user, signOut, refreshUser } = useAuth()
@@ -111,7 +112,16 @@ export function ProfilePage() {
               </div>
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-wrap gap-2">
+              {user.isAdmin && (
+                <Link
+                  to="/admin/broadcasts"
+                  className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)]"
+                >
+                  <Megaphone className="h-3.5 w-3.5" />
+                  Broadcast Studio
+                </Link>
+              )}
               <button
                 type="button"
                 onClick={() => {
@@ -119,7 +129,7 @@ export function ProfilePage() {
                   setBio(user.bio ?? '')
                   setEditing((prev) => !prev)
                 }}
-                className="petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
               >
                 <Edit3 className="h-3.5 w-3.5" />
                 Edit
@@ -127,7 +137,7 @@ export function ProfilePage() {
               <button
                 type="button"
                 onClick={() => void signOut()}
-                className="petdesk-pill inline-flex items-center gap-1.5 border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 cursor-pointer"
+                className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
                 Sign Out
@@ -213,6 +223,9 @@ export function ProfilePage() {
           )}
         </section>
       )}
+
+      {/* Notification Preferences & Home Screen Setup */}
+      {user && <NotificationSettingsCard />}
 
       {/* My Posts / Saved Collections Tabs */}
       <div className="my-4 flex gap-2.5">

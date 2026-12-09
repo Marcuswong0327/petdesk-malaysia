@@ -1,11 +1,30 @@
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
+import { getMessaging } from 'firebase-admin/messaging'
+import { chunkArray, isInvalidFcmErrorCode } from './notificationRules.js'
 
 export interface VerifiedIdentity {
   firebaseUid: string
   email: string | null
   displayName: string
   avatarUrl: string | null
+}
+
+export interface PushMessagePayload {
+  title: string
+  body: string
+  targetUrl: string
+  type: string
+  notificationId?: string
+  imageUrl?: string | null
+  unreadCount?: number
+}
+
+export interface MulticastPushResult {
+  attempted: number
+  sent: number
+  failed: number
+  invalidTokens: string[]
 }
 
 let firebaseApp: App | null = null
@@ -78,4 +97,84 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<VerifiedId
     displayName: decoded.name?.trim() || fallbackName,
     avatarUrl: decoded.picture ?? null,
   }
+}
+
+export async function sendMulticastPush(
+  tokens: string[],
+  payload: PushMessagePayload,
+): Promise<MulticastPushResult> {
+  const uniqueTokens = Array.from(new Set(tokens.map((t) => t.trim()).filter(Boolean)))
+  if (uniqueTokens.length === 0 || !hasFirebaseServiceAccount()) {
+    return { attempted: 0, sent: 0, failed: 0, invalidTokens: [] }
+  }
+
+  const app = getFirebaseApp()
+  const messaging = getMessaging(app)
+  const batches = chunkArray(uniqueTokens, 500)
+
+  let attempted = 0
+  let sent = 0
+  let failed = 0
+  const invalidTokens: string[] = []
+
+  const data: Record<string, string> = {
+    title: payload.title,
+    body: payload.body,
+    url: payload.targetUrl,
+    type: payload.type,
+    ...(payload.notificationId ? { notificationId: payload.notificationId } : {}),
+    ...(payload.imageUrl ? { imageUrl: payload.imageUrl } : {}),
+    ...(payload.unreadCount !== undefined ? { unreadCount: String(payload.unreadCount) } : {}),
+  }
+
+  for (const batch of batches) {
+    attempted += batch.length
+    try {
+      const response = await messaging.sendEachForMulticast({
+        tokens: batch,
+        notification: {
+          title: payload.title,
+          body: payload.body,
+          ...(payload.imageUrl ? { imageUrl: payload.imageUrl } : {}),
+        },
+        data,
+        webpush: {
+          headers: {
+            Urgency: 'high',
+          },
+          notification: {
+            title: payload.title,
+            body: payload.body,
+            icon: '/icons/icon-192.png',
+            badge: '/icons/icon-192.png',
+            ...(payload.imageUrl ? { image: payload.imageUrl } : {}),
+            tag: payload.notificationId ?? `petdesk-${payload.type.toLowerCase()}`,
+          },
+          fcmOptions: {
+            link: payload.targetUrl,
+          },
+        },
+      })
+
+      sent += response.successCount
+      failed += response.failureCount
+
+      response.responses.forEach((resItem, idx) => {
+        if (!resItem.success && isInvalidFcmErrorCode(resItem.error?.code)) {
+          const badToken = batch[idx]
+          if (badToken) invalidTokens.push(badToken)
+        }
+      })
+    } catch (err) {
+      failed += batch.length
+      if (process.env.NODE_ENV !== 'test') {
+        console.warn(
+          '[petdesk-api] FCM multicast batch failed:',
+          err instanceof Error ? err.message : err,
+        )
+      }
+    }
+  }
+
+  return { attempted, sent, failed, invalidTokens }
 }

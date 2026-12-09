@@ -1,0 +1,541 @@
+import type { Prisma } from '@prisma/client'
+import { prisma } from '../lib/prisma.js'
+import { sendMulticastPush } from '../lib/firebaseAdmin.js'
+import {
+  buildReminderDueNotification,
+  chunkArray,
+  getInactiveCutoffDate,
+  isDeduplicatableType,
+  sanitizeTargetUrl,
+  type BroadcastAudience,
+  type BroadcastCategory,
+  type NotificationType,
+} from '../lib/notificationRules.js'
+
+export interface CreateNotificationInput {
+  userId: string
+  actorId?: string | null
+  type: NotificationType
+  title: string
+  body: string
+  targetUrl?: string
+  imageUrl?: string | null
+}
+
+interface RecipientPreferenceRow {
+  id: string
+  notifyLikes: boolean
+  notifyReplies: boolean
+  notifyFollows: boolean
+  notifyReminders: boolean
+  notifyPromotions: boolean
+}
+
+function isTypeAllowedByPreference(type: NotificationType, prefs: RecipientPreferenceRow): boolean {
+  switch (type) {
+    case 'WELCOME':
+      return true
+    case 'POST_LIKE':
+    case 'COMMENT_LIKE':
+      return prefs.notifyLikes
+    case 'POST_COMMENT':
+    case 'COMMENT_REPLY':
+      return prefs.notifyReplies
+    case 'NEW_FOLLOWER':
+      return prefs.notifyFollows
+    case 'REMINDER_DUE':
+      return prefs.notifyReminders
+    case 'PROMO':
+    case 'GIFT':
+    case 'DEAL':
+    case 'NEWS':
+      return prefs.notifyPromotions
+    default:
+      return true
+  }
+}
+
+async function pruneInvalidPushTokens(invalidTokens: string[]): Promise<void> {
+  if (invalidTokens.length === 0) return
+  try {
+    await prisma.pushDevice.deleteMany({
+      where: { token: { in: invalidTokens } },
+    })
+  } catch (err) {
+    if (process.env.NODE_ENV !== 'test') {
+      console.warn('[petdesk-api] failed to prune invalid push tokens:', err)
+    }
+  }
+}
+
+export async function createAndPushNotifications(
+  inputs: CreateNotificationInput[],
+): Promise<Array<{ id: string; userId: string }>> {
+  if (inputs.length === 0) return []
+
+  const recipientIds = Array.from(new Set(inputs.map((i) => i.userId)))
+  const prefRows = await prisma.user.findMany({
+    where: { id: { in: recipientIds } },
+    select: {
+      id: true,
+      notifyLikes: true,
+      notifyReplies: true,
+      notifyFollows: true,
+      notifyReminders: true,
+      notifyPromotions: true,
+    },
+  })
+  const prefsById = new Map(prefRows.map((row) => [row.id, row]))
+
+  const eligible = inputs.filter((item) => {
+    if (item.actorId && item.actorId === item.userId) return false
+    const prefs = prefsById.get(item.userId)
+    if (!prefs) return false
+    return isTypeAllowedByPreference(item.type, prefs)
+  })
+
+  if (eligible.length === 0) return []
+
+  // Deduplicate rapid like/follow toggle spam within a 15-minute window
+  const dedupeWindowStart = new Date(Date.now() - 15 * 60 * 1000)
+  const dedupeCandidates = eligible.filter((item) => isDeduplicatableType(item.type) && item.actorId)
+  const existingDedupeKeys = new Set<string>()
+
+  if (dedupeCandidates.length > 0) {
+    const existingRows = await prisma.notification.findMany({
+      where: {
+        createdAt: { gte: dedupeWindowStart },
+        OR: dedupeCandidates.map((item) => ({
+          userId: item.userId,
+          actorId: item.actorId ?? null,
+          type: item.type,
+          targetUrl: sanitizeTargetUrl(item.targetUrl),
+        })),
+      },
+      select: { userId: true, actorId: true, type: true, targetUrl: true },
+    })
+    for (const row of existingRows) {
+      existingDedupeKeys.add(`${row.userId}|${row.actorId ?? ''}|${row.type}|${row.targetUrl}`)
+    }
+  }
+
+  const toCreate = eligible.filter((item) => {
+    if (!isDeduplicatableType(item.type) || !item.actorId) return true
+    const key = `${item.userId}|${item.actorId}|${item.type}|${sanitizeTargetUrl(item.targetUrl)}`
+    if (existingDedupeKeys.has(key)) return false
+    existingDedupeKeys.add(key)
+    return true
+  })
+
+  if (toCreate.length === 0) return []
+
+  const created = await prisma.$transaction(async (tx) => {
+    const results: Array<{
+      id: string
+      userId: string
+      type: string
+      title: string
+      body: string
+      targetUrl: string
+      imageUrl: string | null
+    }> = []
+
+    for (const item of toCreate) {
+      const row = await tx.notification.create({
+        data: {
+          userId: item.userId,
+          actorId: item.actorId ?? null,
+          type: item.type,
+          title: item.title,
+          body: item.body,
+          targetUrl: sanitizeTargetUrl(item.targetUrl),
+          imageUrl: item.imageUrl ?? null,
+        },
+        select: {
+          id: true,
+          userId: true,
+          type: true,
+          title: true,
+          body: true,
+          targetUrl: true,
+          imageUrl: true,
+        },
+      })
+      results.push(row)
+    }
+
+    return results
+  })
+
+  // Post-commit FCM push dispatch (never inside DB transaction)
+  const createdUserIds = Array.from(new Set(created.map((c) => c.userId)))
+  const [devices, unreadGroups] = await Promise.all([
+    prisma.pushDevice.findMany({
+      where: { userId: { in: createdUserIds } },
+      select: { userId: true, token: true },
+    }),
+    prisma.notification.groupBy({
+      by: ['userId'],
+      where: { userId: { in: createdUserIds }, readAt: null },
+      _count: { _all: true },
+    }),
+  ])
+
+  const tokensByUser = new Map<string, string[]>()
+  for (const d of devices) {
+    const list = tokensByUser.get(d.userId) ?? []
+    list.push(d.token)
+    tokensByUser.set(d.userId, list)
+  }
+
+  const unreadByUser = new Map<string, number>()
+  for (const g of unreadGroups) {
+    unreadByUser.set(g.userId, g._count._all)
+  }
+
+  const allInvalidTokens: string[] = []
+  for (const notif of created) {
+    const tokens = tokensByUser.get(notif.userId)
+    if (!tokens || tokens.length === 0) continue
+    const pushRes = await sendMulticastPush(tokens, {
+      title: notif.title,
+      body: notif.body,
+      targetUrl: notif.targetUrl,
+      type: notif.type,
+      notificationId: notif.id,
+      imageUrl: notif.imageUrl,
+      unreadCount: unreadByUser.get(notif.userId),
+    })
+    allInvalidTokens.push(...pushRes.invalidTokens)
+  }
+
+  await pruneInvalidPushTokens(allInvalidTokens)
+  return created.map((c) => ({ id: c.id, userId: c.userId }))
+}
+
+export function buildBroadcastAudienceWhere(
+  audience: BroadcastAudience,
+  adminUserId: string,
+  now: Date = new Date(),
+): Prisma.UserWhereInput {
+  if (audience === 'TEST_SELF') {
+    return { id: adminUserId }
+  }
+
+  const cutoff = getInactiveCutoffDate(audience, now)
+  if (cutoff) {
+    return {
+      notifyPromotions: true,
+      OR: [
+        { lastActiveAt: { lte: cutoff } },
+        { lastActiveAt: null, createdAt: { lte: cutoff } },
+      ],
+    }
+  }
+
+  return { notifyPromotions: true }
+}
+
+export async function previewBroadcastAudience(
+  audience: BroadcastAudience,
+  adminUserId: string,
+): Promise<{ userCount: number; pushDeviceCount: number }> {
+  const where = buildBroadcastAudienceWhere(audience, adminUserId)
+  const [userCount, pushDeviceCount] = await Promise.all([
+    prisma.user.count({ where }),
+    prisma.pushDevice.count({ where: { user: where } }),
+  ])
+  return { userCount, pushDeviceCount }
+}
+
+export interface SendManualBroadcastParams {
+  createdById: string
+  category: BroadcastCategory
+  title: string
+  body: string
+  targetUrl: string
+  imageUrl?: string | null
+  audience: BroadcastAudience
+}
+
+export async function sendManualBroadcast(params: SendManualBroadcastParams) {
+  const safeTargetUrl = sanitizeTargetUrl(params.targetUrl)
+  const where = buildBroadcastAudienceWhere(params.audience, params.createdById)
+
+  const recipientRows = await prisma.user.findMany({
+    where,
+    select: { id: true },
+  })
+  const recipientIds = recipientRows.map((u) => u.id)
+
+  const campaign = await prisma.$transaction(async (tx) => {
+    const createdCampaign = await tx.broadcastCampaign.create({
+      data: {
+        createdById: params.createdById,
+        category: params.category,
+        title: params.title,
+        body: params.body,
+        targetUrl: safeTargetUrl,
+        imageUrl: params.imageUrl ?? null,
+        audience: params.audience,
+        recipientCount: recipientIds.length,
+      },
+      select: {
+        id: true,
+        category: true,
+        title: true,
+        body: true,
+        targetUrl: true,
+        imageUrl: true,
+        audience: true,
+        recipientCount: true,
+        pushAttemptedCount: true,
+        pushSentCount: true,
+        pushFailedCount: true,
+        createdAt: true,
+      },
+    })
+
+    for (const batch of chunkArray(recipientIds, 500)) {
+      await tx.notification.createMany({
+        data: batch.map((userId) => ({
+          userId,
+          actorId: null,
+          broadcastId: createdCampaign.id,
+          type: params.category,
+          title: params.title,
+          body: params.body,
+          targetUrl: safeTargetUrl,
+          imageUrl: params.imageUrl ?? null,
+        })),
+      })
+    }
+
+    return createdCampaign
+  })
+
+  // Post-commit multicast push dispatch
+  let pushAttemptedCount = 0
+  let pushSentCount = 0
+  let pushFailedCount = 0
+
+  if (recipientIds.length > 0) {
+    const deviceTokens: string[] = []
+    for (const userBatch of chunkArray(recipientIds, 500)) {
+      const devices = await prisma.pushDevice.findMany({
+        where: { userId: { in: userBatch } },
+        select: { token: true },
+      })
+      for (const d of devices) {
+        deviceTokens.push(d.token)
+      }
+    }
+
+    if (deviceTokens.length > 0) {
+      const pushResult = await sendMulticastPush(deviceTokens, {
+        title: params.title,
+        body: params.body,
+        targetUrl: safeTargetUrl,
+        type: params.category,
+        notificationId: campaign.id,
+        imageUrl: params.imageUrl ?? null,
+      })
+
+      pushAttemptedCount = pushResult.attempted
+      pushSentCount = pushResult.sent
+      pushFailedCount = pushResult.failed
+
+      await pruneInvalidPushTokens(pushResult.invalidTokens)
+    }
+  }
+
+  const updatedCampaign = await prisma.broadcastCampaign.update({
+    where: { id: campaign.id },
+    data: {
+      pushAttemptedCount,
+      pushSentCount,
+      pushFailedCount,
+    },
+    select: {
+      id: true,
+      category: true,
+      title: true,
+      body: true,
+      targetUrl: true,
+      imageUrl: true,
+      audience: true,
+      recipientCount: true,
+      pushAttemptedCount: true,
+      pushSentCount: true,
+      pushFailedCount: true,
+      createdAt: true,
+    },
+  })
+
+  return updatedCampaign
+}
+
+export interface DispatchDueRemindersResult {
+  claimedCount: number
+  notifiedCount: number
+  pushAttemptedCount: number
+  pushSentCount: number
+}
+
+export async function dispatchDueReminders(now: Date = new Date()): Promise<DispatchDueRemindersResult> {
+  const candidates = await prisma.reminder.findMany({
+    where: {
+      dueAt: { lte: now },
+      completedAt: null,
+      deletedAt: null,
+      notifiedAt: null,
+    },
+    select: {
+      id: true,
+      userId: true,
+      title: true,
+      note: true,
+      pet: { select: { name: true } },
+      user: { select: { notifyReminders: true } },
+    },
+    orderBy: { dueAt: 'asc' },
+    take: 200,
+  })
+
+  if (candidates.length === 0) {
+    return { claimedCount: 0, notifiedCount: 0, pushAttemptedCount: 0, pushSentCount: 0 }
+  }
+
+  const claimedNotifications = await prisma.$transaction(async (tx) => {
+    let claimedCount = 0
+    const created: Array<{
+      id: string
+      userId: string
+      title: string
+      body: string
+      targetUrl: string
+      type: string
+    }> = []
+
+    for (const r of candidates) {
+      const claim = await tx.reminder.updateMany({
+        where: {
+          id: r.id,
+          notifiedAt: null,
+          completedAt: null,
+          deletedAt: null,
+        },
+        data: { notifiedAt: now },
+      })
+      if (claim.count !== 1) continue
+      claimedCount += 1
+
+      if (!r.user.notifyReminders) continue
+
+      const copy = buildReminderDueNotification({
+        reminderTitle: r.title,
+        petName: r.pet?.name ?? null,
+        note: r.note,
+      })
+
+      const row = await tx.notification.create({
+        data: {
+          userId: r.userId,
+          actorId: null,
+          type: copy.type,
+          title: copy.title,
+          body: copy.body,
+          targetUrl: copy.targetUrl,
+        },
+        select: {
+          id: true,
+          userId: true,
+          title: true,
+          body: true,
+          targetUrl: true,
+          type: true,
+        },
+      })
+      created.push(row)
+    }
+
+    return { claimedCount, created }
+  })
+
+  // Post-commit FCM push dispatch
+  let pushAttemptedCount = 0
+  let pushSentCount = 0
+  const invalidTokens: string[] = []
+
+  if (claimedNotifications.created.length > 0) {
+    const userIds = Array.from(new Set(claimedNotifications.created.map((n) => n.userId)))
+    const devices = await prisma.pushDevice.findMany({
+      where: { userId: { in: userIds } },
+      select: { userId: true, token: true },
+    })
+
+    const tokensByUser = new Map<string, string[]>()
+    for (const d of devices) {
+      const list = tokensByUser.get(d.userId) ?? []
+      list.push(d.token)
+      tokensByUser.set(d.userId, list)
+    }
+
+    for (const notif of claimedNotifications.created) {
+      const tokens = tokensByUser.get(notif.userId)
+      if (!tokens || tokens.length === 0) continue
+      const pushRes = await sendMulticastPush(tokens, {
+        title: notif.title,
+        body: notif.body,
+        targetUrl: notif.targetUrl,
+        type: notif.type,
+        notificationId: notif.id,
+      })
+      pushAttemptedCount += pushRes.attempted
+      pushSentCount += pushRes.sent
+      invalidTokens.push(...pushRes.invalidTokens)
+    }
+
+    await pruneInvalidPushTokens(invalidTokens)
+  }
+
+  return {
+    claimedCount: claimedNotifications.claimedCount,
+    notifiedCount: claimedNotifications.created.length,
+    pushAttemptedCount,
+    pushSentCount,
+  }
+}
+
+export function startReminderScheduler(intervalMs: number): () => void {
+  let running = false
+
+  const tick = async () => {
+    if (running) return
+    running = true
+    try {
+      const result = await dispatchDueReminders()
+      if (result.notifiedCount > 0) {
+        console.log(
+          `[petdesk-api] dispatched ${result.notifiedCount} due reminder notification(s) (${result.pushSentCount}/${result.pushAttemptedCount} pushes sent)`,
+        )
+      }
+    } catch (err) {
+      console.warn(
+        '[petdesk-api] reminder scheduler tick failed:',
+        err instanceof Error ? err.message : err,
+      )
+    } finally {
+      running = false
+    }
+  }
+
+  const timer = setInterval(() => {
+    void tick()
+  }, intervalMs)
+  timer.unref?.()
+
+  return () => {
+    clearInterval(timer)
+  }
+}

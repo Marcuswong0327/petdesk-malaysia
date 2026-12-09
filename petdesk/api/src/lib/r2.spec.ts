@@ -26,5 +26,8 @@ describe('Cloudflare R2 photo upload validation', () => {
   it('generates scoped object keys with expected extension', () => {
     const key = buildPhotoObjectKey('user_1', 'image/webp')
     expect(key).toMatch(/^posts\/user_1\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]+\.webp$/)
+
+    const galleryKey = buildPhotoObjectKey('user_1', 'image/jpeg', 'gallery')
+    expect(galleryKey).toMatch(/^gallery\/user_1\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]+\.jpg$/)
   })
 })

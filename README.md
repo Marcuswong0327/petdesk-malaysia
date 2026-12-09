@@ -4,6 +4,8 @@ Consumer-first (B2C) pet parents community and future pet care hub built as a `p
 
 - [Product Requirements Document (PRD)](./docs/PRD.md)
 - [Technical Requirements Document (TRD)](./docs/TRD.md)
+- [Notifications, PWA Push & Broadcasts PRD](./docs/PRD-notifications.md)
+- [Notifications, PWA Push & Broadcasts TRD](./docs/TRD-notifications.md)
 - [Engineering Rules & Guardrails](./AGENTS.md)
 
 ## Monorepo Layout

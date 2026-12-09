@@ -6,6 +6,12 @@ import { decodeCursor, encodeCursor } from '../lib/cursor.js'
 import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
 import { feedCache } from '../services/feedCache.js'
 import { AUTHOR_PUBLIC_SELECT } from '../services/postHydration.js'
+import {
+  buildCommentLikeNotification,
+  buildCommentNotification,
+  resolveCommentNotificationTargets,
+} from '../lib/notificationRules.js'
+import { createAndPushNotifications } from '../services/notificationService.js'
 
 const listCommentsSchema = z.object({
   cursor: z.string().optional(),
@@ -283,10 +289,10 @@ commentsRouter.post('/posts/:postId/comments', requireAuth, async (req: AuthedRe
     const userId = req.user!.id
     const { content, parentId, replyToUserId } = parsed.data
 
-    const created = await prisma.$transaction(async (tx) => {
+    const { comment: created, postAuthorId, replyTargetUserId } = await prisma.$transaction(async (tx) => {
       const post = await tx.post.findFirst({
         where: { id: postId, deletedAt: null },
-        select: { id: true },
+        select: { id: true, authorId: true },
       })
       if (!post) throw new HttpError(404, 'Post not found', 'NOT_FOUND')
 
@@ -331,10 +337,47 @@ commentsRouter.post('/posts/:postId/comments', requireAuth, async (req: AuthedRe
         })
       }
 
-      return comment
+      return {
+        comment,
+        postAuthorId: post.authorId,
+        replyTargetUserId: resolvedReplyToUserId,
+      }
     })
 
     await feedCache.invalidatePostAndFeed(postId)
+
+    const targets = resolveCommentNotificationTargets({
+      actorId: userId,
+      postAuthorId,
+      replyToUserId: replyTargetUserId,
+    })
+    if (targets.length > 0) {
+      try {
+        await createAndPushNotifications(
+          targets.map((t) => {
+            const copy = buildCommentNotification({
+              type: t.type,
+              actorName: req.user!.displayName,
+              commentContent: content,
+              postId,
+            })
+            return {
+              userId: t.userId,
+              actorId: userId,
+              type: copy.type,
+              title: copy.title,
+              body: copy.body,
+              targetUrl: copy.targetUrl,
+            }
+          }),
+        )
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.warn('[petdesk-api] comment notification failed:', err)
+        }
+      }
+    }
+
     res.status(201).json({
       comment: {
         ...serializeComment(created),
@@ -355,7 +398,7 @@ commentsRouter.post('/comments/:commentId/like', requireAuth, async (req: Authed
     const result = await prisma.$transaction(async (tx) => {
       const comment = await tx.comment.findFirst({
         where: { id: commentId, deletedAt: null },
-        select: { id: true, postId: true, likeCount: true },
+        select: { id: true, postId: true, authorId: true, content: true, likeCount: true },
       })
       if (!comment) throw new HttpError(404, 'Comment not found', 'NOT_FOUND')
 
@@ -366,7 +409,14 @@ commentsRouter.post('/comments/:commentId/like', requireAuth, async (req: Authed
         })
       } catch (err) {
         if (isPrismaErrorCode(err, 'P2002')) {
-          return { postId: comment.postId, likeCount: comment.likeCount, isLiked: true }
+          return {
+            postId: comment.postId,
+            likeCount: comment.likeCount,
+            isLiked: true,
+            newlyLiked: false,
+            authorId: comment.authorId,
+            content: comment.content,
+          }
         }
         throw err
       }
@@ -376,10 +426,42 @@ commentsRouter.post('/comments/:commentId/like', requireAuth, async (req: Authed
         data: { likeCount: { increment: 1 } },
         select: { likeCount: true },
       })
-      return { postId: comment.postId, likeCount: updated.likeCount, isLiked: true }
+      return {
+        postId: comment.postId,
+        likeCount: updated.likeCount,
+        isLiked: true,
+        newlyLiked: true,
+        authorId: comment.authorId,
+        content: comment.content,
+      }
     })
 
     await feedCache.invalidatePost(result.postId)
+
+    if (result.newlyLiked && result.authorId !== userId) {
+      const copy = buildCommentLikeNotification(
+        req.user!.displayName,
+        result.content,
+        result.postId,
+      )
+      try {
+        await createAndPushNotifications([
+          {
+            userId: result.authorId,
+            actorId: userId,
+            type: copy.type,
+            title: copy.title,
+            body: copy.body,
+            targetUrl: copy.targetUrl,
+          },
+        ])
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.warn('[petdesk-api] comment like notification failed:', err)
+        }
+      }
+    }
+
     res.json({ likeCount: result.likeCount, isLiked: result.isLiked })
   } catch (err) {
     next(err)

@@ -1,0 +1,347 @@
+import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
+import {
+  Calendar,
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Loader2,
+  Pencil,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api, type GalleryPhotoItem } from '../../lib/api'
+import {
+  formatGalleryDate,
+  formatPetAgeAtMonth,
+  toLocalDateInputValue,
+} from '../../lib/galleryUtils'
+
+interface LightboxEditorProps {
+  photo: GalleryPhotoItem
+  petId: string
+  onDone: () => void
+}
+
+function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
+  const queryClient = useQueryClient()
+  const [caption, setCaption] = useState(photo.caption ?? '')
+  const [takenDate, setTakenDate] = useState(photo.takenAt.slice(0, 10))
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      api.updateGalleryPhoto(photo.id, {
+        caption: caption.trim() || null,
+        takenAt: takenDate,
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['gallery', petId] })
+      onDone()
+    },
+    onError: (err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not update photo')
+    },
+  })
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setErrorMsg(null)
+    updateMutation.mutate()
+  }
+
+  return (
+    <form
+      onSubmit={handleSubmit}
+      className="motion-modal-enter mt-2 space-y-2.5 rounded-2xl bg-white/10 p-3 backdrop-blur-md"
+    >
+      {errorMsg && (
+        <p className="rounded-lg bg-red-500/25 px-2.5 py-1.5 text-xs font-semibold text-red-100">
+          {errorMsg}
+        </p>
+      )}
+      <div className="flex flex-col gap-2 sm:flex-row">
+        <input
+          type="date"
+          required
+          max={toLocalDateInputValue(new Date())}
+          value={takenDate}
+          onChange={(e) => setTakenDate(e.target.value)}
+          className="rounded-xl border border-white/20 bg-black/40 px-3 py-1.5 text-xs font-semibold text-white focus:border-[var(--color-accent)] focus:outline-none"
+        />
+        <input
+          type="text"
+          maxLength={300}
+          value={caption}
+          onChange={(e) => setCaption(e.target.value)}
+          placeholder="Add a milestone caption..."
+          className="flex-1 rounded-xl border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white placeholder:text-white/50 focus:border-[var(--color-accent)] focus:outline-none"
+        />
+      </div>
+      <div className="flex items-center justify-end gap-2">
+        <button
+          type="button"
+          onClick={onDone}
+          className="motion-press petdesk-pill bg-white/15 px-3.5 py-1 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
+        >
+          Cancel
+        </button>
+        <button
+          type="submit"
+          disabled={updateMutation.isPending}
+          className="motion-press petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary)] px-3.5 py-1 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+        >
+          {updateMutation.isPending ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <Check className="h-3.5 w-3.5" />
+          )}
+          Save
+        </button>
+      </div>
+    </form>
+  )
+}
+
+export interface GalleryLightboxProps {
+  photos: GalleryPhotoItem[]
+  activePhotoId: string | null
+  petId: string
+  petName: string
+  petBirthdate: string | null
+  onSelectPhotoId: (photoId: string) => void
+  onClose: () => void
+}
+
+export function GalleryLightbox({
+  photos,
+  activePhotoId,
+  petId,
+  petName,
+  petBirthdate,
+  onSelectPhotoId,
+  onClose,
+}: GalleryLightboxProps) {
+  const queryClient = useQueryClient()
+  const [editing, setEditing] = useState(false)
+  const [confirmDelete, setConfirmDelete] = useState(false)
+  const [slideDir, setSlideDir] = useState<'forward' | 'back'>('forward')
+  const touchStartXRef = useRef<number | null>(null)
+
+  const currentIndex = activePhotoId ? photos.findIndex((p) => p.id === activePhotoId) : -1
+  const currentPhoto = currentIndex >= 0 ? photos[currentIndex] : null
+
+  const goPrev = useCallback(() => {
+    if (currentIndex <= 0) return
+    setEditing(false)
+    setConfirmDelete(false)
+    setSlideDir('back')
+    onSelectPhotoId(photos[currentIndex - 1].id)
+  }, [currentIndex, onSelectPhotoId, photos])
+
+  const goNext = useCallback(() => {
+    if (currentIndex < 0 || currentIndex >= photos.length - 1) return
+    setEditing(false)
+    setConfirmDelete(false)
+    setSlideDir('forward')
+    onSelectPhotoId(photos[currentIndex + 1].id)
+  }, [currentIndex, onSelectPhotoId, photos])
+
+  // Keyboard navigation (external DOM sync — AGENTS.md Section 4.6)
+  useEffect(() => {
+    if (!currentPhoto) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (editing) {
+        if (e.key === 'Escape') setEditing(false)
+        return
+      }
+      if (e.key === 'Escape') onClose()
+      if (e.key === 'ArrowLeft') goPrev()
+      if (e.key === 'ArrowRight') goNext()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [currentPhoto, editing, goNext, goPrev, onClose])
+
+  const deleteMutation = useMutation({
+    mutationFn: (photoId: string) => api.deleteGalleryPhoto(photoId),
+    onSuccess: async (_, deletedId) => {
+      setConfirmDelete(false)
+      const remaining = photos.filter((p) => p.id !== deletedId)
+      if (remaining.length === 0) {
+        onClose()
+      } else {
+        const nextIdx = Math.min(currentIndex, remaining.length - 1)
+        onSelectPhotoId(remaining[nextIdx].id)
+      }
+      await queryClient.invalidateQueries({ queryKey: ['gallery', petId] })
+    },
+  })
+
+  if (!currentPhoto) return null
+
+  const ageBadge = formatPetAgeAtMonth(petBirthdate, currentPhoto.monthKey)
+  const hasPrev = currentIndex > 0
+  const hasNext = currentIndex < photos.length - 1
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    if (editing) return
+    touchStartXRef.current = e.touches[0]?.clientX ?? null
+  }
+
+  const handleTouchEnd = (e: TouchEvent<HTMLDivElement>) => {
+    if (editing || touchStartXRef.current === null) return
+    const endX = e.changedTouches[0]?.clientX ?? touchStartXRef.current
+    const delta = endX - touchStartXRef.current
+    touchStartXRef.current = null
+    if (delta > 50 && hasPrev) goPrev()
+    else if (delta < -50 && hasNext) goNext()
+  }
+
+  return (
+    <div
+      className="motion-backdrop-enter fixed inset-0 z-50 flex flex-col bg-black/92 text-white"
+      onClick={onClose}
+    >
+      {/* Top Bar */}
+      <div
+        className="flex shrink-0 items-center justify-between px-4 py-3"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex items-center gap-2">
+          <span className="rounded-full bg-white/15 px-3 py-1 text-xs font-bold">
+            {currentIndex + 1} / {photos.length}
+          </span>
+          <span className="text-xs font-semibold text-white/80">{petName}</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              setEditing((prev) => !prev)
+              setConfirmDelete(false)
+            }}
+            aria-label="Edit caption or date"
+            className={`motion-press flex h-9 w-9 items-center justify-center rounded-full cursor-pointer ${
+              editing ? 'bg-[var(--color-primary)] text-white' : 'bg-white/15 hover:bg-white/25'
+            }`}
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
+
+          {!confirmDelete ? (
+            <button
+              type="button"
+              onClick={() => {
+                setConfirmDelete(true)
+                setEditing(false)
+              }}
+              aria-label="Delete photo"
+              className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-red-500/80 cursor-pointer"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate(currentPhoto.id)}
+              className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-red-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-60 cursor-pointer"
+            >
+              {deleteMutation.isPending ? (
+                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <Trash2 className="h-3.5 w-3.5" />
+              )}
+              Confirm Delete
+            </button>
+          )}
+
+          <button
+            type="button"
+            onClick={onClose}
+            aria-label="Close lightbox"
+            className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
+          >
+            <X className="h-5 w-5" />
+          </button>
+        </div>
+      </div>
+
+      {/* Main Photo Stage with Swipe + Arrows */}
+      <div
+        className="relative flex flex-1 items-center justify-center overflow-hidden px-4 py-2"
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {hasPrev && (
+          <button
+            type="button"
+            onClick={goPrev}
+            aria-label="Previous photo"
+            className="motion-press absolute left-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs hover:bg-white/30 cursor-pointer"
+          >
+            <ChevronLeft className="h-5 w-5" />
+          </button>
+        )}
+
+        <img
+          key={currentPhoto.id}
+          src={currentPhoto.url}
+          alt={currentPhoto.caption || `${petName} growth photo`}
+          className={`max-h-[68dvh] max-w-full rounded-2xl object-contain shadow-2xl ${
+            slideDir === 'forward' ? 'motion-step-forward' : 'motion-step-back'
+          }`}
+        />
+
+        {hasNext && (
+          <button
+            type="button"
+            onClick={goNext}
+            aria-label="Next photo"
+            className="motion-press absolute right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs hover:bg-white/30 cursor-pointer"
+          >
+            <ChevronRight className="h-5 w-5" />
+          </button>
+        )}
+      </div>
+
+      {/* Bottom Metadata & Inline Editor */}
+      <div
+        className="mx-auto w-full max-w-2xl shrink-0 px-4 pb-6 pt-2"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
+          <span className="inline-flex items-center gap-1 font-semibold">
+            <Calendar className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+            {formatGalleryDate(currentPhoto.takenAt)}
+          </span>
+          {ageBadge && (
+            <span className="rounded-full bg-[var(--color-secondary)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[#9BE8E1]">
+              {ageBadge}
+            </span>
+          )}
+        </div>
+
+        {editing ? (
+          <LightboxEditor
+            key={currentPhoto.id}
+            photo={currentPhoto}
+            petId={petId}
+            onDone={() => setEditing(false)}
+          />
+        ) : (
+          <p className="mt-1.5 text-sm leading-relaxed text-white/95">
+            {currentPhoto.caption ? (
+              currentPhoto.caption
+            ) : (
+              <span className="text-white/45 italic">No caption yet — tap the pencil icon to add one.</span>
+            )}
+          </p>
+        )}
+      </div>
+    </div>
+  )
+}
