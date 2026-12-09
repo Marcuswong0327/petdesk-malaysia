@@ -1,0 +1,188 @@
+/* GPU-composited mobile-first motion system (transform & opacity only) */
+:root {
+  --ease-sheet: cubic-bezier(0.32, 0.72, 0, 1);
+  --ease-spring-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-tap: cubic-bezier(0.2, 0, 0, 1);
+  --ease-pop: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+@keyframes pd-backdrop-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes pd-backdrop-out {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes pd-sheet-up {
+  0% {
+    transform: translate3d(0, 100%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pd-sheet-down {
+  0% {
+    transform: translate3d(0, 0, 0);
+  }
+  100% {
+    transform: translate3d(0, 100%, 0);
+  }
+}
+
+@keyframes pd-page-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pd-step-forward {
+  0% {
+    opacity: 0;
+    transform: translate3d(20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pd-step-back {
+  0% {
+    opacity: 0;
+    transform: translate3d(-20px, 0, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes pd-dropdown-in {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, -6px, 0) scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+@keyframes pd-modal-in {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes pd-pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.26);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.motion-backdrop-enter {
+  animation: pd-backdrop-in 240ms var(--ease-spring-out) both;
+}
+
+.motion-backdrop-exit {
+  animation: pd-backdrop-out 220ms ease-in both;
+  pointer-events: none;
+}
+
+.motion-sheet-enter {
+  animation: pd-sheet-up 360ms var(--ease-sheet) both;
+  will-change: transform;
+}
+
+.motion-sheet-exit {
+  animation: pd-sheet-down 240ms var(--ease-sheet) both;
+  will-change: transform;
+  pointer-events: none;
+}
+
+.motion-page-enter {
+  animation: pd-page-in 240ms var(--ease-spring-out) both;
+}
+
+.motion-step-forward {
+  animation: pd-step-forward 220ms var(--ease-spring-out) both;
+}
+
+.motion-step-back {
+  animation: pd-step-back 220ms var(--ease-spring-out) both;
+}
+
+.motion-dropdown-enter {
+  transform-origin: top left;
+  animation: pd-dropdown-in 160ms var(--ease-spring-out) both;
+}
+
+.motion-modal-enter {
+  animation: pd-modal-in 220ms var(--ease-spring-out) both;
+}
+
+.motion-pop {
+  animation: pd-pop 280ms var(--ease-pop) both;
+}
+
+.motion-press {
+  transition:
+    transform 130ms var(--ease-tap),
+    background-color 150ms ease,
+    border-color 150ms ease,
+    color 150ms ease,
+    box-shadow 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.motion-press:active {
+  transform: scale(0.965);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .motion-backdrop-enter,
+  .motion-backdrop-exit,
+  .motion-sheet-enter,
+  .motion-sheet-exit,
+  .motion-page-enter,
+  .motion-step-forward,
+  .motion-step-back,
+  .motion-dropdown-enter,
+  .motion-modal-enter,
+  .motion-pop {
+    animation-duration: 1ms !important;
+  }
+
+  .motion-press:active {
+    transform: none;
+  }
+}

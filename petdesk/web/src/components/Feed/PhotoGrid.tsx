@@ -49,21 +49,21 @@ export function PhotoGrid({ images, allowLightbox = false }: PhotoGridProps) {
 
       {lightboxUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="motion-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
           onClick={() => setLightboxUrl(null)}
         >
           <button
             type="button"
             onClick={() => setLightboxUrl(null)}
             aria-label="Close photo preview"
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
+            className="motion-press absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
           >
             <X className="h-6 w-6" />
           </button>
           <img
             src={lightboxUrl}
             alt="Full size preview"
-            className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
+            className="motion-modal-enter max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
             onClick={(e) => e.stopPropagation()}
           />
         </div>

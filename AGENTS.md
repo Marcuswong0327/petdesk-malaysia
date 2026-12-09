@@ -163,3 +163,18 @@ Optimize database code for query performance and low write overhead (targeting a
 4. **Reset state with `key`:** To reset component state when a prop ID changes, pass a `key={id}` prop to the component instead of syncing state inside `useEffect`.
 5. **Data Fetching:** Do not fetch data inside `useEffect`. Use **TanStack Query (`@tanstack/react-query`)** (`useQuery`, `useInfiniteQuery`, `useMutation`) for all API reads and writes.
 6. **External Sync Only:** Only use `useEffect` when synchronizing with external, non-React systems (e.g., Firebase `onAuthStateChanged` subscription, `IntersectionObserver`, keyboard `Escape` listeners). Always return a cleanup function and maintain strict TypeScript types without `any`.
+
+---
+
+## 5. Mobile-First UI Motion & Micro-Interaction Rules
+
+**Applies to:** `petdesk/web/src/**/*.tsx`, `petdesk/web/src/**/*.css`
+
+Every screen transition, bottom sheet, modal, dropdown, and tap interaction must include smooth, GPU-composited motion so the app feels native and responsive on phones. See also the workspace skill `.agents/skills/mobile-motion-ux/SKILL.md`.
+
+1. **No Abrupt Pop-In for Sheets & Modals:** Never mount drawers, bottom sheets, or dialogs instantaneously on the spot. Always animate entry (e.g., pull-up `translateY(100%) -> 0` with cushioned deceleration `cubic-bezier(0.32, 0.72, 0, 1)`) and animate exit before unmounting.
+2. **Smooth Page & Step Transitions:** Route changes (`AppShell` content keyed by `location.pathname`) and multi-step flows inside drawers MUST use `.motion-page-enter`, `.motion-step-forward`, or `.motion-step-back` from `petdesk/web/src/styles/motion.css`.
+3. **Tactile Tap Feedback Everywhere:** All interactive buttons, category tiles, calendar day pills, nav items, and clickable cards MUST include `.motion-press` (or `active:scale-[0.97]` transition) so touch taps feel immediate on mobile.
+4. **Delightful State Micro-Pops:** Toggling binary social/care states (Heart Like, Star Collection, Reminder Done ✓) SHOULD trigger `.motion-pop` on activation.
+5. **GPU-Only & Accessible:** Animate only `transform` and `opacity` (never layout properties like `height`/`top`/`width`), keep durations snappy (`120–360ms`), and always honor `@media (prefers-reduced-motion: reduce)`.
+

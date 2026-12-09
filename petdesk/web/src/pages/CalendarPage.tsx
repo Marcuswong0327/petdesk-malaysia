@@ -163,7 +163,7 @@ export function CalendarPage() {
                 <button
                   type="button"
                   onClick={() => void handleEnableNotifications()}
-                  className="petdesk-pill inline-flex items-center gap-1.5 bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-white cursor-pointer"
+                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-white cursor-pointer"
                 >
                   <Bell className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                   Alerts
@@ -173,7 +173,7 @@ export function CalendarPage() {
               <button
                 type="button"
                 onClick={() => setSelectedDate(new Date())}
-                className="petdesk-pill bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-white cursor-pointer"
+                className="motion-press petdesk-pill bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-white cursor-pointer"
               >
                 Today
               </button>
@@ -191,14 +191,18 @@ export function CalendarPage() {
                     setViewMenuOpen((prev) => !prev)
                     setPetMenuOpen(false)
                   }}
-                  className="petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-text)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-text)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer"
                 >
                   <span>{viewMode === 'week' ? 'Week' : 'Month'}</span>
-                  <ChevronDown className="h-3.5 w-3.5" />
+                  <ChevronDown
+                    className={`h-3.5 w-3.5 transition-transform duration-200 ${
+                      viewMenuOpen ? 'rotate-180' : ''
+                    }`}
+                  />
                 </button>
 
                 {viewMenuOpen && (
-                  <div className="absolute left-0 top-9 z-30 w-36 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                  <div className="motion-dropdown-enter absolute left-0 top-9 z-30 w-36 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
                     {(['week', 'month'] as const).map((mode) => (
                       <button
                         key={mode}
@@ -230,15 +234,19 @@ export function CalendarPage() {
                       setPetMenuOpen((prev) => !prev)
                       setViewMenuOpen(false)
                     }}
-                    className="petdesk-pill inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer"
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer"
                   >
                     <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                     <span>{activePetObj ? activePetObj.name : 'All Pets'}</span>
-                    <ChevronDown className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200 ${
+                        petMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
 
                   {petMenuOpen && (
-                    <div className="absolute left-0 top-9 z-30 w-44 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                    <div className="motion-dropdown-enter absolute left-0 top-9 z-30 w-44 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
                       <button
                         type="button"
                         onClick={() => {
@@ -291,7 +299,7 @@ export function CalendarPage() {
                 type="button"
                 onClick={() => shiftPeriod(-1)}
                 aria-label="Previous period"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
+                className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -299,7 +307,7 @@ export function CalendarPage() {
                 type="button"
                 onClick={() => shiftPeriod(1)}
                 aria-label="Next period"
-                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
+                className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -329,7 +337,7 @@ export function CalendarPage() {
                   key={key}
                   type="button"
                   onClick={() => setSelectedDate(day)}
-                  className={`mx-auto flex h-11 w-10 flex-col items-center justify-center rounded-2xl text-xs font-bold transition cursor-pointer ${
+                  className={`motion-press mx-auto flex h-11 w-10 flex-col items-center justify-center rounded-2xl text-xs font-bold cursor-pointer ${
                     isSelected
                       ? 'bg-[var(--color-primary)] text-white shadow-sm'
                       : isToday
@@ -387,7 +395,7 @@ export function CalendarPage() {
                 <button
                   type="button"
                   onClick={() => toggleReminderMutation.mutate(rem.id)}
-                  className="petdesk-pill shrink-0 bg-[var(--color-secondary)] px-3 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-secondary-hover)] cursor-pointer"
+                  className="motion-press petdesk-pill shrink-0 bg-[var(--color-secondary)] px-3 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-secondary-hover)] cursor-pointer"
                 >
                   Mark Done
                 </button>
@@ -398,7 +406,7 @@ export function CalendarPage() {
       )}
 
       {/* Selected Day Agenda */}
-      <section className="mt-4">
+      <section key={selectedKey} className="motion-page-enter mt-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-heading text-sm font-bold text-[var(--color-text)]">
             {formatDayHeading(selectedDate)}
@@ -408,7 +416,7 @@ export function CalendarPage() {
             onClick={() =>
               openSheet({ initialView: 'reminder-category', defaultDate: selectedDate })
             }
-            className="petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white cursor-pointer"
+            className="motion-press petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
             Add Reminder
@@ -485,10 +493,10 @@ export function CalendarPage() {
                           type="button"
                           onClick={() => toggleReminderMutation.mutate(rem.id)}
                           aria-label={isDone ? 'Mark reminder pending' : 'Mark reminder done'}
-                          className="mt-0.5 shrink-0 text-[var(--color-primary)] cursor-pointer"
+                          className="motion-press mt-0.5 shrink-0 text-[var(--color-primary)] cursor-pointer"
                         >
                           {isDone ? (
-                            <CheckCircle2 className="h-5 w-5 text-[var(--color-secondary-hover)]" />
+                            <CheckCircle2 className="motion-pop h-5 w-5 text-[var(--color-secondary-hover)]" />
                           ) : (
                             <Circle className="h-5 w-5" />
                           )}
@@ -633,21 +641,21 @@ export function CalendarPage() {
 
       {lightboxUrl && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          className="motion-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
           onClick={() => setLightboxUrl(null)}
         >
           <button
             type="button"
             onClick={() => setLightboxUrl(null)}
             aria-label="Close photo preview"
-            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
+            className="motion-press absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
           >
             <X className="h-6 w-6" />
           </button>
           <img
             src={lightboxUrl}
             alt="Care log photo"
-            className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
+            className="motion-modal-enter max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
             onClick={(e) => e.stopPropagation()}
           />
         </div>

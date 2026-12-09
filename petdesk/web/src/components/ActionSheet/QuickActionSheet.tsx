@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
 import {
   ArrowLeft,
   BellRing,
@@ -74,11 +74,47 @@ function QuickActionSheetInner({
   const { pets, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
 
   const [step, setStep] = useState<InternalStep>(initialView)
+  const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward')
   const [returnStepAfterPet, setReturnStepAfterPet] = useState<InternalStep>(initialView)
   const [petMenuOpen, setPetMenuOpen] = useState(false)
   const [searchText, setSearchText] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [upgradePromptOpen, setUpgradePromptOpen] = useState(false)
+  const [closing, setClosing] = useState(false)
+  const [dragOffsetY, setDragOffsetY] = useState(0)
+  const dragStartYRef = useRef<number | null>(null)
+
+  const requestClose = useCallback(() => {
+    setClosing(true)
+  }, [])
+
+  const goForward = (nextStep: InternalStep) => {
+    setStepDir('forward')
+    setStep(nextStep)
+  }
+
+  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
+    dragStartYRef.current = e.touches[0]?.clientY ?? null
+  }
+
+  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
+    if (dragStartYRef.current === null) return
+    const delta = (e.touches[0]?.clientY ?? 0) - dragStartYRef.current
+    if (delta > 0) {
+      setDragOffsetY(delta)
+    }
+  }
+
+  const handleTouchEnd = () => {
+    if (dragStartYRef.current === null) return
+    dragStartYRef.current = null
+    if (dragOffsetY > 110) {
+      setDragOffsetY(0)
+      requestClose()
+    } else {
+      setDragOffsetY(0)
+    }
+  }
 
   // Quick Log creation state
   const [selectedLog, setSelectedLog] = useState<SelectedLogTarget | null>(null)
@@ -120,11 +156,11 @@ function QuickActionSheetInner({
   // Escape key close listener (external system sync — AGENTS.md Section 4.6)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [onClose])
+  }, [requestClose])
 
   const createPetMutation = useMutation({
     mutationFn: () =>
@@ -139,6 +175,7 @@ function QuickActionSheetInner({
       setPetName('')
       setPetBreed('')
       setErrorMsg(null)
+      setStepDir('back')
       setStep(returnStepAfterPet)
     },
     onError: (err) => {
@@ -164,7 +201,7 @@ function QuickActionSheetInner({
         iconKey: res.type.iconKey,
         color: res.type.color,
       })
-      setStep('create-log')
+      goForward('create-log')
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : 'Could not create custom type')
@@ -199,7 +236,7 @@ function QuickActionSheetInner({
     onSuccess: async () => {
       if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
       await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      onClose()
+      requestClose()
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : 'Could not save care log')
@@ -221,7 +258,7 @@ function QuickActionSheetInner({
     },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      onClose()
+      requestClose()
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : 'Could not schedule reminder')
@@ -267,12 +304,13 @@ function QuickActionSheetInner({
     setPetMenuOpen(false)
     setErrorMsg(null)
     setReturnStepAfterPet(step === 'add-pet' ? 'quick-logs' : step)
-    setStep('add-pet')
+    goForward('add-pet')
   }
 
   const handleBack = () => {
     setErrorMsg(null)
     setUpgradePromptOpen(false)
+    setStepDir('back')
     if (step === 'create-log' || step === 'new-type' || step === 'reminder-category') {
       setStep('quick-logs')
     } else if (step === 'create-reminder') {
@@ -301,17 +339,34 @@ function QuickActionSheetInner({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
-      onClick={onClose}
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 ${
+        closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
+      }`}
+      onClick={requestClose}
     >
-      {/* 90% screen height drawer */}
+      {/* 90% screen height drawer with spring pull-up & swipe-to-dismiss */}
       <div
-        className="flex h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:h-[88vh] sm:rounded-3xl"
+        className={`flex h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:h-[88vh] sm:rounded-3xl ${
+          closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
+        }`}
+        style={
+          dragOffsetY > 0
+            ? { transform: `translate3d(0, ${dragOffsetY}px, 0)`, transition: 'none' }
+            : undefined
+        }
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) onClose()
+        }}
         onClick={(e) => e.stopPropagation()}
       >
-        {/* Top Brand Strip (matches warm #F6CE5B / #F1D5B6 sheet header) */}
-        <div className="shrink-0 bg-[var(--color-accent)] px-4 pb-3 pt-2.5">
-          <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--color-text)]/20" />
+        {/* Top Brand Strip (matches warm #F6CE5B / #F1D5B6 sheet header; drag down to dismiss) */}
+        <div
+          className="shrink-0 touch-none bg-[var(--color-accent)] px-4 pb-3 pt-2.5"
+          onTouchStart={handleTouchStart}
+          onTouchMove={handleTouchMove}
+          onTouchEnd={handleTouchEnd}
+        >
+          <div className="mx-auto mb-2.5 h-1.5 w-11 rounded-full bg-[var(--color-text)]/25" />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
               {showBack ? (
@@ -319,7 +374,7 @@ function QuickActionSheetInner({
                   type="button"
                   onClick={handleBack}
                   aria-label="Go back"
-                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] transition hover:bg-white cursor-pointer"
+                  className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] hover:bg-white cursor-pointer"
                 >
                   <ArrowLeft className="h-4 w-4" />
                 </button>
@@ -335,9 +390,9 @@ function QuickActionSheetInner({
 
             <button
               type="button"
-              onClick={onClose}
+              onClick={requestClose}
               aria-label="Close drawer"
-              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] transition hover:bg-white cursor-pointer"
+              className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] hover:bg-white cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -350,7 +405,7 @@ function QuickActionSheetInner({
                 <button
                   type="button"
                   onClick={openAddPet}
-                  className="petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                  className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                 >
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
                     <Plus className="h-3.5 w-3.5" />
@@ -362,7 +417,7 @@ function QuickActionSheetInner({
                   <button
                     type="button"
                     onClick={() => setPetMenuOpen((prev) => !prev)}
-                    className="petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                    className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                   >
                     <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
                       <PawPrint className="h-3 w-3" />
@@ -371,11 +426,15 @@ function QuickActionSheetInner({
                     <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
                       {selectedPet?.species}
                     </span>
-                    <ChevronDown className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                    <ChevronDown
+                      className={`h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200 ${
+                        petMenuOpen ? 'rotate-180' : ''
+                      }`}
+                    />
                   </button>
 
                   {petMenuOpen && (
-                    <div className="absolute left-0 top-10 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                    <div className="motion-dropdown-enter absolute left-0 top-10 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
                       <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                         Switch Pet
                       </p>
@@ -425,11 +484,15 @@ function QuickActionSheetInner({
         {/* Scrollable Sheet Content */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5">
           {errorMsg && (
-            <div className="mb-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600">
+            <div className="motion-modal-enter mb-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600">
               {errorMsg}
             </div>
           )}
 
+          <div
+            key={step}
+            className={stepDir === 'forward' ? 'motion-step-forward' : 'motion-step-back'}
+          >
           {/* VIEW 1: QUICK LOGS (DEFAULT WHEN CLICKING '+') */}
           {step === 'quick-logs' && (
             <div className="space-y-4">
@@ -438,9 +501,9 @@ function QuickActionSheetInner({
                 type="button"
                 onClick={() => {
                   setErrorMsg(null)
-                  setStep('reminder-category')
+                  goForward('reminder-category')
                 }}
-                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-left shadow-xs transition hover:border-[var(--color-primary)] cursor-pointer"
+                className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-left shadow-xs hover:border-[var(--color-primary)] cursor-pointer"
               >
                 <div className="flex items-center gap-3.5">
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
@@ -495,9 +558,9 @@ function QuickActionSheetInner({
                         setLogDateTime(toDateTimeLocalValue(defaultDate ?? new Date()))
                         setLogNote('')
                         removeLogPhoto()
-                        setStep('create-log')
+                        goForward('create-log')
                       }}
-                      className="flex flex-col items-center gap-2 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-center shadow-xs transition hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                      className="motion-press flex flex-col items-center gap-2 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-center shadow-xs hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
                     >
                       <span
                         className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
@@ -541,9 +604,9 @@ function QuickActionSheetInner({
                           setLogDateTime(toDateTimeLocalValue(defaultDate ?? new Date()))
                           setLogNote('')
                           removeLogPhoto()
-                          setStep('create-log')
+                          goForward('create-log')
                         }}
-                        className="flex flex-col items-center gap-2 cursor-pointer"
+                        className="motion-press flex flex-col items-center gap-2 cursor-pointer"
                       >
                         <span
                           className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
@@ -564,9 +627,9 @@ function QuickActionSheetInner({
                   type="button"
                   onClick={() => {
                     setErrorMsg(null)
-                    setStep('new-type')
+                    goForward('new-type')
                   }}
-                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)]/70 p-4 text-center transition hover:border-[var(--color-primary)] hover:bg-white cursor-pointer"
+                  className="motion-press flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)]/70 p-4 text-center hover:border-[var(--color-primary)] hover:bg-white cursor-pointer"
                 >
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[var(--color-primary)] shadow-xs">
                     <PlusCircle className="h-6 w-6" />
@@ -670,7 +733,7 @@ function QuickActionSheetInner({
                       </button>
                     </div>
                   ) : (
-                    <label className="flex aspect-square flex-col items-center justify-center rounded-2xl bg-[var(--color-accent)] text-[var(--color-text)] shadow-xs transition hover:brightness-95 cursor-pointer">
+                    <label className="motion-press flex aspect-square flex-col items-center justify-center rounded-2xl bg-[var(--color-accent)] text-[var(--color-text)] shadow-xs hover:brightness-95 cursor-pointer">
                       <ImagePlus className="h-6 w-6" />
                       <span className="mt-1 text-[10px] font-bold">Add</span>
                       <input
@@ -689,7 +752,7 @@ function QuickActionSheetInner({
                       type="button"
                       onClick={() => setUpgradePromptOpen(true)}
                       aria-label={`Paid photo slot ${slot}`}
-                      className="flex aspect-square flex-col items-center justify-center rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] text-[var(--color-accent-dark)] transition hover:border-[var(--color-accent-dark)] cursor-pointer"
+                      className="motion-press flex aspect-square flex-col items-center justify-center rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] text-[var(--color-accent-dark)] hover:border-[var(--color-accent-dark)] cursor-pointer"
                     >
                       <Lock className="h-5 w-5" />
                       <span className="mt-1 text-[10px] font-bold">Plus</span>
@@ -698,7 +761,7 @@ function QuickActionSheetInner({
                 </div>
 
                 {upgradePromptOpen && (
-                  <div className="mt-3 flex items-start justify-between gap-2 rounded-xl bg-[var(--color-accent-soft)] p-3 text-xs text-[var(--color-text)]">
+                  <div className="motion-modal-enter mt-3 flex items-start justify-between gap-2 rounded-xl bg-[var(--color-accent-soft)] p-3 text-xs text-[var(--color-text)]">
                     <div>
                       <p className="font-heading font-bold">PetDesk Plus — Multi-Photo Logs</p>
                       <p className="mt-0.5 text-[11px] text-[var(--color-text-soft)]">
@@ -817,9 +880,9 @@ function QuickActionSheetInner({
                         setSelectedReminderCat(cat.key)
                         setReminderTitle(cat.defaultTitle)
                         setReminderNote('')
-                        setStep('create-reminder')
+                        goForward('create-reminder')
                       }}
-                      className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-6 text-center shadow-xs transition hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                      className="motion-press flex flex-col items-center gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-6 text-center shadow-xs hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
                     >
                       <span
                         className="flex h-14 w-14 items-center justify-center rounded-2xl"
@@ -1016,6 +1079,7 @@ function QuickActionSheetInner({
               </div>
             </form>
           )}
+          </div>
         </div>
 
         {/* Sticky Bottom Save Footer (shown on form steps) */}
@@ -1041,7 +1105,7 @@ function QuickActionSheetInner({
                 createReminderMutation.isPending ||
                 createPetMutation.isPending
               }
-              className="petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+              className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
             >
               {(createLogMutation.isPending ||
                 createCustomTypeMutation.isPending ||

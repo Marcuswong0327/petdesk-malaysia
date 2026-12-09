@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { ImagePlus, Loader2, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, uploadPhotoFile } from '../../lib/api'
@@ -22,15 +22,20 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   const [content, setContent] = useState('')
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [closing, setClosing] = useState(false)
+
+  const requestClose = useCallback(() => {
+    setClosing(true)
+  }, [])
 
   useEffect(() => {
     if (!open) return
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose()
+      if (e.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [open, onClose])
+  }, [open, requestClose])
 
   const createMutation = useMutation({
     mutationFn: async () => {
@@ -51,7 +56,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
         queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
         queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
       ])
-      onClose()
+      requestClose()
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : 'Could not publish post')
@@ -110,22 +115,33 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4"
-      onClick={onClose}
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4 ${
+        closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
+      }`}
+      onClick={requestClose}
     >
       <div
-        className="w-full max-w-lg rounded-t-2xl bg-white p-5 shadow-xl sm:rounded-2xl"
+        className={`w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl ${
+          closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
+        }`}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) {
+            setClosing(false)
+            onClose()
+          }
+        }}
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-divider)] sm:hidden" />
         <div className="flex items-center justify-between border-b border-[var(--color-divider)] pb-3">
           <h2 className="font-heading text-lg font-bold text-[var(--color-text)]">
             Share with Community
           </h2>
           <button
             type="button"
-            onClick={onClose}
+            onClick={requestClose}
             aria-label="Close composer"
-            className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] cursor-pointer"
+            className="motion-press rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] cursor-pointer"
           >
             <X className="h-5 w-5" />
           </button>
@@ -166,7 +182,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
           )}
 
           <div className="flex items-center justify-between pt-1">
-            <label className="petdesk-pill inline-flex items-center gap-2 border border-[var(--color-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] transition hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer">
+            <label className="motion-press petdesk-pill inline-flex items-center gap-2 border border-[var(--color-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer">
               <ImagePlus className="h-4 w-4 text-[var(--color-primary)]" />
               <span>Photos ({photos.length}/{MAX_PHOTOS})</span>
               <input
@@ -182,7 +198,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
             <button
               type="submit"
               disabled={createMutation.isPending}
-              className="petdesk-pill inline-flex items-center gap-2 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+              className="motion-press petdesk-pill inline-flex items-center gap-2 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
             >
               {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Post
