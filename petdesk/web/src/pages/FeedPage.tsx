@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useSearchParams } from 'react-router-dom'
 import { Loader2, PenSquare, Search, X } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
@@ -12,12 +13,21 @@ import { QuickReminderSheet } from '../components/Reminder/QuickReminderSheet'
 export function FeedPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
-  const [tab, setTab] = useState<'all' | 'following'>('all')
+  const [searchParams, setSearchParams] = useSearchParams()
+  const tab: 'all' | 'following' = searchParams.get('tab') === 'following' ? 'following' : 'all'
   const [searchOpen, setSearchOpen] = useState(false)
   const [searchInput, setSearchInput] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [composeOpen, setComposeOpen] = useState(false)
   const [reminderOpen, setReminderOpen] = useState(false)
+
+  const setTab = (nextTab: 'all' | 'following') => {
+    if (nextTab === 'following') {
+      setSearchParams({ tab: 'following' })
+    } else {
+      setSearchParams({})
+    }
+  }
 
   const feedQuery = useInfiniteQuery({
     queryKey: ['feed', tab, submittedQuery],
@@ -30,6 +40,7 @@ export function FeedPage() {
       }),
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    refetchOnMount: tab === 'following' ? 'always' : true,
   })
 
   const likeMutation = useMutation({

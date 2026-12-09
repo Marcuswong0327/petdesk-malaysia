@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { Edit3, Loader2, LogOut, Star, FileText } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
@@ -154,12 +154,15 @@ export function ProfilePage() {
               </p>
               <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Followers</p>
             </div>
-            <div>
+            <Link
+              to="/feed?tab=following"
+              className="rounded-xl py-0.5 transition hover:bg-white/75"
+            >
               <p className="font-heading text-base font-bold text-[var(--color-text)]">
                 {user.followingCount}
               </p>
               <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Following</p>
-            </div>
+            </Link>
           </div>
 
           {editing && (

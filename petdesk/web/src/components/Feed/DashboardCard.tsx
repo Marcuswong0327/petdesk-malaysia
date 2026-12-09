@@ -54,7 +54,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
           <p className="text-xs font-semibold text-[var(--color-text-soft)]">Saved</p>
         </Link>
         <Link
-          to="/profile"
+          to="/feed?tab=following"
           className="rounded-xl py-1 transition hover:bg-white/75"
         >
           <p className="font-heading text-lg font-bold text-[var(--color-secondary-hover)]">
