@@ -131,7 +131,7 @@ export function FeedPage() {
         </div>
       )}
 
-      {/* Feed Filter Pills (Figma #F5A623 active pill style) */}
+      {/* Feed Filter Pills (Brand Mint Teal #66C5BD active pill) */}
       <div className="mb-4 flex items-center gap-2.5">
         <button
           type="button"

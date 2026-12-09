@@ -135,7 +135,7 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-4 gap-2 rounded-xl bg-[var(--color-bg)] p-3 text-center">
+          <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
             <div>
               <p className="font-heading text-base font-bold text-[var(--color-primary)]">
                 {user.postsCount}
@@ -143,13 +143,13 @@ export function ProfilePage() {
               <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Posts</p>
             </div>
             <div>
-              <p className="font-heading text-base font-bold text-[var(--color-secondary)]">
+              <p className="font-heading text-base font-bold text-[var(--color-accent-dark)]">
                 {user.savedCount ?? 0}
               </p>
               <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Saved</p>
             </div>
             <div>
-              <p className="font-heading text-base font-bold text-[var(--color-text)]">
+              <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
                 {user.followersCount}
               </p>
               <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Followers</p>

@@ -22,11 +22,11 @@ export function GalleryPage() {
       <div className="petdesk-card p-6">
         <div className="flex items-center justify-between gap-3">
           <div className="flex items-center gap-3">
-            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-secondary-soft)] text-[var(--color-secondary)]">
+            <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent-dark)]">
               <Images className="h-6 w-6" />
             </span>
             <div>
-              <span className="rounded-full bg-[var(--color-secondary)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
+              <span className="rounded-full bg-[var(--color-accent)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-[var(--color-text)]">
                 Phase 2 Roadmap
               </span>
               <h2 className="mt-1 font-heading text-lg font-bold text-[var(--color-text)]">

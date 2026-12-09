@@ -38,26 +38,27 @@ In **Phase 1 (MVP Rebuild)**, we strip away legacy B2B modules (Providers direct
 
 ---
 
-## 3. Visual Theme & Design System (Verified from Figma UI Kit)
+## 3. Visual Theme & Design System (Warm Pet Brand Palette)
 
-- **Source Kit:** `Virtual Pet Care & Habit Tracker UI Kit` (`figma.com/design/1iq4lofXIgtDFLjxg6zqdX/Virtual-Pet-Care---Habit-Tracker-UI-Kit--Community-`) — extracted directly via Figma MCP.
-- **Color Tokens (`petdesk/web/src/styles/tokens.css`):**
+- **Color Palette (`petdesk/web/src/styles/tokens.css`):**
 
 | Token | Hex / Value | Usage |
 |---|---|---|
-| `--color-primary` | `#4A90E2` | Primary CTAs, Follow pill, active nav highlight, center `+` FAB, highlighted user greeting name |
-| `--color-secondary` | `#F5A623` | Active filter pills, Star / Collection active state, "Today" / highlight badges |
-| `--color-bg` | `#F2F2F2` | App canvas background |
-| `--color-surface` | `#FFFFFF` | Post cards, Dashboard card, comment drawer, bottom nav bar |
-| `--color-text` | `#4A4A4A` | Primary headings & body copy |
-| `--color-text-muted` | `#8E8E8E` / `rgba(74,74,74,0.7)` | Timestamps, secondary labels, inactive tabs |
-| `--color-border` | `#C1C1C1` (pills) / `#E5E7EB` (dividers) | Pill outlines & subtle card dividers |
+| `--color-primary` | `#F5842B` | Primary Tangerine Orange — CTAs, Follow pill, active nav highlight, center `+` FAB, highlighted user greeting name |
+| `--color-cream` / `--color-cream-soft` | `#F1D5B6` / `#F9EDE0` | Warm Peach Cream — Paw emblem tint, stat wells, warm surface highlights, comment prompt bar |
+| `--color-secondary` | `#66C5BD` | Playful Mint Teal — Active filter pills (`All Posts` / `Following`, `My Posts` / `Saved`), care accents, secondary buttons |
+| `--color-accent` / `--color-accent-dark` | `#F6CE5B` / `#C99214` | Sunny Marigold Yellow — Star / Collection filled icon, Saved stats, Growth Gallery badges |
+| `--color-bg` | `#FDF8F2` | Whisper-warm cream canvas harmonizing with `#F1D5B6` |
+| `--color-surface` | `#FFFFFF` | Post cards, Dashboard card, modals, bottom nav bar |
+| `--color-text` | `#3B2F2F` | Warm espresso charcoal primary headings & body copy |
+| `--color-text-muted` / `--color-text-soft` | `#8A796E` / `#63544B` | Timestamps, secondary labels, inactive tabs |
+| `--color-border` / `--color-divider` | `#E7CEB3` / `#F2E5D7` | Warm peach-sand outlines & card dividers |
 | `--color-like` | `#E85D75` | Active Heart Like icon & count |
 
 - **Typography & Shape Language:**
-  - **Headings:** `Montserrat` (SemiBold 600 / Bold 700), including the two-tone dashboard greeting (*"Hey, `<Name>`"* with `<Name>` in `#4A90E2`).
-  - **Body & UI:** `Open Sans` (Regular 400 / SemiBold 600 / Bold 700).
-  - **Radii:** `12px` for cards, `24px` pill radius for buttons, inputs, and filter chips, plus an elevated circular center `+` button in the mobile bottom bar.
+  - **Font 1 (Headings):** `Ginora Sans` (with geometric rounded `Fredoka` + `Poppins` Google Fonts fallback), including the two-tone dashboard greeting (*"Hey, `<Name>`"* with `<Name>` in `#F5842B`).
+  - **Font 2 (Body & UI):** `Poppins` (Regular 400 / Medium 500 / SemiBold 600 / Bold 700).
+  - **Radii:** `16px` for cards, `24px` pill radius for buttons, inputs, and filter chips, plus an elevated circular center `+` button in the mobile bottom bar.
 
 ---
 

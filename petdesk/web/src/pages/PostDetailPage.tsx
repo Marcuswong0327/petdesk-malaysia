@@ -254,7 +254,7 @@ export function PostDetailPage() {
             <button
               type="button"
               onClick={() => inputRef.current?.focus()}
-              className="mt-4 flex w-full items-center gap-3 rounded-full bg-[var(--color-bg)] px-3 py-2 text-left transition hover:bg-[#e8e8e8] cursor-pointer"
+              className="mt-4 flex w-full items-center gap-3 rounded-full bg-[var(--color-cream-soft)] px-3 py-2 text-left transition hover:bg-[var(--color-cream)]/60 cursor-pointer"
             >
               {user && <Avatar name={user.displayName} src={user.avatarUrl} size="sm" />}
               <span className="text-xs font-semibold text-[var(--color-text-muted)]">
@@ -370,11 +370,13 @@ export function PostDetailPage() {
                   aria-label="Collect post"
                   className={`flex items-center gap-1 text-xs font-bold transition cursor-pointer ${
                     post.isStarred
-                      ? 'text-[var(--color-secondary)]'
-                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-secondary)]'
+                      ? 'text-[var(--color-accent-dark)]'
+                      : 'text-[var(--color-text-muted)] hover:text-[var(--color-accent-dark)]'
                   }`}
                 >
-                  <Star className={`h-5 w-5 ${post.isStarred ? 'fill-current' : ''}`} />
+                  <Star
+                    className={`h-5 w-5 ${post.isStarred ? 'fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
+                  />
                   <span>{post.starCount}</span>
                 </button>
 

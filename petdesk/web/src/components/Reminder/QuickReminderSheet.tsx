@@ -31,25 +31,25 @@ export interface CareCategory {
 }
 
 export const CARE_CATEGORIES: CareCategory[] = [
-  { id: 'deworming', label: 'Deworming', icon: ShieldAlert, tint: '#4A90E2' },
+  { id: 'deworming', label: 'Deworming', icon: ShieldAlert, tint: '#F5842B' },
   { id: 'medication', label: 'Medication', icon: Pill, tint: '#E85D75' },
-  { id: 'bath', label: 'Bath', icon: Bath, tint: '#38BDF8' },
-  { id: 'flea', label: 'Flea', icon: Bug, tint: '#F5A623' },
-  { id: 'food', label: 'Food', icon: Utensils, tint: '#10B981' },
-  { id: 'appointment', label: 'Appointment', icon: CalendarClock, tint: '#6366F1' },
-  { id: 'feces', label: 'Feces', icon: AlertTriangle, tint: '#B45309' },
-  { id: 'treatment', label: 'Treatment', icon: Stethoscope, tint: '#4A90E2' },
-  { id: 'tick', label: 'Tick', icon: Bug, tint: '#DC2626' },
-  { id: 'vomit', label: 'Vomit', icon: AlertTriangle, tint: '#EA580C' },
-  { id: 'urine', label: 'Urine', icon: Droplets, tint: '#F59E0B' },
-  { id: 'surgery', label: 'Surgery', icon: HeartPulse, tint: '#E11D48' },
-  { id: 'grooming', label: 'Grooming', icon: Sparkles, tint: '#EC4899' },
-  { id: 'walk', label: 'Walk', icon: Footprints, tint: '#16A34A' },
-  { id: 'behaviour', label: 'Behaviour', icon: Activity, tint: '#8B5CF6' },
-  { id: 'nails', label: 'Nails', icon: Scissors, tint: '#64748B' },
-  { id: 'sleep', label: 'Sleep', icon: Moon, tint: '#4F46E5' },
-  { id: 'scar', label: 'Scar', icon: Bandage, tint: '#D97706' },
-  { id: 'new-type', label: 'New Type', icon: PlusCircle, tint: '#4A90E2' },
+  { id: 'bath', label: 'Bath', icon: Bath, tint: '#66C5BD' },
+  { id: 'flea', label: 'Flea', icon: Bug, tint: '#DF711B' },
+  { id: 'food', label: 'Food', icon: Utensils, tint: '#52B2AA' },
+  { id: 'appointment', label: 'Appointment', icon: CalendarClock, tint: '#F5842B' },
+  { id: 'feces', label: 'Feces', icon: AlertTriangle, tint: '#B8743B' },
+  { id: 'treatment', label: 'Treatment', icon: Stethoscope, tint: '#66C5BD' },
+  { id: 'tick', label: 'Tick', icon: Bug, tint: '#D9534F' },
+  { id: 'vomit', label: 'Vomit', icon: AlertTriangle, tint: '#EA6A2A' },
+  { id: 'urine', label: 'Urine', icon: Droplets, tint: '#C99214' },
+  { id: 'surgery', label: 'Surgery', icon: HeartPulse, tint: '#E85D75' },
+  { id: 'grooming', label: 'Grooming', icon: Sparkles, tint: '#F5842B' },
+  { id: 'walk', label: 'Walk', icon: Footprints, tint: '#52B2AA' },
+  { id: 'behaviour', label: 'Behaviour', icon: Activity, tint: '#C99214' },
+  { id: 'nails', label: 'Nails', icon: Scissors, tint: '#8A796E' },
+  { id: 'sleep', label: 'Sleep', icon: Moon, tint: '#66C5BD' },
+  { id: 'scar', label: 'Scar', icon: Bandage, tint: '#DF711B' },
+  { id: 'new-type', label: 'New Type', icon: PlusCircle, tint: '#F5842B' },
 ]
 
 interface QuickReminderSheetProps {
@@ -162,8 +162,8 @@ export function QuickReminderSheet({ open, onClose }: QuickReminderSheetProps) {
         </div>
 
         {savedBanner && (
-          <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-700">
-            <CheckCircle2 className="h-4 w-4 shrink-0" />
+          <div className="mt-3 flex items-center gap-2 rounded-xl bg-[var(--color-secondary-soft)] px-3.5 py-2.5 text-xs font-semibold text-[var(--color-text)]">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-[var(--color-secondary-hover)]" />
             <span>{savedBanner}</span>
           </div>
         )}

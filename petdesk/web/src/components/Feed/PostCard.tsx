@@ -78,10 +78,12 @@ export function PostCard({
           type="button"
           onClick={() => onToggleStar(post)}
           className={`flex items-center gap-1.5 transition cursor-pointer ${
-            post.isStarred ? 'text-[var(--color-secondary)]' : 'hover:text-[var(--color-secondary)]'
+            post.isStarred ? 'text-[var(--color-accent-dark)]' : 'hover:text-[var(--color-accent-dark)]'
           }`}
         >
-          <Star className={`h-4 w-4 ${post.isStarred ? 'fill-current' : ''}`} />
+          <Star
+            className={`h-4 w-4 ${post.isStarred ? 'fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
+          />
           <span>{post.starCount}</span>
         </button>
 

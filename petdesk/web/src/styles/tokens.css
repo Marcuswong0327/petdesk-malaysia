@@ -1,20 +1,33 @@
-/* Verified tokens from Figma: Virtual Pet Care & Habit Tracker UI Kit */
+/* Brand Design Tokens — Warm Pet Community Palette (#F5842B, #F1D5B6, #66C5BD, #F6CE5B) */
 :root {
-  --color-primary: #4a90e2;
-  --color-primary-hover: #3b7dd1;
-  --color-primary-soft: rgba(74, 144, 226, 0.12);
-  --color-secondary: #f5a623;
-  --color-secondary-soft: rgba(245, 166, 35, 0.14);
-  --color-bg: #f2f2f2;
+  --color-primary: #f5842b;
+  --color-primary-hover: #df711b;
+  --color-primary-soft: rgba(245, 132, 43, 0.14);
+
+  --color-cream: #f1d5b6;
+  --color-cream-soft: #f9ede0;
+
+  --color-secondary: #66c5bd;
+  --color-secondary-hover: #52b2aa;
+  --color-secondary-soft: rgba(102, 197, 189, 0.16);
+
+  --color-accent: #f6ce5b;
+  --color-accent-dark: #c99214;
+  --color-accent-soft: rgba(246, 206, 91, 0.25);
+
+  --color-bg: #fdf8f2;
   --color-surface: #ffffff;
-  --color-text: #4a4a4a;
-  --color-text-muted: #8e8e8e;
-  --color-text-soft: rgba(74, 74, 74, 0.7);
-  --color-border: #c1c1c1;
-  --color-divider: #e6e6e6;
+  --color-text: #3b2f2f;
+  --color-text-muted: #8a796e;
+  --color-text-soft: #63544b;
+  --color-border: #e7ceb3;
+  --color-divider: #f2e5d7;
   --color-like: #e85d75;
-  --radius-card: 12px;
+
+  --radius-card: 16px;
   --radius-pill: 24px;
-  --font-heading: 'Montserrat', system-ui, -apple-system, sans-serif;
-  --font-body: 'Open Sans', system-ui, -apple-system, sans-serif;
+
+  /* Font 1: Ginora Sans (with Fredoka geometric rounded fallback) | Font 2: Poppins */
+  --font-heading: 'Ginora Sans', 'Fredoka', 'Poppins', system-ui, -apple-system, sans-serif;
+  --font-body: 'Poppins', system-ui, -apple-system, sans-serif;
 }

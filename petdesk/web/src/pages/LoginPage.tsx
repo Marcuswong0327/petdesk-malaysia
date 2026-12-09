@@ -39,9 +39,9 @@ export function LoginPage() {
 
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg)] p-4">
-      <div className="w-full max-w-md rounded-3xl bg-white p-8 shadow-sm">
+      <div className="w-full max-w-md rounded-3xl border border-[var(--color-divider)] bg-white p-8 shadow-sm">
         <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white shadow-sm">
+          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-cream)] shadow-sm">
             <PawPrint className="h-6 w-6" />
           </span>
           <div>
