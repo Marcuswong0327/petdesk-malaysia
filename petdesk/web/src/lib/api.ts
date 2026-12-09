@@ -17,8 +17,42 @@ export interface PetItem {
   name: string
   species: string
   breed: string | null
+  birthdate: string | null
   avatarUrl: string | null
   createdAt: string
+}
+
+export interface GalleryPhotoItem {
+  id: string
+  petId: string
+  monthKey: string
+  takenAt: string
+  objectKey: string
+  url: string
+  caption: string | null
+  createdAt: string
+}
+
+export interface GalleryQuota {
+  freeLimit: number
+  plusLimit: number
+  effectiveLimit: number
+  plan: string
+}
+
+export interface GalleryResponse {
+  pet: {
+    id: string
+    name: string
+    species: string
+    breed: string | null
+    birthdate: string | null
+    avatarUrl: string | null
+  }
+  photos: GalleryPhotoItem[]
+  countsByMonth: Record<string, number>
+  quota: GalleryQuota
+  nextCursor: string | null
 }
 
 export interface BuiltInLogType {
@@ -274,18 +308,69 @@ export const api = {
   deleteComment: (commentId: string) =>
     requestJson<{ ok: boolean }>(`/api/comments/${commentId}`, { method: 'DELETE' }),
 
-  presignUpload: (mimeType: string, sizeBytes: number, scope: 'posts' | 'logs' = 'posts') =>
+  presignUpload: (
+    mimeType: string,
+    sizeBytes: number,
+    scope: 'posts' | 'logs' | 'gallery' = 'posts',
+  ) =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
       body: JSON.stringify({ mimeType, sizeBytes, scope }),
     }),
 
   getPets: () => requestJson<{ items: PetItem[] }>('/api/pets'),
-  createPet: (payload: { name: string; species: string; breed?: string | null }) =>
+  createPet: (payload: {
+    name: string
+    species: string
+    breed?: string | null
+    birthdate?: string | null
+  }) =>
     requestJson<{ pet: PetItem }>('/api/pets', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  updatePet: (
+    petId: string,
+    payload: {
+      name?: string
+      species?: string
+      breed?: string | null
+      birthdate?: string | null
+    },
+  ) =>
+    requestJson<{ pet: PetItem }>(`/api/pets/${petId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+
+  getGallery: (params: { petId: string; cursor?: string | null; limit?: number }) => {
+    const qs = new URLSearchParams({ petId: params.petId, limit: String(params.limit ?? 60) })
+    if (params.cursor) qs.set('cursor', params.cursor)
+    return requestJson<GalleryResponse>(`/api/gallery?${qs.toString()}`)
+  },
+  createGalleryPhotos: (payload: {
+    petId: string
+    takenAt: string
+    caption?: string | null
+    photos: Array<{ objectKey: string; url: string }>
+  }) =>
+    requestJson<{ photos: GalleryPhotoItem[]; monthKey: string; monthCount: number }>(
+      '/api/gallery',
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  updateGalleryPhoto: (
+    photoId: string,
+    payload: { caption?: string | null; takenAt?: string },
+  ) =>
+    requestJson<{ photo: GalleryPhotoItem }>(`/api/gallery/${photoId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deleteGalleryPhoto: (photoId: string) =>
+    requestJson<{ ok: boolean }>(`/api/gallery/${photoId}`, { method: 'DELETE' }),
 
   getCareLogTypes: () =>
     requestJson<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>('/api/care-logs/types'),
@@ -341,7 +426,7 @@ export const api = {
 
 export async function uploadPhotoFile(
   file: File,
-  scope: 'posts' | 'logs' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' = 'posts',
 ): Promise<{ objectKey: string; url: string }> {
   const presign = await api.presignUpload(file.type, file.size, scope)
   const putRes = await fetch(presign.uploadUrl, {

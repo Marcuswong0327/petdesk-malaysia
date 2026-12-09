@@ -11,7 +11,7 @@ export const LOCAL_UPLOADS_DIR = path.resolve(process.cwd(), 'uploads')
 const presignSchema = z.object({
   mimeType: z.string().min(1),
   sizeBytes: z.number().int().positive().max(MAX_IMAGE_SIZE_BYTES),
-  scope: z.enum(['posts', 'logs']).default('posts'),
+  scope: z.enum(['posts', 'logs', 'gallery']).default('posts'),
 })
 
 export const uploadsRouter = Router()
@@ -50,7 +50,11 @@ uploadsRouter.put(
   async (req, res, next) => {
     try {
       const key = typeof req.query.key === 'string' ? req.query.key : ''
-      if (!key || key.includes('..') || (!key.startsWith('posts/') && !key.startsWith('logs/'))) {
+      if (
+        !key ||
+        key.includes('..') ||
+        (!key.startsWith('posts/') && !key.startsWith('logs/') && !key.startsWith('gallery/'))
+      ) {
         throw new HttpError(400, 'Invalid upload object key', 'INVALID_KEY')
       }
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {

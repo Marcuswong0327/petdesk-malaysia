@@ -12,6 +12,7 @@ import { petsRouter } from './routes/pets.js'
 import { careLogsRouter } from './routes/careLogs.js'
 import { remindersRouter } from './routes/reminders.js'
 import { calendarRouter } from './routes/calendar.js'
+import { galleryRouter } from './routes/gallery.js'
 
 export function createApp() {
   const app = express()
@@ -57,6 +58,7 @@ export function createApp() {
   app.use('/api/care-logs', careLogsRouter)
   app.use('/api/reminders', remindersRouter)
   app.use('/api/calendar', calendarRouter)
+  app.use('/api/gallery', galleryRouter)
   app.use('/api', commentsRouter)
 
   app.use((_req, res) => {
