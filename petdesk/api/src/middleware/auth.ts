@@ -1,7 +1,9 @@
 import type { NextFunction, Request, Response } from 'express'
 import { prisma } from '../lib/prisma.js'
-import { HttpError } from '../lib/errors.js'
+import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
 import { isFirebaseAdminConfigured, verifyFirebaseIdToken, type VerifiedIdentity } from '../lib/firebaseAdmin.js'
+import { buildWelcomeNotification, isAdminEmail } from '../lib/notificationRules.js'
+import { createAndPushNotifications } from '../services/notificationService.js'
 
 export interface AuthedUser {
   id: string
@@ -14,11 +16,13 @@ export interface AuthedUser {
   followersCount: number
   followingCount: number
   plan: string
+  isAdmin: boolean
 }
 
 export interface AuthedRequest extends Request {
   user?: AuthedUser
   identity?: VerifiedIdentity
+  isApiKeyAdmin?: boolean
 }
 
 export const USER_SELECT = {
@@ -33,6 +37,42 @@ export const USER_SELECT = {
   followingCount: true,
   plan: true,
 } as const
+
+// Throttle lastActiveAt updates in-memory (at most once per 5 mins per user)
+const LAST_ACTIVE_TOUCH_TTL_MS = 5 * 60 * 1000
+const lastActiveTouchCache = new Map<string, number>()
+
+function touchUserLastActive(userId: string): void {
+  const now = Date.now()
+  const prev = lastActiveTouchCache.get(userId) ?? 0
+  if (now - prev < LAST_ACTIVE_TOUCH_TTL_MS) return
+  lastActiveTouchCache.set(userId, now)
+
+  if (lastActiveTouchCache.size > 5000) {
+    lastActiveTouchCache.clear()
+    lastActiveTouchCache.set(userId, now)
+  }
+
+  void prisma.user
+    .update({
+      where: { id: userId },
+      data: { lastActiveAt: new Date(now) },
+      select: { id: true },
+    })
+    .catch(() => {
+      // Non-critical activity timestamp update
+    })
+}
+
+export function resolveIsAdmin(req: Request, email: string | null): boolean {
+  if (isAdminEmail(email)) return true
+  const allowDevBypass =
+    process.env.DEV_AUTH_BYPASS === 'true' && process.env.NODE_ENV !== 'production'
+  if (allowDevBypass && req.header('x-dev-admin')?.trim().toLowerCase() === 'true') {
+    return true
+  }
+  return false
+}
 
 export async function extractVerifiedIdentity(req: Request): Promise<VerifiedIdentity> {
   const authHeader = req.header('authorization')
@@ -82,21 +122,78 @@ export async function extractVerifiedIdentity(req: Request): Promise<VerifiedIde
   }
 }
 
-export async function upsertUserFromIdentity(identity: VerifiedIdentity): Promise<AuthedUser> {
-  return prisma.user.upsert({
+export async function upsertUserFromIdentity(
+  identity: VerifiedIdentity,
+  req?: Request,
+): Promise<{ user: AuthedUser; isNewUser: boolean }> {
+  const now = new Date()
+  const existing = await prisma.user.findUnique({
     where: { firebaseUid: identity.firebaseUid },
-    update: {
-      email: identity.email ?? undefined,
-      avatarUrl: identity.avatarUrl ?? undefined,
-    },
-    create: {
-      firebaseUid: identity.firebaseUid,
-      email: identity.email,
-      displayName: identity.displayName,
-      avatarUrl: identity.avatarUrl,
-    },
     select: USER_SELECT,
   })
+
+  if (existing) {
+    const updated = await prisma.user.update({
+      where: { id: existing.id },
+      data: {
+        email: identity.email ?? undefined,
+        avatarUrl: identity.avatarUrl ?? undefined,
+        lastActiveAt: now,
+      },
+      select: USER_SELECT,
+    })
+    lastActiveTouchCache.set(updated.id, now.getTime())
+    return {
+      user: { ...updated, isAdmin: req ? resolveIsAdmin(req, updated.email) : isAdminEmail(updated.email) },
+      isNewUser: false,
+    }
+  }
+
+  try {
+    const created = await prisma.user.create({
+      data: {
+        firebaseUid: identity.firebaseUid,
+        email: identity.email,
+        displayName: identity.displayName,
+        avatarUrl: identity.avatarUrl,
+        lastActiveAt: now,
+      },
+      select: USER_SELECT,
+    })
+    lastActiveTouchCache.set(created.id, now.getTime())
+
+    const welcome = buildWelcomeNotification(created.displayName)
+    await createAndPushNotifications([
+      {
+        userId: created.id,
+        actorId: null,
+        type: welcome.type,
+        title: welcome.title,
+        body: welcome.body,
+        targetUrl: welcome.targetUrl,
+      },
+    ])
+
+    return {
+      user: { ...created, isAdmin: req ? resolveIsAdmin(req, created.email) : isAdminEmail(created.email) },
+      isNewUser: true,
+    }
+  } catch (err) {
+    // Handle concurrent first-login race gracefully without throwing or duplicating welcome alert
+    if (isPrismaErrorCode(err, 'P2002')) {
+      const raced = await prisma.user.findUnique({
+        where: { firebaseUid: identity.firebaseUid },
+        select: USER_SELECT,
+      })
+      if (raced) {
+        return {
+          user: { ...raced, isAdmin: req ? resolveIsAdmin(req, raced.email) : isAdminEmail(raced.email) },
+          isNewUser: false,
+        }
+      }
+    }
+    throw err
+  }
 }
 
 export async function requireAuth(
@@ -108,13 +205,18 @@ export async function requireAuth(
     const identity = await extractVerifiedIdentity(req)
     req.identity = identity
 
-    let user = await prisma.user.findUnique({
+    const existing = await prisma.user.findUnique({
       where: { firebaseUid: identity.firebaseUid },
       select: USER_SELECT,
     })
 
-    if (!user) {
-      user = await upsertUserFromIdentity(identity)
+    let user: AuthedUser
+    if (!existing) {
+      const result = await upsertUserFromIdentity(identity, req)
+      user = result.user
+    } else {
+      user = { ...existing, isAdmin: resolveIsAdmin(req, existing.email) }
+      touchUserLastActive(existing.id)
     }
 
     req.user = user
@@ -122,4 +224,30 @@ export async function requireAuth(
   } catch (err) {
     next(err)
   }
+}
+
+export async function requireAdmin(
+  req: AuthedRequest,
+  res: Response,
+  next: NextFunction,
+): Promise<void> {
+  const configuredKey = process.env.ADMIN_API_KEY?.trim()
+  const providedKey = req.header('x-admin-key')?.trim()
+  if (configuredKey && providedKey && providedKey === configuredKey) {
+    req.isApiKeyAdmin = true
+    next()
+    return
+  }
+
+  await requireAuth(req, res, (err) => {
+    if (err) {
+      next(err)
+      return
+    }
+    if (!req.user?.isAdmin) {
+      next(new HttpError(403, 'Admin access required', 'ADMIN_FORBIDDEN'))
+      return
+    }
+    next()
+  })
 }

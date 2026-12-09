@@ -9,6 +9,7 @@ import { CalendarPage } from './pages/CalendarPage'
 import { GalleryPage } from './pages/GalleryPage'
 import { ProfilePage } from './pages/ProfilePage'
 import { UserProfilePage } from './pages/UserProfilePage'
+import { AdminBroadcastPage } from './pages/AdminBroadcastPage'
 
 function ProtectedRoute({ children }: { children: ReactNode }) {
   const { isAuthenticated, isLoading } = useAuth()
@@ -77,6 +78,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <UserProfilePage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/broadcasts"
+        element={
+          <ProtectedRoute>
+            <AdminBroadcastPage />
           </ProtectedRoute>
         }
       />

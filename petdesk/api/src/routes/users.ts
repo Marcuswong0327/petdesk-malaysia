@@ -9,6 +9,8 @@ import {
   POST_CORE_SELECT,
   serializePostCore,
 } from '../services/postHydration.js'
+import { buildNewFollowerNotification } from '../lib/notificationRules.js'
+import { createAndPushNotifications } from '../services/notificationService.js'
 
 const patchMeSchema = z.object({
   displayName: z.string().trim().min(1).max(60).optional(),
@@ -42,7 +44,7 @@ usersRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
       prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
     ])
     if (!user) throw new HttpError(404, 'User not found', 'NOT_FOUND')
-    res.json({ user: { ...user, savedCount } })
+    res.json({ user: { ...user, isAdmin: req.user!.isAdmin, savedCount } })
   } catch (err) {
     next(err)
   }
@@ -69,7 +71,7 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
       prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
     ])
 
-    res.json({ user: { ...updated, savedCount } })
+    res.json({ user: { ...updated, isAdmin: req.user!.isAdmin, savedCount } })
   } catch (err) {
     next(err)
   }
@@ -291,7 +293,7 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
         })
       } catch (err) {
         if (isPrismaErrorCode(err, 'P2002')) {
-          return { isFollowing: true, followersCount: target.followersCount }
+          return { isFollowing: true, followersCount: target.followersCount, newlyFollowed: false }
         }
         throw err
       }
@@ -309,10 +311,30 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
         }),
       ])
 
-      return { isFollowing: true, followersCount: updatedTarget.followersCount }
+      return { isFollowing: true, followersCount: updatedTarget.followersCount, newlyFollowed: true }
     })
 
-    res.json(result)
+    if (result.newlyFollowed) {
+      const copy = buildNewFollowerNotification(req.user!.displayName, followerId)
+      try {
+        await createAndPushNotifications([
+          {
+            userId: targetUserId,
+            actorId: followerId,
+            type: copy.type,
+            title: copy.title,
+            body: copy.body,
+            targetUrl: copy.targetUrl,
+          },
+        ])
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.warn('[petdesk-api] follow notification failed:', err)
+        }
+      }
+    }
+
+    res.json({ isFollowing: result.isFollowing, followersCount: result.followersCount })
   } catch (err) {
     next(err)
   }

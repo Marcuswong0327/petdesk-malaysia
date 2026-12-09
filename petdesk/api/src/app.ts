@@ -13,6 +13,8 @@ import { careLogsRouter } from './routes/careLogs.js'
 import { remindersRouter } from './routes/reminders.js'
 import { calendarRouter } from './routes/calendar.js'
 import { galleryRouter } from './routes/gallery.js'
+import { notificationsRouter } from './routes/notifications.js'
+import { adminBroadcastsRouter } from './routes/adminBroadcasts.js'
 
 export function createApp() {
   const app = express()
@@ -59,6 +61,8 @@ export function createApp() {
   app.use('/api/reminders', remindersRouter)
   app.use('/api/calendar', calendarRouter)
   app.use('/api/gallery', galleryRouter)
+  app.use('/api/notifications', notificationsRouter)
+  app.use('/api/admin', adminBroadcastsRouter)
   app.use('/api', commentsRouter)
 
   app.use((_req, res) => {

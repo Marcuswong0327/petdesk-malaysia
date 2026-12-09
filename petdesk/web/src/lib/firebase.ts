@@ -26,11 +26,19 @@ export const isFirebaseConfigured = Boolean(
 let appInstance: FirebaseApp | null = null
 let authInstance: Auth | null = null
 
+export function getFirebaseAppInstance(): FirebaseApp | null {
+  if (!isFirebaseConfigured) return null
+  if (appInstance) return appInstance
+  appInstance = getApps()[0] ?? initializeApp(firebaseConfig)
+  return appInstance
+}
+
 export function getFirebaseAuth(): Auth | null {
   if (!isFirebaseConfigured) return null
   if (authInstance) return authInstance
-  appInstance = getApps()[0] ?? initializeApp(firebaseConfig)
-  authInstance = getAuth(appInstance)
+  const app = getFirebaseAppInstance()
+  if (!app) return null
+  authInstance = getAuth(app)
   return authInstance
 }
 

@@ -19,6 +19,13 @@ const envSchema = z.object({
   R2_SECRET_ACCESS_KEY: z.string().optional(),
   R2_BUCKET_NAME: z.string().optional(),
   R2_PUBLIC_BASE_URL: z.string().optional(),
+  ADMIN_EMAILS: z.string().optional(),
+  ADMIN_API_KEY: z.string().optional(),
+  ENABLE_REMINDER_SCHEDULER: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+  REMINDER_POLL_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
 })
 
 export type AppEnv = z.infer<typeof envSchema>

@@ -1,0 +1,142 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildCommentLikeNotification,
+  buildCommentNotification,
+  buildNewFollowerNotification,
+  buildPostLikeNotification,
+  buildReminderDueNotification,
+  buildWelcomeNotification,
+  chunkArray,
+  getInactiveCutoffDate,
+  isAdminEmail,
+  isInvalidFcmErrorCode,
+  isValidTargetUrl,
+  parseAdminEmails,
+  resolveCommentNotificationTargets,
+  sanitizeTargetUrl,
+  truncateSnippet,
+} from './notificationRules.js'
+
+describe('notificationRules', () => {
+  it('parses and checks admin emails case-insensitively', () => {
+    const set = parseAdminEmails(' Founder@PetDesk.my , ops@petdesk.my , ')
+    expect(set.size).toBe(2)
+    expect(isAdminEmail('founder@petdesk.my', 'Founder@PetDesk.my,ops@petdesk.my')).toBe(true)
+    expect(isAdminEmail('user@example.com', 'Founder@PetDesk.my')).toBe(false)
+    expect(isAdminEmail(null, 'Founder@PetDesk.my')).toBe(false)
+  })
+
+  it('sanitizes and validates target URLs safely', () => {
+    expect(sanitizeTargetUrl('/posts/abc123')).toBe('/posts/abc123')
+    expect(sanitizeTargetUrl('https://petdesk.my/deals/free-treats')).toBe(
+      'https://petdesk.my/deals/free-treats',
+    )
+    expect(sanitizeTargetUrl('javascript:alert(1)')).toBe('/feed')
+    expect(sanitizeTargetUrl('//evil.example/phish')).toBe('/feed')
+    expect(sanitizeTargetUrl('http://insecure.example')).toBe('/feed')
+    expect(sanitizeTargetUrl('')).toBe('/feed')
+
+    expect(isValidTargetUrl('/calendar')).toBe(true)
+    expect(isValidTargetUrl('https://petdesk.my/promo')).toBe(true)
+    expect(isValidTargetUrl('javascript:alert(1)')).toBe(false)
+    expect(isValidTargetUrl('//evil.com')).toBe(false)
+  })
+
+  it('deduplicates comment and reply recipients and never notifies self', () => {
+    // Top-level comment by another user on post author's post
+    expect(
+      resolveCommentNotificationTargets({
+        actorId: 'u2',
+        postAuthorId: 'u1',
+        replyToUserId: null,
+      }),
+    ).toEqual([{ userId: 'u1', type: 'POST_COMMENT' }])
+
+    // Self-comment on own post -> no notification
+    expect(
+      resolveCommentNotificationTargets({
+        actorId: 'u1',
+        postAuthorId: 'u1',
+        replyToUserId: null,
+      }),
+    ).toEqual([])
+
+    // Reply to a third user on post author's post -> notifies both distinctly
+    expect(
+      resolveCommentNotificationTargets({
+        actorId: 'u3',
+        postAuthorId: 'u1',
+        replyToUserId: 'u2',
+      }),
+    ).toEqual([
+      { userId: 'u2', type: 'COMMENT_REPLY' },
+      { userId: 'u1', type: 'POST_COMMENT' },
+    ])
+
+    // Reply directly to post author -> single COMMENT_REPLY notification (deduped)
+    expect(
+      resolveCommentNotificationTargets({
+        actorId: 'u2',
+        postAuthorId: 'u1',
+        replyToUserId: 'u1',
+      }),
+    ).toEqual([{ userId: 'u1', type: 'COMMENT_REPLY' }])
+  })
+
+  it('formats actor-named notifications clearly for likes, comments, follows, welcome, and reminders', () => {
+    expect(buildWelcomeNotification('Marcus Wong').title).toBe('Welcome to PetDesk, Marcus!')
+
+    const postLike = buildPostLikeNotification('Sarah', 'My golden retriever loves swimming!', 'p1')
+    expect(postLike.title).toBe('Sarah liked your post')
+    expect(postLike.body).toContain('My golden retriever')
+    expect(postLike.targetUrl).toBe('/posts/p1')
+
+    const commentLike = buildCommentLikeNotification('Daniel', 'Great tip about heartworm chews', 'p2')
+    expect(commentLike.title).toBe('Daniel liked your comment')
+    expect(commentLike.targetUrl).toBe('/posts/p2')
+
+    const reply = buildCommentNotification({
+      type: 'COMMENT_REPLY',
+      actorName: 'Aina',
+      commentContent: 'Try salmon oil, it helped Milo too!',
+      postId: 'p3',
+    })
+    expect(reply.title).toBe('Aina replied to your comment')
+    expect(reply.body).toContain('salmon oil')
+
+    const follower = buildNewFollowerNotification('Maya', 'u9')
+    expect(follower.title).toBe('Maya started following you')
+    expect(follower.targetUrl).toBe('/users/u9')
+
+    const reminder = buildReminderDueNotification({
+      reminderTitle: 'Heartworm Chew',
+      petName: 'Milo',
+      note: 'Give after dinner',
+    })
+    expect(reminder.title).toBe('Care Reminder · Milo: Heartworm Chew')
+    expect(reminder.targetUrl).toBe('/calendar')
+  })
+
+  it('truncates long snippets, chunks arrays cleanly, and recognizes invalid FCM error codes', () => {
+    const long = 'a'.repeat(120)
+    expect(truncateSnippet(long, 20).length).toBeLessThanOrEqual(20)
+    expect(chunkArray([1, 2, 3, 4, 5], 2)).toEqual([[1, 2], [3, 4], [5]])
+
+    expect(isInvalidFcmErrorCode('messaging/registration-token-not-registered')).toBe(true)
+    expect(isInvalidFcmErrorCode('messaging/invalid-registration-token')).toBe(true)
+    expect(isInvalidFcmErrorCode('messaging/internal-error')).toBe(false)
+    expect(isInvalidFcmErrorCode(undefined)).toBe(false)
+  })
+
+  it('computes inactive audience cutoffs accurately', () => {
+    const now = new Date('2026-12-10T12:00:00.000Z')
+    expect(getInactiveCutoffDate('ALL_OPTED_IN', now)).toBeNull()
+    expect(getInactiveCutoffDate('TEST_SELF', now)).toBeNull()
+    expect(getInactiveCutoffDate('INACTIVE_3D', now)?.toISOString()).toBe(
+      '2026-12-07T12:00:00.000Z',
+    )
+    expect(getInactiveCutoffDate('INACTIVE_7D', now)?.toISOString()).toBe(
+      '2026-12-03T12:00:00.000Z',
+    )
+  })
+})

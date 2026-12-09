@@ -1,0 +1,349 @@
+import { useCallback, useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import {
+  Bell,
+  BellRing,
+  CalendarClock,
+  CheckCheck,
+  Gift,
+  Heart,
+  Loader2,
+  Megaphone,
+  MessageCircle,
+  Sparkles,
+  Tag,
+  UserPlus,
+  X,
+} from 'lucide-react'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useNotifications } from '../../contexts/NotificationContext'
+import { api, type NotificationItem, type NotificationType } from '../../lib/api'
+import { formatRelativeTime } from '../../lib/time'
+import { Avatar } from '../Common/Avatar'
+
+function renderTypeBadge(type: NotificationType) {
+  switch (type) {
+    case 'POST_LIKE':
+    case 'COMMENT_LIKE':
+      return (
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-[var(--color-like)]">
+          <Heart className="h-3.5 w-3.5 fill-current" />
+        </span>
+      )
+    case 'POST_COMMENT':
+    case 'COMMENT_REPLY':
+      return (
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 text-[var(--color-secondary-hover)]">
+          <MessageCircle className="h-3.5 w-3.5" />
+        </span>
+      )
+    case 'NEW_FOLLOWER':
+      return (
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-100 text-[var(--color-primary)]">
+          <UserPlus className="h-3.5 w-3.5" />
+        </span>
+      )
+    case 'REMINDER_DUE':
+      return (
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-[var(--color-accent-dark)]">
+          <CalendarClock className="h-3.5 w-3.5" />
+        </span>
+      )
+    case 'GIFT':
+      return (
+        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-pink-100 text-pink-600">
+          <Gift className="h-5 w-5" />
+        </span>
+      )
+    case 'DEAL':
+    case 'PROMO':
+      return (
+        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-amber-100 text-[var(--color-accent-dark)]">
+          <Tag className="h-5 w-5" />
+        </span>
+      )
+    case 'NEWS':
+      return (
+        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-orange-100 text-[var(--color-primary)]">
+          <Megaphone className="h-5 w-5" />
+        </span>
+      )
+    case 'WELCOME':
+    default:
+      return (
+        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
+          <Sparkles className="h-5 w-5" />
+        </span>
+      )
+  }
+}
+
+export function NotificationDrawer() {
+  const navigate = useNavigate()
+  const queryClient = useQueryClient()
+  const {
+    drawerOpen,
+    closeDrawer,
+    unreadCount,
+    openSetupSheet,
+    permissionState,
+    isInstalledPwa,
+  } = useNotifications()
+  const [closing, setClosing] = useState(false)
+
+  const requestClose = useCallback(() => {
+    setClosing(true)
+  }, [])
+
+  // External Escape key listener (AGENTS.md Section 4.6)
+  useEffect(() => {
+    if (!drawerOpen) return
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') requestClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [drawerOpen, requestClose])
+
+  const inboxQuery = useInfiniteQuery({
+    queryKey: ['notifications', 'inbox'],
+    queryFn: ({ pageParam }) => api.getNotifications(pageParam ?? undefined, 20),
+    initialPageParam: null as string | null,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    enabled: drawerOpen,
+  })
+
+  const markReadMutation = useMutation({
+    mutationFn: (id: string) => api.markNotificationRead(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+  })
+
+  const markAllMutation = useMutation({
+    mutationFn: () => api.markAllNotificationsRead(),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    },
+  })
+
+  if (!drawerOpen) return null
+
+  const items = inboxQuery.data?.pages.flatMap((p) => p.items) ?? []
+  const showSetupBanner = permissionState !== 'granted' || !isInstalledPwa
+
+  const handleItemClick = (item: NotificationItem) => {
+    if (!item.readAt) {
+      markReadMutation.mutate(item.id)
+    }
+    requestClose()
+    if (/^https:\/\//i.test(item.targetUrl)) {
+      window.open(item.targetUrl, '_blank', 'noopener,noreferrer')
+      return
+    }
+    navigate(item.targetUrl || '/feed')
+  }
+
+  return (
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label="Notifications"
+      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-stretch md:justify-end ${
+        closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
+      }`}
+      onClick={(e) => {
+        if (e.target === e.currentTarget) requestClose()
+      }}
+    >
+      <div
+        onAnimationEnd={() => {
+          if (closing) {
+            setClosing(false)
+            closeDrawer()
+          }
+        }}
+        className={`flex max-h-[88vh] w-full flex-col rounded-t-[28px] bg-[var(--color-bg)] shadow-2xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:rounded-l-[28px] ${
+          closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
+        }`}
+      >
+        {/* Mobile grabber */}
+        <div className="flex justify-center pt-2.5 md:hidden">
+          <span className="h-1 w-10 rounded-full bg-[var(--color-border)]" />
+        </div>
+
+        {/* Header */}
+        <div className="flex items-center justify-between border-b border-[var(--color-divider)] px-5 py-3.5">
+          <div className="flex items-center gap-2">
+            <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+              <Bell className="h-4.5 w-4.5" />
+            </span>
+            <div>
+              <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                Notifications
+              </h2>
+              <p className="text-[11px] font-medium text-[var(--color-text-muted)]">
+                {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-1.5">
+            {unreadCount > 0 && (
+              <button
+                type="button"
+                disabled={markAllMutation.isPending}
+                onClick={() => markAllMutation.mutate()}
+                className="petdesk-pill motion-press inline-flex items-center gap-1 border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
+              >
+                <CheckCheck className="h-3.5 w-3.5" />
+                Read all
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={requestClose}
+              aria-label="Close notifications"
+              className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--color-text-muted)] shadow-xs hover:text-[var(--color-text)] cursor-pointer"
+            >
+              <X className="h-4.5 w-4.5" />
+            </button>
+          </div>
+        </div>
+
+        {/* Home Screen & Phone Alerts quick banner */}
+        {showSetupBanner && (
+          <div className="border-b border-[var(--color-divider)] bg-[var(--color-cream-soft)] px-4 py-3">
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white shadow-xs">
+                  <BellRing className="h-4.5 w-4.5" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[var(--color-text)]">
+                    Get alerts on your phone screen
+                  </p>
+                  <p className="text-[11px] text-[var(--color-text-soft)]">
+                    Add PetDesk to Home Screen &amp; enable push alerts.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  closeDrawer()
+                  openSetupSheet()
+                }}
+                className="petdesk-pill motion-press shrink-0 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
+              >
+                Set Up
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Notification List */}
+        <div className="flex-1 overflow-y-auto px-3 py-3">
+          {inboxQuery.isLoading ? (
+            <div className="flex justify-center py-14">
+              <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
+            </div>
+          ) : items.length === 0 ? (
+            <div className="petdesk-card mx-1 my-4 p-8 text-center">
+              <div className="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
+                <Bell className="h-6 w-6" />
+              </div>
+              <p className="font-heading text-sm font-bold text-[var(--color-text)]">
+                No notifications yet
+              </p>
+              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                Replies, likes, care reminders, and special PetDesk deals will show up here.
+              </p>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {items.map((item) => {
+                const isUnread = !item.readAt
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    onClick={() => handleItemClick(item)}
+                    className={`motion-press flex w-full items-start gap-3 rounded-2xl border p-3.5 text-left transition cursor-pointer ${
+                      isUnread
+                        ? 'border-[var(--color-border)] bg-white shadow-xs'
+                        : 'border-transparent bg-white/65 hover:bg-white'
+                    }`}
+                  >
+                    <div className="relative shrink-0">
+                      {item.actor ? (
+                        <>
+                          <Avatar
+                            name={item.actor.displayName}
+                            src={item.actor.avatarUrl}
+                            size="md"
+                          />
+                          <div className="absolute -right-1 -bottom-1 ring-2 ring-white rounded-full">
+                            {renderTypeBadge(item.type)}
+                          </div>
+                        </>
+                      ) : (
+                        renderTypeBadge(item.type)
+                      )}
+                    </div>
+
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-start justify-between gap-2">
+                        <p
+                          className={`text-sm leading-snug ${
+                            isUnread
+                              ? 'font-bold text-[var(--color-text)]'
+                              : 'font-semibold text-[var(--color-text-soft)]'
+                          }`}
+                        >
+                          {item.title}
+                        </p>
+                        {isUnread && (
+                          <span
+                            aria-label="Unread"
+                            className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-primary)]"
+                          />
+                        )}
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--color-text-soft)]">
+                        {item.body}
+                      </p>
+                      {item.imageUrl && (
+                        <img
+                          src={item.imageUrl}
+                          alt=""
+                          className="mt-2 h-24 w-full rounded-xl object-cover"
+                        />
+                      )}
+                      <p className="mt-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">
+                        {formatRelativeTime(item.createdAt)}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+
+              {inboxQuery.hasNextPage && (
+                <div className="pt-2 text-center">
+                  <button
+                    type="button"
+                    disabled={inboxQuery.isFetchingNextPage}
+                    onClick={() => void inboxQuery.fetchNextPage()}
+                    className="petdesk-pill motion-press border border-[var(--color-border)] bg-white px-5 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
+                  >
+                    {inboxQuery.isFetchingNextPage ? 'Loading...' : 'Load older alerts'}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  )
+}

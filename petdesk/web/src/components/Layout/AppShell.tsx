@@ -1,15 +1,22 @@
 import type { ReactNode } from 'react'
-import { NavLink, useLocation } from 'react-router-dom'
+import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
+  Bell,
   CalendarDays,
   Images,
+  Megaphone,
   MessageSquareHeart,
   PawPrint,
   Plus,
   UserRound,
+  X,
 } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
 import { useQuickAction } from '../../contexts/QuickActionContext'
+import { useNotifications } from '../../contexts/NotificationContext'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
+import { NotificationDrawer } from '../Notifications/NotificationDrawer'
+import { PushOnboardingSheet } from '../Notifications/PushOnboardingSheet'
 
 interface AppShellProps {
   children: ReactNode
@@ -20,8 +27,11 @@ const NAV_LINK_BASE =
   'motion-press flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold'
 
 export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
+  const { user } = useAuth()
   const { openSheet, sheetOpen } = useQuickAction()
+  const { unreadCount, openDrawer, foregroundToast, dismissForegroundToast } = useNotifications()
   const location = useLocation()
+  const navigate = useNavigate()
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
@@ -98,6 +108,38 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               <UserRound className="h-5 w-5" />
               Profile &amp; Saved
             </NavLink>
+
+            <button
+              type="button"
+              onClick={openDrawer}
+              className={`${NAV_LINK_BASE} w-full justify-between text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)] cursor-pointer`}
+            >
+              <span className="flex items-center gap-3">
+                <Bell className="h-5 w-5" />
+                Notifications
+              </span>
+              {unreadCount > 0 && (
+                <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[11px] font-extrabold text-white">
+                  {unreadCount > 99 ? '99+' : unreadCount}
+                </span>
+              )}
+            </button>
+
+            {user?.isAdmin && (
+              <NavLink
+                to="/admin/broadcasts"
+                className={({ isActive }) =>
+                  `${NAV_LINK_BASE} ${
+                    isActive
+                      ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                      : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                  }`
+                }
+              >
+                <Megaphone className="h-5 w-5" />
+                Broadcast Studio
+              </NavLink>
+            )}
           </nav>
 
           <button
@@ -198,7 +240,52 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
         </nav>
       )}
 
+      {/* Live foreground FCM toast */}
+      {foregroundToast && (
+        <div className="motion-dropdown-enter fixed right-3 top-3 left-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-xl sm:left-auto">
+          <div className="flex items-start gap-3">
+            <img
+              src="/icons/icon-192.png"
+              alt=""
+              className="h-9 w-9 shrink-0 rounded-xl shadow-xs"
+            />
+            <button
+              type="button"
+              onClick={() => {
+                const target = foregroundToast.url || '/feed'
+                dismissForegroundToast()
+                if (/^https:\/\//i.test(target)) {
+                  window.open(target, '_blank', 'noopener,noreferrer')
+                } else {
+                  navigate(target)
+                }
+              }}
+              className="min-w-0 flex-1 text-left cursor-pointer"
+            >
+              <p className="text-xs font-extrabold text-[var(--color-text)]">
+                {foregroundToast.title}
+              </p>
+              {foregroundToast.body && (
+                <p className="mt-0.5 line-clamp-2 text-xs text-[var(--color-text-soft)]">
+                  {foregroundToast.body}
+                </p>
+              )}
+            </button>
+            <button
+              type="button"
+              onClick={dismissForegroundToast}
+              aria-label="Dismiss notification toast"
+              className="motion-press rounded-full p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+        </div>
+      )}
+
       <QuickActionSheet />
+      <NotificationDrawer />
+      <PushOnboardingSheet />
     </div>
   )
 }

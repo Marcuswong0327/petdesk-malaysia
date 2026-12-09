@@ -9,7 +9,68 @@ export interface UserProfile {
   followersCount: number
   followingCount: number
   plan?: string
+  isAdmin?: boolean
   savedCount?: number
+}
+
+export type NotificationType =
+  | 'WELCOME'
+  | 'POST_LIKE'
+  | 'COMMENT_LIKE'
+  | 'POST_COMMENT'
+  | 'COMMENT_REPLY'
+  | 'NEW_FOLLOWER'
+  | 'REMINDER_DUE'
+  | 'PROMO'
+  | 'GIFT'
+  | 'DEAL'
+  | 'NEWS'
+
+export type BroadcastCategory = 'PROMO' | 'GIFT' | 'DEAL' | 'NEWS'
+export type BroadcastAudience = 'TEST_SELF' | 'ALL_OPTED_IN' | 'INACTIVE_3D' | 'INACTIVE_7D'
+
+export interface NotificationItem {
+  id: string
+  type: NotificationType
+  title: string
+  body: string
+  targetUrl: string
+  imageUrl: string | null
+  readAt: string | null
+  createdAt: string
+  actor: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+  } | null
+}
+
+export interface NotificationPreferences {
+  notifyLikes: boolean
+  notifyReplies: boolean
+  notifyFollows: boolean
+  notifyReminders: boolean
+  notifyPromotions: boolean
+}
+
+export interface BroadcastCampaignItem {
+  id: string
+  category: BroadcastCategory
+  title: string
+  body: string
+  targetUrl: string
+  imageUrl: string | null
+  audience: BroadcastAudience
+  recipientCount: number
+  pushAttemptedCount: number
+  pushSentCount: number
+  pushFailedCount: number
+  createdAt: string
+  createdBy?: {
+    id: string
+    displayName: string
+    email: string | null
+  }
 }
 
 export interface PetItem {
@@ -422,6 +483,87 @@ export const api = {
     if (params.petId) qs.set('petId', params.petId)
     return requestJson<CalendarRangeResponse>(`/api/calendar?${qs.toString()}`)
   },
+
+  getNotifications: (cursor?: string, limit = 20) => {
+    const qs = new URLSearchParams({ limit: String(limit) })
+    if (cursor) qs.set('cursor', cursor)
+    return requestJson<{
+      items: NotificationItem[]
+      unreadCount: number
+      nextCursor: string | null
+    }>(`/api/notifications?${qs.toString()}`)
+  },
+  getUnreadNotificationCount: () =>
+    requestJson<{ unreadCount: number }>('/api/notifications/unread-count'),
+  markNotificationRead: (notificationId: string) =>
+    requestJson<{ id: string; readAt: string; unreadCount: number }>(
+      `/api/notifications/${notificationId}/read`,
+      { method: 'POST' },
+    ),
+  markAllNotificationsRead: () =>
+    requestJson<{ updatedCount: number; unreadCount: number }>('/api/notifications/read-all', {
+      method: 'POST',
+    }),
+  getNotificationPreferences: () =>
+    requestJson<{ preferences: NotificationPreferences; registeredDeviceCount: number }>(
+      '/api/notifications/preferences',
+    ),
+  updateNotificationPreferences: (payload: Partial<NotificationPreferences>) =>
+    requestJson<{ preferences: NotificationPreferences; registeredDeviceCount: number }>(
+      '/api/notifications/preferences',
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+  registerPushDevice: (payload: {
+    token: string
+    platform: 'web-ios' | 'web-android' | 'web-desktop' | 'web'
+    userAgent?: string
+  }) =>
+    requestJson<{
+      device: { id: string; platform: string; lastSeenAt: string }
+      registeredDeviceCount: number
+    }>('/api/notifications/devices', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  unregisterPushDevice: (token: string) =>
+    requestJson<{ removed: boolean; registeredDeviceCount: number }>('/api/notifications/devices', {
+      method: 'DELETE',
+      body: JSON.stringify({ token }),
+    }),
+
+  getAdminBroadcasts: (cursor?: string, limit = 20) => {
+    const qs = new URLSearchParams({ limit: String(limit) })
+    if (cursor) qs.set('cursor', cursor)
+    return requestJson<{ items: BroadcastCampaignItem[]; nextCursor: string | null }>(
+      `/api/admin/broadcasts?${qs.toString()}`,
+    )
+  },
+  getBroadcastAudiencePreview: (audience: BroadcastAudience) =>
+    requestJson<{ audience: BroadcastAudience; userCount: number; pushDeviceCount: number }>(
+      `/api/admin/broadcasts/audience-preview?audience=${encodeURIComponent(audience)}`,
+    ),
+  sendAdminBroadcast: (payload: {
+    category: BroadcastCategory
+    title: string
+    body: string
+    targetUrl: string
+    imageUrl?: string | null
+    audience: BroadcastAudience
+  }) =>
+    requestJson<{ campaign: BroadcastCampaignItem }>('/api/admin/broadcasts', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  dispatchDueRemindersNow: () =>
+    requestJson<{
+      claimedCount: number
+      notifiedCount: number
+      pushAttemptedCount: number
+      pushSentCount: number
+    }>('/api/admin/reminders/dispatch', { method: 'POST' }),
 }
 
 export async function uploadPhotoFile(

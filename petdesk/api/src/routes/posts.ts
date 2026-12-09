@@ -11,6 +11,8 @@ import {
   serializePostCore,
   type PostCoreDto,
 } from '../services/postHydration.js'
+import { buildPostLikeNotification } from '../lib/notificationRules.js'
+import { createAndPushNotifications } from '../services/notificationService.js'
 
 const feedQuerySchema = z.object({
   tab: z.enum(['all', 'following']).default('all'),
@@ -247,7 +249,7 @@ postsRouter.post('/:postId/like', requireAuth, async (req: AuthedRequest, res, n
     const result = await prisma.$transaction(async (tx) => {
       const post = await tx.post.findFirst({
         where: { id: postId, deletedAt: null },
-        select: { id: true, likeCount: true },
+        select: { id: true, authorId: true, content: true, likeCount: true },
       })
       if (!post) throw new HttpError(404, 'Post not found', 'NOT_FOUND')
 
@@ -258,7 +260,13 @@ postsRouter.post('/:postId/like', requireAuth, async (req: AuthedRequest, res, n
         })
       } catch (err) {
         if (isPrismaErrorCode(err, 'P2002')) {
-          return { likeCount: post.likeCount, isLiked: true }
+          return {
+            likeCount: post.likeCount,
+            isLiked: true,
+            newlyLiked: false,
+            authorId: post.authorId,
+            content: post.content,
+          }
         }
         throw err
       }
@@ -268,11 +276,38 @@ postsRouter.post('/:postId/like', requireAuth, async (req: AuthedRequest, res, n
         data: { likeCount: { increment: 1 } },
         select: { likeCount: true },
       })
-      return { likeCount: updated.likeCount, isLiked: true }
+      return {
+        likeCount: updated.likeCount,
+        isLiked: true,
+        newlyLiked: true,
+        authorId: post.authorId,
+        content: post.content,
+      }
     })
 
     await feedCache.invalidatePostAndFeed(postId)
-    res.json(result)
+
+    if (result.newlyLiked && result.authorId !== userId) {
+      const copy = buildPostLikeNotification(req.user!.displayName, result.content, postId)
+      try {
+        await createAndPushNotifications([
+          {
+            userId: result.authorId,
+            actorId: userId,
+            type: copy.type,
+            title: copy.title,
+            body: copy.body,
+            targetUrl: copy.targetUrl,
+          },
+        ])
+      } catch (err) {
+        if (process.env.NODE_ENV !== 'test') {
+          console.warn('[petdesk-api] post like notification failed:', err)
+        }
+      }
+    }
+
+    res.json({ likeCount: result.likeCount, isLiked: result.isLiked })
   } catch (err) {
     next(err)
   }
