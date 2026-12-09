@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { NavLink } from 'react-router-dom'
 import {
   CalendarDays,
@@ -8,7 +8,8 @@ import {
   Plus,
   UserRound,
 } from 'lucide-react'
-import { QuickReminderSheet } from '../Reminder/QuickReminderSheet'
+import { useQuickAction } from '../../contexts/QuickActionContext'
+import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
 
 interface AppShellProps {
   children: ReactNode
@@ -19,7 +20,7 @@ const NAV_LINK_BASE =
   'flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition'
 
 export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
-  const [reminderOpen, setReminderOpen] = useState(false)
+  const { openSheet } = useQuickAction()
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
@@ -100,11 +101,11 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
           <button
             type="button"
-            onClick={() => setReminderOpen(true)}
+            onClick={() => openSheet({ initialView: 'quick-logs' })}
             className="petdesk-pill mt-6 flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
           >
             <Plus className="h-5 w-5" />
-            Schedule Reminder
+            Quick Log &amp; Reminder
           </button>
         </div>
 
@@ -152,8 +153,8 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <div className="flex justify-center">
               <button
                 type="button"
-                onClick={() => setReminderOpen(true)}
-                aria-label="Schedule a reminder"
+                onClick={() => openSheet({ initialView: 'quick-logs' })}
+                aria-label="Open Quick Logs and Reminders"
                 className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg ring-4 ring-[var(--color-bg)] transition active:scale-95 cursor-pointer"
               >
                 <Plus className="h-7 w-7" />
@@ -187,7 +188,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
         </nav>
       )}
 
-      <QuickReminderSheet open={reminderOpen} onClose={() => setReminderOpen(false)} />
+      <QuickActionSheet />
     </div>
   )
 }

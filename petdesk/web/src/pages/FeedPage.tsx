@@ -3,15 +3,16 @@ import { useSearchParams } from 'react-router-dom'
 import { Loader2, PenSquare, Search, X } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useQuickAction } from '../contexts/QuickActionContext'
 import { api, type PostItem } from '../lib/api'
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
 import { PostCard } from '../components/Feed/PostCard'
 import { CreatePostModal } from '../components/Post/CreatePostModal'
-import { QuickReminderSheet } from '../components/Reminder/QuickReminderSheet'
 
 export function FeedPage() {
   const { user } = useAuth()
+  const { openSheet } = useQuickAction()
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: 'all' | 'following' = searchParams.get('tab') === 'following' ? 'following' : 'all'
@@ -19,7 +20,6 @@ export function FeedPage() {
   const [searchInput, setSearchInput] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [composeOpen, setComposeOpen] = useState(false)
-  const [reminderOpen, setReminderOpen] = useState(false)
 
   const setTab = (nextTab: 'all' | 'following') => {
     if (nextTab === 'following') {
@@ -137,7 +137,7 @@ export function FeedPage() {
           <DashboardCard
             user={user}
             onOpenCompose={() => setComposeOpen(true)}
-            onOpenReminder={() => setReminderOpen(true)}
+            onOpenReminder={() => openSheet({ initialView: 'reminder-category' })}
           />
         </div>
       )}
@@ -238,7 +238,6 @@ export function FeedPage() {
       )}
 
       <CreatePostModal open={composeOpen} onClose={() => setComposeOpen(false)} />
-      <QuickReminderSheet open={reminderOpen} onClose={() => setReminderOpen(false)} />
     </AppShell>
   )
 }

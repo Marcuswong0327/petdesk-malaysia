@@ -11,6 +11,7 @@ export const LOCAL_UPLOADS_DIR = path.resolve(process.cwd(), 'uploads')
 const presignSchema = z.object({
   mimeType: z.string().min(1),
   sizeBytes: z.number().int().positive().max(MAX_IMAGE_SIZE_BYTES),
+  scope: z.enum(['posts', 'logs']).default('posts'),
 })
 
 export const uploadsRouter = Router()
@@ -31,6 +32,7 @@ uploadsRouter.post('/presign', requireAuth, async (req: AuthedRequest, res, next
         userId: req.user!.id,
         mimeType: parsed.data.mimeType,
         sizeBytes: parsed.data.sizeBytes,
+        scope: parsed.data.scope,
       },
       apiBaseUrl,
     )
@@ -48,7 +50,7 @@ uploadsRouter.put(
   async (req, res, next) => {
     try {
       const key = typeof req.query.key === 'string' ? req.query.key : ''
-      if (!key || key.includes('..') || !key.startsWith('posts/')) {
+      if (!key || key.includes('..') || (!key.startsWith('posts/') && !key.startsWith('logs/'))) {
         throw new HttpError(400, 'Invalid upload object key', 'INVALID_KEY')
       }
       if (!Buffer.isBuffer(req.body) || req.body.length === 0) {

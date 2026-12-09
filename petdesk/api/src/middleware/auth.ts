@@ -13,6 +13,7 @@ export interface AuthedUser {
   postsCount: number
   followersCount: number
   followingCount: number
+  plan: string
 }
 
 export interface AuthedRequest extends Request {
@@ -30,6 +31,7 @@ export const USER_SELECT = {
   postsCount: true,
   followersCount: true,
   followingCount: true,
+  plan: true,
 } as const
 
 export async function extractVerifiedIdentity(req: Request): Promise<VerifiedIdentity> {

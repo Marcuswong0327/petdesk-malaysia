@@ -17,10 +17,13 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/webp': 'webp',
 }
 
+export type UploadScope = 'posts' | 'logs'
+
 export interface PresignRequest {
   userId: string
   mimeType: string
   sizeBytes: number
+  scope?: UploadScope
 }
 
 export interface PresignResult {
@@ -58,10 +61,14 @@ export function isR2Configured(source: NodeJS.ProcessEnv = process.env): boolean
   )
 }
 
-export function buildPhotoObjectKey(userId: string, mimeType: string): string {
+export function buildPhotoObjectKey(
+  userId: string,
+  mimeType: string,
+  scope: UploadScope = 'posts',
+): string {
   const ext = MIME_TO_EXT[mimeType] ?? 'jpg'
   const datePrefix = new Date().toISOString().slice(0, 10)
-  return `posts/${userId}/${datePrefix}/${crypto.randomUUID()}.${ext}`
+  return `${scope}/${userId}/${datePrefix}/${crypto.randomUUID()}.${ext}`
 }
 
 export async function createPresignedPhotoUpload(
@@ -69,7 +76,7 @@ export async function createPresignedPhotoUpload(
   apiBaseUrl: string,
 ): Promise<PresignResult> {
   validatePhotoUpload(req.mimeType, req.sizeBytes)
-  const objectKey = buildPhotoObjectKey(req.userId, req.mimeType)
+  const objectKey = buildPhotoObjectKey(req.userId, req.mimeType, req.scope ?? 'posts')
   const expiresInSeconds = 300
 
   if (isR2Configured()) {

@@ -1,0 +1,1079 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import {
+  ArrowLeft,
+  BellRing,
+  Check,
+  ChevronDown,
+  ChevronRight,
+  ImagePlus,
+  Loader2,
+  Lock,
+  PawPrint,
+  Plus,
+  PlusCircle,
+  Search,
+  Sparkles,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import {
+  api,
+  uploadPhotoFile,
+  type ReminderCategory,
+  type RepeatInterval,
+} from '../../lib/api'
+import {
+  CUSTOM_COLOR_CHOICES,
+  CUSTOM_ICON_CHOICES,
+  getCareIcon,
+  REMINDER_CATEGORY_META,
+} from '../../lib/careIcons'
+import { toDateTimeLocalValue } from '../../lib/calendarDates'
+import { useQuickAction, type ActionSheetView } from '../../contexts/QuickActionContext'
+
+type InternalStep =
+  | 'quick-logs'
+  | 'create-log'
+  | 'new-type'
+  | 'reminder-category'
+  | 'create-reminder'
+  | 'add-pet'
+
+interface SelectedLogTarget {
+  categoryKey: string
+  customTypeId?: string | null
+  label: string
+  iconKey: string
+  color: string
+}
+
+const REPEAT_OPTIONS: Array<{ value: RepeatInterval; label: string }> = [
+  { value: 'DAILY', label: 'Daily' },
+  { value: 'WEEKLY', label: 'Weekly' },
+  { value: 'BIWEEKLY', label: 'Every 2 Weeks' },
+  { value: 'MONTHLY', label: 'Monthly' },
+  { value: 'QUARTERLY', label: 'Every 3 Months' },
+  { value: 'YEARLY', label: 'Yearly' },
+]
+
+const ALLOWED_IMAGE_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
+
+interface QuickActionSheetInnerProps {
+  initialView: ActionSheetView
+  defaultDate: Date | null
+  onClose: () => void
+}
+
+function QuickActionSheetInner({
+  initialView,
+  defaultDate,
+  onClose,
+}: QuickActionSheetInnerProps) {
+  const queryClient = useQueryClient()
+  const { pets, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
+
+  const [step, setStep] = useState<InternalStep>(initialView)
+  const [returnStepAfterPet, setReturnStepAfterPet] = useState<InternalStep>(initialView)
+  const [petMenuOpen, setPetMenuOpen] = useState(false)
+  const [searchText, setSearchText] = useState('')
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [upgradePromptOpen, setUpgradePromptOpen] = useState(false)
+
+  // Quick Log creation state
+  const [selectedLog, setSelectedLog] = useState<SelectedLogTarget | null>(null)
+  const [logDateTime, setLogDateTime] = useState(() =>
+    toDateTimeLocalValue(defaultDate ?? new Date()),
+  )
+  const [logNote, setLogNote] = useState('')
+  const [logPhotoFile, setLogPhotoFile] = useState<File | null>(null)
+  const [logPhotoPreview, setLogPhotoPreview] = useState<string | null>(null)
+
+  // Custom Log Type state
+  const [newTypeName, setNewTypeName] = useState('')
+  const [newTypeIcon, setNewTypeIcon] = useState<string>('sparkles')
+  const [newTypeColor, setNewTypeColor] = useState<string>('#F5842B')
+
+  // Reminder creation state
+  const [selectedReminderCat, setSelectedReminderCat] = useState<ReminderCategory>('vaccine')
+  const [reminderSchedule, setReminderSchedule] = useState<'ONE_OFF' | 'REPEATING'>('ONE_OFF')
+  const [reminderInterval, setReminderInterval] = useState<RepeatInterval>('MONTHLY')
+  const [reminderTitle, setReminderTitle] = useState('')
+  const [reminderNote, setReminderNote] = useState('')
+  const [reminderDueAt, setReminderDueAt] = useState(() => {
+    const base = defaultDate ? new Date(defaultDate) : new Date()
+    if (defaultDate) base.setHours(9, 0, 0, 0)
+    return toDateTimeLocalValue(base)
+  })
+
+  // Add Pet state
+  const [petName, setPetName] = useState('')
+  const [petSpecies, setPetSpecies] = useState<'Dog' | 'Cat' | 'Rabbit' | 'Bird' | 'Other'>('Dog')
+  const [petBreed, setPetBreed] = useState('')
+
+  const typesQuery = useQuery({
+    queryKey: ['care-log-types'],
+    queryFn: () => api.getCareLogTypes(),
+    staleTime: 60_000,
+  })
+
+  // Escape key close listener (external system sync — AGENTS.md Section 4.6)
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose()
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [onClose])
+
+  const createPetMutation = useMutation({
+    mutationFn: () =>
+      api.createPet({
+        name: petName.trim(),
+        species: petSpecies,
+        breed: petBreed.trim() || null,
+      }),
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ['pets'] })
+      setSelectedPetId(res.pet.id)
+      setPetName('')
+      setPetBreed('')
+      setErrorMsg(null)
+      setStep(returnStepAfterPet)
+    },
+    onError: (err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not add pet')
+    },
+  })
+
+  const createCustomTypeMutation = useMutation({
+    mutationFn: () =>
+      api.createCustomLogType({
+        name: newTypeName.trim(),
+        iconKey: newTypeIcon,
+        color: newTypeColor,
+      }),
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
+      setNewTypeName('')
+      setErrorMsg(null)
+      setSelectedLog({
+        categoryKey: 'custom',
+        customTypeId: res.type.id,
+        label: res.type.name,
+        iconKey: res.type.iconKey,
+        color: res.type.color,
+      })
+      setStep('create-log')
+    },
+    onError: (err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not create custom type')
+    },
+  })
+
+  const deleteCustomTypeMutation = useMutation({
+    mutationFn: (typeId: string) => api.deleteCustomLogType(typeId),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
+    },
+  })
+
+  const createLogMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedLog) throw new Error('Select a category first.')
+      const images: Array<{ objectKey: string; url: string }> = []
+      if (logPhotoFile) {
+        const uploaded = await uploadPhotoFile(logPhotoFile, 'logs')
+        images.push(uploaded)
+      }
+      const iso = logDateTime ? new Date(logDateTime).toISOString() : new Date().toISOString()
+      return api.createCareLog({
+        categoryKey: selectedLog.categoryKey,
+        customTypeId: selectedLog.customTypeId ?? null,
+        petId: selectedPetId,
+        loggedAt: iso,
+        note: logNote.trim() || null,
+        images,
+      })
+    },
+    onSuccess: async () => {
+      if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      onClose()
+    },
+    onError: (err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not save care log')
+    },
+  })
+
+  const createReminderMutation = useMutation({
+    mutationFn: () => {
+      const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
+      return api.createReminder({
+        category: selectedReminderCat,
+        title: reminderTitle.trim(),
+        note: reminderNote.trim() || null,
+        petId: selectedPetId,
+        scheduleType: reminderSchedule,
+        repeatInterval: reminderSchedule === 'REPEATING' ? reminderInterval : null,
+        dueAt: iso,
+      })
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      onClose()
+    },
+    onError: (err) => {
+      setErrorMsg(err instanceof Error ? err.message : 'Could not schedule reminder')
+    },
+  })
+
+  const builtInTypes = typesQuery.data?.builtIn ?? []
+  const customTypes = typesQuery.data?.custom ?? []
+  const needle = searchText.trim().toLowerCase()
+
+  const filteredBuiltIn = needle
+    ? builtInTypes.filter((t) => t.label.toLowerCase().includes(needle))
+    : builtInTypes
+  const filteredCustom = needle
+    ? customTypes.filter((t) => t.name.toLowerCase().includes(needle))
+    : customTypes
+
+  const handlePhotoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file) return
+    setErrorMsg(null)
+    if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
+      setErrorMsg('Photos only: JPEG, PNG, or WebP supported.')
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setErrorMsg('Photo must be 10 MB or smaller.')
+      return
+    }
+    if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
+    setLogPhotoFile(file)
+    setLogPhotoPreview(URL.createObjectURL(file))
+  }
+
+  const removeLogPhoto = () => {
+    if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
+    setLogPhotoFile(null)
+    setLogPhotoPreview(null)
+  }
+
+  const openAddPet = () => {
+    setPetMenuOpen(false)
+    setErrorMsg(null)
+    setReturnStepAfterPet(step === 'add-pet' ? 'quick-logs' : step)
+    setStep('add-pet')
+  }
+
+  const handleBack = () => {
+    setErrorMsg(null)
+    setUpgradePromptOpen(false)
+    if (step === 'create-log' || step === 'new-type' || step === 'reminder-category') {
+      setStep('quick-logs')
+    } else if (step === 'create-reminder') {
+      setStep('reminder-category')
+    } else if (step === 'add-pet') {
+      setStep(returnStepAfterPet)
+    }
+  }
+
+  const headerTitle =
+    step === 'quick-logs'
+      ? 'Quick Logs'
+      : step === 'create-log'
+        ? selectedLog?.label ?? 'Create Log'
+        : step === 'new-type'
+          ? 'New Log Type'
+          : step === 'reminder-category'
+            ? 'Reminder Category'
+            : step === 'create-reminder'
+              ? 'Schedule Reminder'
+              : 'Add New Pet'
+
+  const showBack = step !== 'quick-logs'
+
+  const SelectedLogIcon = selectedLog ? getCareIcon(selectedLog.iconKey) : Sparkles
+
+  return (
+    <div
+      className="fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4"
+      onClick={onClose}
+    >
+      {/* 90% screen height drawer */}
+      <div
+        className="flex h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:h-[88vh] sm:rounded-3xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Top Brand Strip (matches warm #F6CE5B / #F1D5B6 sheet header) */}
+        <div className="shrink-0 bg-[var(--color-accent)] px-4 pb-3 pt-2.5">
+          <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--color-text)]/20" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 min-w-0">
+              {showBack ? (
+                <button
+                  type="button"
+                  onClick={handleBack}
+                  aria-label="Go back"
+                  className="flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] transition hover:bg-white cursor-pointer"
+                >
+                  <ArrowLeft className="h-4 w-4" />
+                </button>
+              ) : (
+                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-primary)] text-[var(--color-cream)]">
+                  <PawPrint className="h-4 w-4" />
+                </span>
+              )}
+              <h2 className="truncate font-heading text-base font-bold text-[var(--color-text)]">
+                {headerTitle}
+              </h2>
+            </div>
+
+            <button
+              type="button"
+              onClick={onClose}
+              aria-label="Close drawer"
+              className="flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] transition hover:bg-white cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Pet Dropdown Switcher OR '+ New Pet' when user has 0 pets */}
+          {step !== 'add-pet' && (
+            <div className="relative mt-3">
+              {pets.length === 0 ? (
+                <button
+                  type="button"
+                  onClick={openAddPet}
+                  className="petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                >
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
+                    <Plus className="h-3.5 w-3.5" />
+                  </span>
+                  <span>New Pet</span>
+                </button>
+              ) : (
+                <div className="inline-block">
+                  <button
+                    type="button"
+                    onClick={() => setPetMenuOpen((prev) => !prev)}
+                    className="petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                  >
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
+                      <PawPrint className="h-3 w-3" />
+                    </span>
+                    <span>{selectedPet?.name ?? 'Select Pet'}</span>
+                    <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
+                      {selectedPet?.species}
+                    </span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                  </button>
+
+                  {petMenuOpen && (
+                    <div className="absolute left-0 top-10 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                      <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                        Switch Pet
+                      </p>
+                      {pets.map((pet) => {
+                        const active = pet.id === selectedPetId
+                        return (
+                          <button
+                            key={pet.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedPetId(pet.id)
+                              setPetMenuOpen(false)
+                            }}
+                            className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                              active
+                                ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                                : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
+                            }`}
+                          >
+                            <span className="truncate">
+                              {pet.name}{' '}
+                              <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
+                                · {pet.species}
+                              </span>
+                            </span>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          </button>
+                        )
+                      })}
+                      <div className="my-1 border-t border-[var(--color-divider)]" />
+                      <button
+                        type="button"
+                        onClick={openAddPet}
+                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[var(--color-primary-soft)] cursor-pointer"
+                      >
+                        <PlusCircle className="h-4 w-4" />
+                        Add New Pet
+                      </button>
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
+        </div>
+
+        {/* Scrollable Sheet Content */}
+        <div className="flex-1 overflow-y-auto p-4 sm:p-5">
+          {errorMsg && (
+            <div className="mb-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600">
+              {errorMsg}
+            </div>
+          )}
+
+          {/* VIEW 1: QUICK LOGS (DEFAULT WHEN CLICKING '+') */}
+          {step === 'quick-logs' && (
+            <div className="space-y-4">
+              {/* Schedule a reminder banner */}
+              <button
+                type="button"
+                onClick={() => {
+                  setErrorMsg(null)
+                  setStep('reminder-category')
+                }}
+                className="flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-left shadow-xs transition hover:border-[var(--color-primary)] cursor-pointer"
+              >
+                <div className="flex items-center gap-3.5">
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                    <BellRing className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <p className="font-heading text-sm font-bold text-[var(--color-text)]">
+                      Schedule a reminder
+                    </p>
+                    <p className="text-xs text-[var(--color-text-muted)]">
+                      One-off or repeating. We&apos;ll notify you and add it to your calendar
+                    </p>
+                  </div>
+                </div>
+                <ChevronRight className="h-5 w-5 shrink-0 text-[var(--color-text-muted)]" />
+              </button>
+
+              {/* Search Quick Logs */}
+              <div className="flex items-center justify-between gap-2">
+                <h3 className="font-heading text-sm font-bold text-[var(--color-text)]">
+                  Quick Logs{selectedPet ? ` for ${selectedPet.name}` : ''}
+                </h3>
+                <div className="relative w-44 sm:w-52">
+                  <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]" />
+                  <input
+                    type="search"
+                    value={searchText}
+                    onChange={(e) => setSearchText(e.target.value)}
+                    placeholder="Filter logs..."
+                    className="petdesk-pill w-full border border-[var(--color-border)] bg-white py-1.5 pl-8 pr-3 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+              </div>
+
+              {/* 3-Column Quick Logs Tile Grid */}
+              <div className="grid grid-cols-3 gap-3">
+                {filteredBuiltIn.map((cat) => {
+                  const Icon = getCareIcon(cat.iconKey)
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null)
+                        setSelectedLog({
+                          categoryKey: cat.key,
+                          customTypeId: null,
+                          label: cat.label,
+                          iconKey: cat.iconKey,
+                          color: cat.color,
+                        })
+                        setLogDateTime(toDateTimeLocalValue(defaultDate ?? new Date()))
+                        setLogNote('')
+                        removeLogPhoto()
+                        setStep('create-log')
+                      }}
+                      className="flex flex-col items-center gap-2 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-center shadow-xs transition hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                    >
+                      <span
+                        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
+                        style={{ color: cat.color }}
+                      >
+                        <Icon className="h-6 w-6" />
+                      </span>
+                      <span className="text-xs font-bold text-[var(--color-text)]">
+                        {cat.label}
+                      </span>
+                    </button>
+                  )
+                })}
+
+                {filteredCustom.map((cat) => {
+                  const Icon = getCareIcon(cat.iconKey)
+                  return (
+                    <div
+                      key={cat.id}
+                      className="group relative flex flex-col items-center gap-2 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-center shadow-xs transition hover:border-[var(--color-primary)]"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => deleteCustomTypeMutation.mutate(cat.id)}
+                        aria-label={`Delete ${cat.name}`}
+                        className="absolute right-1.5 top-1.5 rounded-full p-1 text-[var(--color-text-muted)] opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 cursor-pointer"
+                      >
+                        <Trash2 className="h-3 w-3" />
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setErrorMsg(null)
+                          setSelectedLog({
+                            categoryKey: 'custom',
+                            customTypeId: cat.id,
+                            label: cat.name,
+                            iconKey: cat.iconKey,
+                            color: cat.color,
+                          })
+                          setLogDateTime(toDateTimeLocalValue(defaultDate ?? new Date()))
+                          setLogNote('')
+                          removeLogPhoto()
+                          setStep('create-log')
+                        }}
+                        className="flex flex-col items-center gap-2 cursor-pointer"
+                      >
+                        <span
+                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
+                          style={{ color: cat.color }}
+                        >
+                          <Icon className="h-6 w-6" />
+                        </span>
+                        <span className="line-clamp-1 text-xs font-bold text-[var(--color-text)]">
+                          {cat.name}
+                        </span>
+                      </button>
+                    </div>
+                  )
+                })}
+
+                {/* + New Type Tile */}
+                <button
+                  type="button"
+                  onClick={() => {
+                    setErrorMsg(null)
+                    setStep('new-type')
+                  }}
+                  className="flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)]/70 p-4 text-center transition hover:border-[var(--color-primary)] hover:bg-white cursor-pointer"
+                >
+                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[var(--color-primary)] shadow-xs">
+                    <PlusCircle className="h-6 w-6" />
+                  </span>
+                  <span className="text-xs font-bold text-[var(--color-primary)]">New Type</span>
+                </button>
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 2: CREATE QUICK LOG (Screenshot 4) */}
+          {step === 'create-log' && selectedLog && (
+            <form
+              id="create-care-log-form"
+              onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                e.preventDefault()
+                setErrorMsg(null)
+                createLogMutation.mutate()
+              }}
+              className="space-y-4"
+            >
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2.5">
+                  <span
+                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-xs"
+                    style={{ color: selectedLog.color }}
+                  >
+                    <SelectedLogIcon className="h-5 w-5" />
+                  </span>
+                  <div>
+                    <h3 className="font-heading text-lg font-bold text-[var(--color-text)]">
+                      Create Log
+                    </h3>
+                    <p className="text-xs text-[var(--color-text-muted)]">
+                      {selectedLog.label}
+                      {selectedPet ? ` · Dedicated to ${selectedPet.name}` : ''}
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              {/* General: Date & Time */}
+              <div className="petdesk-card p-4">
+                <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  General
+                </p>
+                <label className="mt-2.5 block text-xs font-semibold text-[var(--color-text-soft)]">
+                  Log Date and Time
+                </label>
+                <input
+                  type="datetime-local"
+                  required
+                  value={logDateTime}
+                  onChange={(e) => setLogDateTime(e.target.value)}
+                  className="mt-1.5 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm font-semibold text-[var(--color-text)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {/* Note */}
+              <div className="petdesk-card p-4">
+                <label className="block font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  Note
+                </label>
+                <textarea
+                  rows={3}
+                  maxLength={1000}
+                  value={logNote}
+                  onChange={(e) => setLogNote(e.target.value)}
+                  placeholder="Describe this log..."
+                  className="mt-2 w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
+                />
+              </div>
+
+              {/* Upload Image (optional): 1 Free Slot + 3 Locked Paid Slots */}
+              <div className="petdesk-card p-4">
+                <div className="flex items-center justify-between">
+                  <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                    Upload image (optional)
+                  </p>
+                  <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+                    1 Free · +3 Plus
+                  </span>
+                </div>
+
+                <div className="mt-3 grid grid-cols-4 gap-2.5">
+                  {/* Slot 1: FREE */}
+                  {logPhotoPreview ? (
+                    <div className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--color-divider)]">
+                      <img
+                        src={logPhotoPreview}
+                        alt="Care log attachment"
+                        className="h-full w-full object-cover"
+                      />
+                      <button
+                        type="button"
+                        onClick={removeLogPhoto}
+                        aria-label="Remove photo"
+                        className="absolute right-1 top-1 rounded-full bg-black/65 p-1 text-white hover:bg-black cursor-pointer"
+                      >
+                        <X className="h-3 w-3" />
+                      </button>
+                    </div>
+                  ) : (
+                    <label className="flex aspect-square flex-col items-center justify-center rounded-2xl bg-[var(--color-accent)] text-[var(--color-text)] shadow-xs transition hover:brightness-95 cursor-pointer">
+                      <ImagePlus className="h-6 w-6" />
+                      <span className="mt-1 text-[10px] font-bold">Add</span>
+                      <input
+                        type="file"
+                        accept="image/jpeg,image/png,image/webp"
+                        className="hidden"
+                        onChange={handlePhotoChange}
+                      />
+                    </label>
+                  )}
+
+                  {/* Slots 2, 3, 4: Locked Paid Tier */}
+                  {[2, 3, 4].map((slot) => (
+                    <button
+                      key={slot}
+                      type="button"
+                      onClick={() => setUpgradePromptOpen(true)}
+                      aria-label={`Paid photo slot ${slot}`}
+                      className="flex aspect-square flex-col items-center justify-center rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] text-[var(--color-accent-dark)] transition hover:border-[var(--color-accent-dark)] cursor-pointer"
+                    >
+                      <Lock className="h-5 w-5" />
+                      <span className="mt-1 text-[10px] font-bold">Plus</span>
+                    </button>
+                  ))}
+                </div>
+
+                {upgradePromptOpen && (
+                  <div className="mt-3 flex items-start justify-between gap-2 rounded-xl bg-[var(--color-accent-soft)] p-3 text-xs text-[var(--color-text)]">
+                    <div>
+                      <p className="font-heading font-bold">PetDesk Plus — Multi-Photo Logs</p>
+                      <p className="mt-0.5 text-[11px] text-[var(--color-text-soft)]">
+                        Free accounts include 1 photo per care log. Multi-photo uploads (up to 4
+                        photos) unlock with PetDesk Plus!
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setUpgradePromptOpen(false)}
+                      aria-label="Dismiss upgrade message"
+                      className="text-[var(--color-text-muted)] cursor-pointer"
+                    >
+                      <X className="h-4 w-4" />
+                    </button>
+                  </div>
+                )}
+              </div>
+            </form>
+          )}
+
+          {/* VIEW 3: CREATE CUSTOM LOG TYPE */}
+          {step === 'new-type' && (
+            <form
+              id="create-custom-type-form"
+              onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                e.preventDefault()
+                setErrorMsg(null)
+                createCustomTypeMutation.mutate()
+              }}
+              className="petdesk-card space-y-4 p-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Log Type Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={40}
+                  value={newTypeName}
+                  onChange={(e) => setNewTypeName(e.target.value)}
+                  placeholder="e.g., Ear Drops, Tooth Brushing, Physio"
+                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-[var(--color-text-soft)]">Choose Icon</p>
+                <div className="mt-2 grid grid-cols-4 gap-2">
+                  {CUSTOM_ICON_CHOICES.map((choice) => {
+                    const Icon = getCareIcon(choice.key)
+                    const active = newTypeIcon === choice.key
+                    return (
+                      <button
+                        key={choice.key}
+                        type="button"
+                        onClick={() => setNewTypeIcon(choice.key)}
+                        className={`flex flex-col items-center gap-1 rounded-xl border p-2.5 text-[11px] font-semibold cursor-pointer ${
+                          active
+                            ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                            : 'border-[var(--color-divider)] bg-[var(--color-bg)] text-[var(--color-text-soft)]'
+                        }`}
+                      >
+                        <Icon className="h-5 w-5" />
+                        <span>{choice.label}</span>
+                      </button>
+                    )
+                  })}
+                </div>
+              </div>
+
+              <div>
+                <p className="text-xs font-bold text-[var(--color-text-soft)]">Accent Color</p>
+                <div className="mt-2 flex gap-2.5">
+                  {CUSTOM_COLOR_CHOICES.map((hex) => (
+                    <button
+                      key={hex}
+                      type="button"
+                      onClick={() => setNewTypeColor(hex)}
+                      aria-label={`Select color ${hex}`}
+                      className={`h-8 w-8 rounded-full transition cursor-pointer ${
+                        newTypeColor === hex ? 'ring-2 ring-[var(--color-text)] ring-offset-2' : ''
+                      }`}
+                      style={{ backgroundColor: hex }}
+                    />
+                  ))}
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* VIEW 4: REMINDER CATEGORY SELECTION (Screenshot 2: Weight, Vaccine, Appointment, Medication) */}
+          {step === 'reminder-category' && (
+            <div className="space-y-4">
+              <div>
+                <h3 className="font-heading text-xl font-bold text-[var(--color-text)]">
+                  What&apos;s this reminder for?
+                </h3>
+                <p className="mt-1 text-xs text-[var(--color-text-muted)]">
+                  {selectedPet
+                    ? `Reminder will be dedicated to ${selectedPet.name}`
+                    : 'Choose a category below to schedule your reminder'}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3.5">
+                {REMINDER_CATEGORY_META.map((cat) => {
+                  const Icon = cat.icon
+                  return (
+                    <button
+                      key={cat.key}
+                      type="button"
+                      onClick={() => {
+                        setErrorMsg(null)
+                        setSelectedReminderCat(cat.key)
+                        setReminderTitle(cat.defaultTitle)
+                        setReminderNote('')
+                        setStep('create-reminder')
+                      }}
+                      className="flex flex-col items-center gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-6 text-center shadow-xs transition hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                    >
+                      <span
+                        className="flex h-14 w-14 items-center justify-center rounded-2xl"
+                        style={{ backgroundColor: cat.bg, color: cat.tint }}
+                      >
+                        <Icon className="h-7 w-7" />
+                      </span>
+                      <span className="font-heading text-sm font-bold text-[var(--color-text)]">
+                        {cat.label}
+                      </span>
+                    </button>
+                  )
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* VIEW 5: CREATE REMINDER FORM */}
+          {step === 'create-reminder' && (
+            <form
+              id="create-reminder-form"
+              onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                e.preventDefault()
+                setErrorMsg(null)
+                createReminderMutation.mutate()
+              }}
+              className="space-y-4"
+            >
+              {/* Notification Preview */}
+              <div className="flex items-center gap-3 rounded-2xl bg-[var(--color-cream-soft)] p-3.5">
+                <BellRing className="h-5 w-5 shrink-0 text-[var(--color-primary)]" />
+                <div className="min-w-0">
+                  <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                    Notification Preview
+                  </p>
+                  <p className="truncate text-sm font-bold text-[var(--color-text)]">
+                    {(reminderTitle.trim() || 'Reminder') +
+                      (selectedPet ? ` — ${selectedPet.name}` : '')}
+                  </p>
+                </div>
+              </div>
+
+              {/* One-off / Repeating Toggle */}
+              <div className="grid grid-cols-2 gap-2 rounded-full bg-white p-1 border border-[var(--color-divider)]">
+                <button
+                  type="button"
+                  onClick={() => setReminderSchedule('ONE_OFF')}
+                  className={`petdesk-pill py-2 text-xs font-bold transition cursor-pointer ${
+                    reminderSchedule === 'ONE_OFF'
+                      ? 'bg-[var(--color-primary)] text-white shadow-xs'
+                      : 'text-[var(--color-text-soft)]'
+                  }`}
+                >
+                  One-off
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReminderSchedule('REPEATING')}
+                  className={`petdesk-pill py-2 text-xs font-bold transition cursor-pointer ${
+                    reminderSchedule === 'REPEATING'
+                      ? 'bg-[var(--color-secondary)] text-white shadow-xs'
+                      : 'text-[var(--color-text-soft)]'
+                  }`}
+                >
+                  Repeating
+                </button>
+              </div>
+
+              <div className="petdesk-card space-y-3.5 p-4">
+                <div>
+                  <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                    What needs to be done?
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    maxLength={120}
+                    value={reminderTitle}
+                    onChange={(e) => setReminderTitle(e.target.value)}
+                    placeholder="e.g., Annual DHPPi Vaccine, Heartgard Chewable"
+                    className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+
+                <div>
+                  <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                    Reminder Date &amp; Time
+                  </label>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={reminderDueAt}
+                    onChange={(e) => setReminderDueAt(e.target.value)}
+                    className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+
+                {reminderSchedule === 'REPEATING' && (
+                  <div>
+                    <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                      Repeat Every
+                    </label>
+                    <select
+                      value={reminderInterval}
+                      onChange={(e) => setReminderInterval(e.target.value as RepeatInterval)}
+                      className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                    >
+                      {REPEAT_OPTIONS.map((opt) => (
+                        <option key={opt.value} value={opt.value}>
+                          {opt.label}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                )}
+
+                <div>
+                  <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                    Notes (optional)
+                  </label>
+                  <textarea
+                    rows={2}
+                    maxLength={500}
+                    value={reminderNote}
+                    onChange={(e) => setReminderNote(e.target.value)}
+                    placeholder="Clinic name, dosage, or prep instructions..."
+                    className="mt-1.5 w-full resize-none rounded-2xl border border-[var(--color-border)] p-3 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                </div>
+              </div>
+            </form>
+          )}
+
+          {/* VIEW 6: ADD NEW PET */}
+          {step === 'add-pet' && (
+            <form
+              id="add-pet-form"
+              onSubmit={(e: FormEvent<HTMLFormElement>) => {
+                e.preventDefault()
+                setErrorMsg(null)
+                createPetMutation.mutate()
+              }}
+              className="petdesk-card space-y-4 p-4"
+            >
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Pet Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={60}
+                  value={petName}
+                  onChange={(e) => setPetName(e.target.value)}
+                  placeholder="e.g., Mochi, Chocolate, Oyen"
+                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Species
+                </label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {(['Dog', 'Cat', 'Rabbit', 'Bird', 'Other'] as const).map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => setPetSpecies(sp)}
+                      className={`petdesk-pill px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                        petSpecies === sp
+                          ? 'bg-[var(--color-secondary)] text-white'
+                          : 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
+                      }`}
+                    >
+                      {sp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Breed (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={petBreed}
+                  onChange={(e) => setPetBreed(e.target.value)}
+                  placeholder="e.g., Toy Poodle, British Shorthair"
+                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+            </form>
+          )}
+        </div>
+
+        {/* Sticky Bottom Save Footer (shown on form steps) */}
+        {(step === 'create-log' ||
+          step === 'new-type' ||
+          step === 'create-reminder' ||
+          step === 'add-pet') && (
+          <div className="shrink-0 border-t border-[var(--color-divider)] bg-white p-4">
+            <button
+              type="submit"
+              form={
+                step === 'create-log'
+                  ? 'create-care-log-form'
+                  : step === 'new-type'
+                    ? 'create-custom-type-form'
+                    : step === 'create-reminder'
+                      ? 'create-reminder-form'
+                      : 'add-pet-form'
+              }
+              disabled={
+                createLogMutation.isPending ||
+                createCustomTypeMutation.isPending ||
+                createReminderMutation.isPending ||
+                createPetMutation.isPending
+              }
+              className="petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+            >
+              {(createLogMutation.isPending ||
+                createCustomTypeMutation.isPending ||
+                createReminderMutation.isPending ||
+                createPetMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
+              {step === 'create-log'
+                ? 'Save'
+                : step === 'new-type'
+                  ? 'Create Log Type'
+                  : step === 'create-reminder'
+                    ? 'Save Reminder'
+                    : 'Add Pet'}
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+
+export function QuickActionSheet() {
+  const { sheetOpen, sheetInitialView, sheetDefaultDate, sheetSessionKey, closeSheet } =
+    useQuickAction()
+
+  if (!sheetOpen) return null
+
+  return (
+    <QuickActionSheetInner
+      key={sheetSessionKey}
+      initialView={sheetInitialView}
+      defaultDate={sheetDefaultDate}
+      onClose={closeSheet}
+    />
+  )
+}

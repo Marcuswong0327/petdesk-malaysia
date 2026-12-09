@@ -1,0 +1,245 @@
+import { Router } from 'express'
+import { z } from 'zod'
+import { prisma } from '../lib/prisma.js'
+import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
+import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
+import {
+  assertCareLogImageLimit,
+  BUILT_IN_LOG_KEY_MAP,
+  BUILT_IN_LOG_TYPES,
+  PRO_LOG_IMAGE_LIMIT,
+} from '../lib/careRules.js'
+
+const createCustomTypeSchema = z.object({
+  name: z.string().trim().min(1, 'Type name is required').max(40),
+  iconKey: z.string().trim().min(1).max(32).default('sparkles'),
+  color: z
+    .string()
+    .regex(/^#[0-9a-fA-F]{6}$/, 'Color must be a 6-digit hex code')
+    .default('#F5842B'),
+})
+
+const createCareLogSchema = z.object({
+  categoryKey: z.string().trim().min(1).max(40),
+  customTypeId: z.string().min(1).nullable().optional(),
+  petId: z.string().min(1).nullable().optional(),
+  loggedAt: z.string().datetime({ offset: true }).optional(),
+  note: z.string().trim().max(1000).nullable().optional(),
+  images: z
+    .array(
+      z.object({
+        objectKey: z.string().min(1).max(500),
+        url: z.string().url().max(1000),
+      }),
+    )
+    .max(PRO_LOG_IMAGE_LIMIT)
+    .default([]),
+})
+
+export const CARE_LOG_SELECT = {
+  id: true,
+  petId: true,
+  categoryKey: true,
+  categoryLabel: true,
+  customTypeId: true,
+  loggedAt: true,
+  note: true,
+  createdAt: true,
+  pet: {
+    select: {
+      id: true,
+      name: true,
+      species: true,
+    },
+  },
+  images: {
+    select: {
+      id: true,
+      objectKey: true,
+      url: true,
+      sortOrder: true,
+    },
+    orderBy: { sortOrder: 'asc' as const },
+  },
+} as const
+
+export const careLogsRouter = Router()
+
+careLogsRouter.get('/types', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const customTypes = await prisma.customLogType.findMany({
+      where: { userId: req.user!.id },
+      select: {
+        id: true,
+        name: true,
+        iconKey: true,
+        color: true,
+        createdAt: true,
+      },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: 100,
+    })
+
+    res.json({
+      builtIn: BUILT_IN_LOG_TYPES,
+      custom: customTypes.map((c) => ({
+        ...c,
+        createdAt: c.createdAt.toISOString(),
+      })),
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
+careLogsRouter.post('/types', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = createCustomTypeSchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, parsed.error.issues[0]?.message || 'Invalid log type', 'VALIDATION_ERROR')
+    }
+
+    try {
+      const created = await prisma.customLogType.create({
+        data: {
+          userId: req.user!.id,
+          name: parsed.data.name,
+          iconKey: parsed.data.iconKey,
+          color: parsed.data.color,
+        },
+        select: {
+          id: true,
+          name: true,
+          iconKey: true,
+          color: true,
+          createdAt: true,
+        },
+      })
+
+      res.status(201).json({
+        type: {
+          ...created,
+          createdAt: created.createdAt.toISOString(),
+        },
+      })
+    } catch (err) {
+      if (isPrismaErrorCode(err, 'P2002')) {
+        throw new HttpError(409, 'A custom log type with that name already exists.', 'DUPLICATE_TYPE')
+      }
+      throw err
+    }
+  } catch (err) {
+    next(err)
+  }
+})
+
+careLogsRouter.delete('/types/:typeId', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const typeId = String(req.params.typeId)
+    const deleted = await prisma.customLogType.deleteMany({
+      where: { id: typeId, userId: req.user!.id },
+    })
+    if (deleted.count === 0) {
+      throw new HttpError(404, 'Custom log type not found', 'NOT_FOUND')
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
+
+careLogsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = createCareLogSchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, parsed.error.issues[0]?.message || 'Invalid care log', 'VALIDATION_ERROR')
+    }
+
+    const userId = req.user!.id
+    const userPlan = req.user!.plan
+    const { categoryKey, customTypeId, petId, loggedAt, note, images } = parsed.data
+
+    assertCareLogImageLimit(images.length, userPlan)
+
+    let resolvedLabel = BUILT_IN_LOG_KEY_MAP.get(categoryKey)
+    let resolvedCustomTypeId: string | null = null
+
+    if (categoryKey === 'custom') {
+      if (!customTypeId) {
+        throw new HttpError(400, 'customTypeId is required for custom log categories.', 'VALIDATION_ERROR')
+      }
+      const custom = await prisma.customLogType.findFirst({
+        where: { id: customTypeId, userId },
+        select: { id: true, name: true },
+      })
+      if (!custom) {
+        throw new HttpError(404, 'Custom log type not found', 'NOT_FOUND')
+      }
+      resolvedLabel = custom.name
+      resolvedCustomTypeId = custom.id
+    } else if (!resolvedLabel) {
+      throw new HttpError(400, `Unsupported quick log category: ${categoryKey}`, 'INVALID_CATEGORY')
+    }
+
+    let resolvedPetId: string | null = null
+    if (petId) {
+      const pet = await prisma.pet.findFirst({
+        where: { id: petId, userId },
+        select: { id: true },
+      })
+      if (!pet) {
+        throw new HttpError(404, 'Pet not found', 'PET_NOT_FOUND')
+      }
+      resolvedPetId = pet.id
+    }
+
+    const created = await prisma.careLog.create({
+      data: {
+        userId,
+        petId: resolvedPetId,
+        categoryKey,
+        categoryLabel: resolvedLabel,
+        customTypeId: resolvedCustomTypeId,
+        loggedAt: loggedAt ? new Date(loggedAt) : new Date(),
+        note: note || null,
+        images:
+          images.length > 0
+            ? {
+                create: images.map((img, idx) => ({
+                  objectKey: img.objectKey,
+                  url: img.url,
+                  sortOrder: idx,
+                })),
+              }
+            : undefined,
+      },
+      select: CARE_LOG_SELECT,
+    })
+
+    res.status(201).json({
+      log: {
+        ...created,
+        loggedAt: created.loggedAt.toISOString(),
+        createdAt: created.createdAt.toISOString(),
+      },
+    })
+  } catch (err) {
+    next(err)
+  }
+})
+
+careLogsRouter.delete('/:id', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const id = String(req.params.id)
+    const updated = await prisma.careLog.updateMany({
+      where: { id, userId: req.user!.id, deletedAt: null },
+      data: { deletedAt: new Date() },
+    })
+    if (updated.count === 0) {
+      throw new HttpError(404, 'Care log not found', 'NOT_FOUND')
+    }
+    res.json({ ok: true })
+  } catch (err) {
+    next(err)
+  }
+})
