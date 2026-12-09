@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import {
   CalendarDays,
   Images,
@@ -17,10 +17,11 @@ interface AppShellProps {
 }
 
 const NAV_LINK_BASE =
-  'flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold transition'
+  'motion-press flex items-center gap-3 rounded-2xl px-4 py-3 text-sm font-semibold'
 
 export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
-  const { openSheet } = useQuickAction()
+  const { openSheet, sheetOpen } = useQuickAction()
+  const location = useLocation()
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
@@ -102,7 +103,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
           <button
             type="button"
             onClick={() => openSheet({ initialView: 'quick-logs' })}
-            className="petdesk-pill mt-6 flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white shadow-sm transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
+            className="petdesk-pill motion-press mt-6 flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] cursor-pointer"
           >
             <Plus className="h-5 w-5" />
             Quick Log &amp; Reminder
@@ -114,9 +115,14 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
         </p>
       </aside>
 
-      {/* Main Content Area */}
+      {/* Main Content Area with smooth page-change entrance animation */}
       <main className={`md:pl-64 ${hideMobileNav ? '' : 'pb-24 md:pb-8'}`}>
-        <div className="mx-auto max-w-3xl px-3 py-4 sm:px-6">{children}</div>
+        <div
+          key={location.pathname}
+          className="motion-page-enter mx-auto max-w-3xl px-3 py-4 sm:px-6"
+        >
+          {children}
+        </div>
       </main>
 
       {/* Mobile 5-Slot Bottom Nav (< 768px) */}
@@ -129,7 +135,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <NavLink
               to="/feed"
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
+                `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
                 }`
               }
@@ -141,7 +147,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <NavLink
               to="/calendar"
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
+                `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
                 }`
               }
@@ -155,16 +161,20 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 type="button"
                 onClick={() => openSheet({ initialView: 'quick-logs' })}
                 aria-label="Open Quick Logs and Reminders"
-                className="-mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg ring-4 ring-[var(--color-bg)] transition active:scale-95 cursor-pointer"
+                className="motion-press -mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg ring-4 ring-[var(--color-bg)] cursor-pointer"
               >
-                <Plus className="h-7 w-7" />
+                <Plus
+                  className={`h-7 w-7 transition-transform duration-300 ${
+                    sheetOpen ? 'rotate-45' : 'rotate-0'
+                  }`}
+                />
               </button>
             </div>
 
             <NavLink
               to="/gallery"
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
+                `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
                 }`
               }
@@ -176,7 +186,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <NavLink
               to="/profile"
               className={({ isActive }) =>
-                `flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
+                `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
                 }`
               }

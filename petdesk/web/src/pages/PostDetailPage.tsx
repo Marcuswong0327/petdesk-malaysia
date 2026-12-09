@@ -147,7 +147,7 @@ export function PostDetailPage() {
             type="button"
             onClick={() => navigate(-1)}
             aria-label="Go back"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg)] text-[var(--color-text)] transition hover:text-[var(--color-primary)] cursor-pointer"
+            className="motion-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg)] text-[var(--color-text)] hover:text-[var(--color-primary)] cursor-pointer"
           >
             <ArrowLeft className="h-5 w-5" />
           </button>
@@ -180,7 +180,7 @@ export function PostDetailPage() {
                 isFollowing: post.isFollowingAuthor,
               })
             }
-            className={`petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-1.5 text-xs font-bold transition cursor-pointer ${
+            className={`motion-press petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-1.5 text-xs font-bold cursor-pointer ${
               post.isFollowingAuthor
                 ? 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-red-300 hover:text-red-500'
                 : 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]'
@@ -341,7 +341,7 @@ export function PostDetailPage() {
                       type="submit"
                       disabled={createCommentMutation.isPending}
                       aria-label="Send reply"
-                      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white transition hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+                      className="motion-press motion-pop flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
                     >
                       <Send className="h-4 w-4" />
                     </button>
@@ -353,13 +353,16 @@ export function PostDetailPage() {
                   type="button"
                   onClick={() => likePostMutation.mutate(post.isLiked)}
                   aria-label="Like post"
-                  className={`flex items-center gap-1 text-xs font-bold transition cursor-pointer ${
+                  className={`motion-press flex items-center gap-1 text-xs font-bold cursor-pointer ${
                     post.isLiked
                       ? 'text-[var(--color-like)]'
                       : 'text-[var(--color-text-muted)] hover:text-[var(--color-like)]'
                   }`}
                 >
-                  <Heart className={`h-5 w-5 ${post.isLiked ? 'fill-current' : ''}`} />
+                  <Heart
+                    key={post.isLiked ? 'liked' : 'unliked'}
+                    className={`h-5 w-5 ${post.isLiked ? 'motion-pop fill-current' : ''}`}
+                  />
                   <span>{post.likeCount}</span>
                 </button>
 
@@ -368,14 +371,15 @@ export function PostDetailPage() {
                   type="button"
                   onClick={() => starPostMutation.mutate(post.isStarred)}
                   aria-label="Collect post"
-                  className={`flex items-center gap-1 text-xs font-bold transition cursor-pointer ${
+                  className={`motion-press flex items-center gap-1 text-xs font-bold cursor-pointer ${
                     post.isStarred
                       ? 'text-[var(--color-accent-dark)]'
                       : 'text-[var(--color-text-muted)] hover:text-[var(--color-accent-dark)]'
                   }`}
                 >
                   <Star
-                    className={`h-5 w-5 ${post.isStarred ? 'fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
+                    key={post.isStarred ? 'starred' : 'unstarred'}
+                    className={`h-5 w-5 ${post.isStarred ? 'motion-pop fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
                   />
                   <span>{post.starCount}</span>
                 </button>
@@ -387,7 +391,7 @@ export function PostDetailPage() {
                     commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
                   }
                   aria-label="Jump to comments"
-                  className="flex items-center gap-1 text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-primary)] cursor-pointer"
+                  className="motion-press flex items-center gap-1 text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-primary)] cursor-pointer"
                 >
                   <MessageCircle className="h-5 w-5" />
                   <span>{post.commentCount}</span>

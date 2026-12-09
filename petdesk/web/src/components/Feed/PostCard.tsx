@@ -66,30 +66,34 @@ export function PostCard({
         <button
           type="button"
           onClick={() => onToggleLike(post)}
-          className={`flex items-center gap-1.5 transition cursor-pointer ${
+          className={`motion-press flex items-center gap-1.5 cursor-pointer ${
             post.isLiked ? 'text-[var(--color-like)]' : 'hover:text-[var(--color-like)]'
           }`}
         >
-          <Heart className={`h-4 w-4 ${post.isLiked ? 'fill-current' : ''}`} />
+          <Heart
+            key={post.isLiked ? 'liked' : 'unliked'}
+            className={`h-4 w-4 ${post.isLiked ? 'motion-pop fill-current' : ''}`}
+          />
           <span>{post.likeCount}</span>
         </button>
 
         <button
           type="button"
           onClick={() => onToggleStar(post)}
-          className={`flex items-center gap-1.5 transition cursor-pointer ${
+          className={`motion-press flex items-center gap-1.5 cursor-pointer ${
             post.isStarred ? 'text-[var(--color-accent-dark)]' : 'hover:text-[var(--color-accent-dark)]'
           }`}
         >
           <Star
-            className={`h-4 w-4 ${post.isStarred ? 'fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
+            key={post.isStarred ? 'starred' : 'unstarred'}
+            className={`h-4 w-4 ${post.isStarred ? 'motion-pop fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
           />
           <span>{post.starCount}</span>
         </button>
 
         <Link
           to={`/posts/${post.id}`}
-          className="flex items-center gap-1.5 transition hover:text-[var(--color-primary)]"
+          className="motion-press flex items-center gap-1.5 hover:text-[var(--color-primary)]"
         >
           <MessageCircle className="h-4 w-4" />
           <span>{post.commentCount}</span>
