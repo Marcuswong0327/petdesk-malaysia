@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { ChevronDown, ChevronUp, Heart, Trash2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type CommentItem as CommentDto } from '../../lib/api'
@@ -37,16 +38,24 @@ export function CommentItem({
 
   const remainingReplies = Math.max(0, comment.replyCount - (comment.repliesPreview?.length ?? 0))
 
+  const commentProfileHref =
+    comment.authorId === currentUserId ? '/profile' : `/users/${comment.authorId}`
+
   return (
     <div className="border-b border-[var(--color-divider)] py-4 last:border-b-0">
       <div className="flex gap-3">
-        <Avatar name={comment.author.displayName} src={comment.author.avatarUrl} size="sm" />
+        <Link to={commentProfileHref} className="shrink-0">
+          <Avatar name={comment.author.displayName} src={comment.author.avatarUrl} size="sm" />
+        </Link>
         <div className="min-w-0 flex-1">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 min-w-0">
-              <span className="truncate text-sm font-bold text-[var(--color-text)]">
+              <Link
+                to={commentProfileHref}
+                className="truncate text-sm font-bold text-[var(--color-text)] hover:text-[var(--color-primary)]"
+              >
                 {comment.author.displayName}
-              </span>
+              </Link>
               {comment.authorId === postAuthorId && (
                 <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
                   Author
@@ -102,70 +111,86 @@ export function CommentItem({
           {/* 1-Level Nested Replies */}
           {replies.length > 0 && (
             <div className="mt-3 space-y-3 rounded-xl bg-[var(--color-bg)] p-3">
-              {replies.map((reply) => (
-                <div key={reply.id} className="flex gap-2.5">
-                  <Avatar name={reply.author.displayName} src={reply.author.avatarUrl} size="sm" />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex items-center gap-1.5 min-w-0">
-                        <span className="truncate text-xs font-bold text-[var(--color-text)]">
-                          {reply.author.displayName}
-                        </span>
-                        {reply.authorId === postAuthorId && (
-                          <span className="rounded-full bg-[var(--color-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
-                            Author
-                          </span>
-                        )}
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => onToggleLike(reply)}
-                        className={`flex items-center gap-1 text-xs font-semibold cursor-pointer ${
-                          reply.isLiked
-                            ? 'text-[var(--color-like)]'
-                            : 'text-[var(--color-text-muted)] hover:text-[var(--color-like)]'
-                        }`}
-                      >
-                        <Heart className={`h-3 w-3 ${reply.isLiked ? 'fill-current' : ''}`} />
-                        <span>{reply.likeCount}</span>
-                      </button>
-                    </div>
-                    <p className="mt-0.5 whitespace-pre-wrap text-xs leading-relaxed text-[var(--color-text)]">
-                      {reply.replyToUser && (
-                        <span className="mr-1 font-semibold text-[var(--color-primary)]">
-                          @{reply.replyToUser.displayName}
-                        </span>
-                      )}
-                      {reply.content}
-                    </p>
-                    <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--color-text-muted)]">
-                      <span>{formatRelativeTime(reply.createdAt)}</span>
-                      <button
-                        type="button"
-                        onClick={() =>
-                          onReplyClick({
-                            parentId: comment.id,
-                            replyToUserId: reply.authorId,
-                            replyToName: reply.author.displayName,
-                          })
-                        }
-                        className="font-semibold hover:text-[var(--color-primary)] cursor-pointer"
-                      >
-                        Reply
-                      </button>
-                      {reply.authorId === currentUserId && (
+              {replies.map((reply) => {
+                const replyProfileHref =
+                  reply.authorId === currentUserId ? '/profile' : `/users/${reply.authorId}`
+                return (
+                  <div key={reply.id} className="flex gap-2.5">
+                    <Link to={replyProfileHref} className="shrink-0">
+                      <Avatar name={reply.author.displayName} src={reply.author.avatarUrl} size="sm" />
+                    </Link>
+                    <div className="min-w-0 flex-1">
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <Link
+                            to={replyProfileHref}
+                            className="truncate text-xs font-bold text-[var(--color-text)] hover:text-[var(--color-primary)]"
+                          >
+                            {reply.author.displayName}
+                          </Link>
+                          {reply.authorId === postAuthorId && (
+                            <span className="rounded-full bg-[var(--color-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
+                              Author
+                            </span>
+                          )}
+                        </div>
                         <button
                           type="button"
-                          onClick={() => onDelete(reply.id)}
-                          className="hover:text-red-500 cursor-pointer"
+                          onClick={() => onToggleLike(reply)}
+                          className={`flex items-center gap-1 text-xs font-semibold cursor-pointer ${
+                            reply.isLiked
+                              ? 'text-[var(--color-like)]'
+                              : 'text-[var(--color-text-muted)] hover:text-[var(--color-like)]'
+                          }`}
                         >
-                          Delete
+                          <Heart className={`h-3 w-3 ${reply.isLiked ? 'fill-current' : ''}`} />
+                          <span>{reply.likeCount}</span>
                         </button>
-                      )}
+                      </div>
+                      <p className="mt-0.5 whitespace-pre-wrap text-xs leading-relaxed text-[var(--color-text)]">
+                        {reply.replyToUser && (
+                          <Link
+                            to={
+                              reply.replyToUser.id === currentUserId
+                                ? '/profile'
+                                : `/users/${reply.replyToUser.id}`
+                            }
+                            className="mr-1 font-semibold text-[var(--color-primary)] hover:underline"
+                          >
+                            @{reply.replyToUser.displayName}
+                          </Link>
+                        )}
+                        {reply.content}
+                      </p>
+                      <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--color-text-muted)]">
+                        <span>{formatRelativeTime(reply.createdAt)}</span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            onReplyClick({
+                              parentId: comment.id,
+                              replyToUserId: reply.authorId,
+                              replyToName: reply.author.displayName,
+                            })
+                          }
+                          className="font-semibold hover:text-[var(--color-primary)] cursor-pointer"
+                        >
+                          Reply
+                        </button>
+                        {reply.authorId === currentUserId && (
+                          <button
+                            type="button"
+                            onClick={() => onDelete(reply.id)}
+                            className="hover:text-red-500 cursor-pointer"
+                          >
+                            Delete
+                          </button>
+                        )}
+                      </div>
                     </div>
                   </div>
-                </div>
-              ))}
+                )
+              })}
 
               {remainingReplies > 0 && !expanded && (
                 <button

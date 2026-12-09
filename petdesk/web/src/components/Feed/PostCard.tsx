@@ -21,21 +21,25 @@ export function PostCard({
   onDelete,
 }: PostCardProps) {
   const isOwner = post.authorId === currentUserId
+  const authorProfileHref = isOwner ? '/profile' : `/users/${post.authorId}`
 
   return (
     <article className="petdesk-card p-4 transition hover:shadow-md">
       <div className="flex items-start justify-between gap-3">
-        <div className="flex items-center gap-3 min-w-0">
+        <Link
+          to={authorProfileHref}
+          className="group flex items-center gap-3 min-w-0 focus:outline-none"
+        >
           <Avatar name={post.author.displayName} src={post.author.avatarUrl} size="md" />
           <div className="min-w-0">
-            <p className="truncate text-sm font-bold text-[var(--color-text)]">
+            <p className="truncate text-sm font-bold text-[var(--color-text)] transition group-hover:text-[var(--color-primary)]">
               {post.author.displayName}
             </p>
             <p className="text-xs text-[var(--color-text-muted)]">
               {formatRelativeTime(post.createdAt)}
             </p>
           </div>
-        </div>
+        </Link>
 
         {isOwner && onDelete && (
           <button

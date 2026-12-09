@@ -135,6 +135,23 @@ describe('Community API Integration (Postgres 16)', () => {
     expect(followingFeed.body.items.length).toBeGreaterThanOrEqual(2)
     expect(followingFeed.body.items[0].isFollowingAuthor).toBe(true)
 
+    // Public profile & user posts lookup
+    const publicProfile = await request(app)
+      .get(`/api/users/${userAId}`)
+      .set(devAuthHeaders(USER_B))
+      .expect(200)
+    expect(publicProfile.body.user.id).toBe(userAId)
+    expect(publicProfile.body.user.isFollowing).toBe(true)
+    expect(publicProfile.body.user.isMe).toBe(false)
+    expect(publicProfile.body.user.email).toBeUndefined()
+    expect(publicProfile.body.user.firebaseUid).toBeUndefined()
+
+    const userAPosts = await request(app)
+      .get(`/api/users/${userAId}/posts`)
+      .set(devAuthHeaders(USER_B))
+      .expect(200)
+    expect(userAPosts.body.items.length).toBe(2)
+
     // 5. Top-level comment + 1-level nested reply + comment like
     const topComment = await request(app)
       .post(`/api/posts/${post2Id}/comments`)

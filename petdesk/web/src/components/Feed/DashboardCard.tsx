@@ -17,20 +17,20 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
   return (
     <section className="petdesk-card p-5">
       <div className="flex items-center justify-between gap-3">
-        <div className="flex items-center gap-3.5 min-w-0">
+        <Link to="/profile" className="group flex items-center gap-3.5 min-w-0 focus:outline-none">
           <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
               {greeting}
             </p>
             <h2 className="truncate font-heading text-xl font-bold text-[var(--color-text)]">
-              Hey, <span className="text-[var(--color-primary)]">{firstName}</span>
+              Hey, <span className="text-[var(--color-primary)] group-hover:underline">{firstName}</span>
             </h2>
             <p className="truncate text-xs text-[var(--color-text-soft)]">
               Share milestones &amp; ask fellow pet parents today!
             </p>
           </div>
-        </div>
+        </Link>
       </div>
 
       {/* Compact Personal Stats */}
