@@ -8,6 +8,10 @@ import { usersRouter } from './routes/users.js'
 import { uploadsRouter, LOCAL_UPLOADS_DIR } from './routes/uploads.js'
 import { postsRouter } from './routes/posts.js'
 import { commentsRouter } from './routes/comments.js'
+import { petsRouter } from './routes/pets.js'
+import { careLogsRouter } from './routes/careLogs.js'
+import { remindersRouter } from './routes/reminders.js'
+import { calendarRouter } from './routes/calendar.js'
 
 export function createApp() {
   const app = express()
@@ -49,6 +53,10 @@ export function createApp() {
   app.use('/api/users', usersRouter)
   app.use('/api/uploads', uploadsRouter)
   app.use('/api/posts', postsRouter)
+  app.use('/api/pets', petsRouter)
+  app.use('/api/care-logs', careLogsRouter)
+  app.use('/api/reminders', remindersRouter)
+  app.use('/api/calendar', calendarRouter)
   app.use('/api', commentsRouter)
 
   app.use((_req, res) => {

@@ -17,17 +17,22 @@ model User {
   postsCount     Int      @default(0) @map("posts_count")
   followersCount Int      @default(0) @map("followers_count")
   followingCount Int      @default(0) @map("following_count")
+  plan           String   @default("FREE")
   createdAt      DateTime @default(now()) @map("created_at")
   updatedAt      DateTime @updatedAt @map("updated_at")
 
   posts          Post[]
-  comments       Comment[]     @relation("CommentAuthor")
-  repliedTo      Comment[]     @relation("CommentReplyToUser")
+  comments       Comment[]       @relation("CommentAuthor")
+  repliedTo      Comment[]       @relation("CommentReplyToUser")
   postLikes      PostLike[]
   postStars      PostStar[]
   commentLikes   CommentLike[]
-  following      Follow[]      @relation("UserFollowing")
-  followers      Follow[]      @relation("UserFollowers")
+  following      Follow[]        @relation("UserFollowing")
+  followers      Follow[]        @relation("UserFollowers")
+  pets           Pet[]
+  customLogTypes CustomLogType[]
+  careLogs       CareLog[]
+  reminders      Reminder[]
 
   @@map("users")
 }
@@ -143,4 +148,96 @@ model Follow {
   @@id([followerId, followingId])
   @@index([followingId])
   @@map("follows")
+}
+
+model Pet {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  name      String
+  species   String    @default("Dog")
+  breed     String?
+  birthdate DateTime?
+  avatarUrl String?   @map("avatar_url")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  careLogs  CareLog[]
+  reminders Reminder[]
+
+  @@index([userId, createdAt(sort: Asc)])
+  @@map("pets")
+}
+
+model CustomLogType {
+  id        String    @id @default(cuid())
+  userId    String    @map("user_id")
+  name      String
+  iconKey   String    @default("sparkles") @map("icon_key")
+  color     String    @default("#F5842B")
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  careLogs  CareLog[]
+
+  @@unique([userId, name])
+  @@index([userId])
+  @@map("custom_log_types")
+}
+
+model CareLog {
+  id            String         @id @default(cuid())
+  userId        String         @map("user_id")
+  petId         String?        @map("pet_id")
+  categoryKey   String         @map("category_key")
+  categoryLabel String         @map("category_label")
+  customTypeId  String?        @map("custom_type_id")
+  loggedAt      DateTime       @map("logged_at")
+  note          String?
+  deletedAt     DateTime?      @map("deleted_at")
+  createdAt     DateTime       @default(now()) @map("created_at")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pet           Pet?           @relation(fields: [petId], references: [id], onDelete: SetNull)
+  customType    CustomLogType? @relation(fields: [customTypeId], references: [id], onDelete: SetNull)
+  images        CareLogImage[]
+
+  @@index([userId, loggedAt(sort: Desc)])
+  @@index([userId, petId, loggedAt(sort: Desc)])
+  @@map("care_logs")
+}
+
+model CareLogImage {
+  id        String   @id @default(cuid())
+  careLogId String   @map("care_log_id")
+  objectKey String   @map("object_key")
+  url       String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  careLog   CareLog  @relation(fields: [careLogId], references: [id], onDelete: Cascade)
+
+  @@index([careLogId, sortOrder])
+  @@map("care_log_images")
+}
+
+model Reminder {
+  id             String    @id @default(cuid())
+  userId         String    @map("user_id")
+  petId          String?   @map("pet_id")
+  category       String
+  title          String
+  note           String?
+  scheduleType   String    @default("ONE_OFF") @map("schedule_type")
+  repeatInterval String?   @map("repeat_interval")
+  dueAt          DateTime  @map("due_at")
+  completedAt    DateTime? @map("completed_at")
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  user           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  pet            Pet?      @relation(fields: [petId], references: [id], onDelete: SetNull)
+
+  @@index([userId, dueAt(sort: Asc)])
+  @@index([userId, petId, dueAt(sort: Asc)])
+  @@map("reminders")
 }

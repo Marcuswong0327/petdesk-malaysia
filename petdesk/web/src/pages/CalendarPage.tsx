@@ -1,64 +1,657 @@
-import { CalendarDays, ShieldCheck, Syringe, Scale } from 'lucide-react'
+import { useEffect, useRef, useState } from 'react'
+import {
+  Bell,
+  BellRing,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  Circle,
+  Loader2,
+  PawPrint,
+  Plus,
+  Repeat,
+  Trash2,
+  X,
+} from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api, type CareLogItem, type ReminderItem } from '../lib/api'
+import {
+  formatDayHeading,
+  formatMonthHeading,
+  formatShortTime,
+  getMonthGridDays,
+  getRangeBounds,
+  getWeekDays,
+  toLocalDateKey,
+} from '../lib/calendarDates'
+import { getCareIcon, getReminderCategoryMeta } from '../lib/careIcons'
+import { useQuickAction } from '../contexts/QuickActionContext'
 import { AppShell } from '../components/Layout/AppShell'
 
+const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+
 export function CalendarPage() {
+  const queryClient = useQueryClient()
+  const { pets, selectedPetId, setSelectedPetId, openSheet } = useQuickAction()
+
+  const [viewMode, setViewMode] = useState<'week' | 'month'>('week')
+  const [viewMenuOpen, setViewMenuOpen] = useState(false)
+  const [petFilterMode, setPetFilterMode] = useState<'all' | 'selected'>('all')
+  const [petMenuOpen, setPetMenuOpen] = useState(false)
+  const [selectedDate, setSelectedDate] = useState<Date>(() => new Date())
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
+  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(
+    () => (typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'),
+  )
+  const notifiedIdsRef = useRef<Set<string>>(new Set())
+
+  const visibleDays =
+    viewMode === 'week' ? getWeekDays(selectedDate) : getMonthGridDays(selectedDate)
+  const range = getRangeBounds(visibleDays)
+  const activePetFilter = petFilterMode === 'selected' ? selectedPetId : null
+
+  const calendarQuery = useQuery({
+    queryKey: ['calendar', range.from, range.to, activePetFilter],
+    queryFn: () =>
+      api.getCalendar({
+        from: range.from,
+        to: range.to,
+        petId: activePetFilter,
+      }),
+    staleTime: 15_000,
+  })
+
+  const toggleReminderMutation = useMutation({
+    mutationFn: (id: string) => api.toggleReminder(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+    },
+  })
+
+  const deleteReminderMutation = useMutation({
+    mutationFn: (id: string) => api.deleteReminder(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+    },
+  })
+
+  const deleteLogMutation = useMutation({
+    mutationFn: (id: string) => api.deleteCareLog(id),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+    },
+  })
+
+  const allReminders = calendarQuery.data?.reminders ?? []
+  const allLogs = calendarQuery.data?.logs ?? []
+
+  // Group items by local YYYY-MM-DD key during render
+  const remindersByDay = new Map<string, ReminderItem[]>()
+  for (const r of allReminders) {
+    const key = toLocalDateKey(new Date(r.dueAt))
+    const list = remindersByDay.get(key) ?? []
+    list.push(r)
+    remindersByDay.set(key, list)
+  }
+
+  const logsByDay = new Map<string, CareLogItem[]>()
+  for (const l of allLogs) {
+    const key = toLocalDateKey(new Date(l.loggedAt))
+    const list = logsByDay.get(key) ?? []
+    list.push(l)
+    logsByDay.set(key, list)
+  }
+
+  const todayKey = toLocalDateKey(new Date())
+  const selectedKey = toLocalDateKey(selectedDate)
+  const selectedReminders = remindersByDay.get(selectedKey) ?? []
+  const selectedLogs = logsByDay.get(selectedKey) ?? []
+  const hasAnythingForDay = selectedReminders.length > 0 || selectedLogs.length > 0
+
+  // Due today (pending) reminders for notification banner & browser Notification API
+  const dueTodayPending = (remindersByDay.get(todayKey) ?? []).filter((r) => !r.completedAt)
+
+  // External browser Notification API sync (AGENTS.md Section 4.6)
+  useEffect(() => {
+    if (notifPermission !== 'granted' || typeof window === 'undefined' || !('Notification' in window)) {
+      return
+    }
+    const nowMs = Date.now()
+    for (const r of dueTodayPending) {
+      if (notifiedIdsRef.current.has(r.id)) continue
+      if (Date.parse(r.dueAt) <= nowMs) {
+        notifiedIdsRef.current.add(r.id)
+        new Notification('PetDesk Reminder', {
+          body: r.notificationLabel,
+        })
+      }
+    }
+  }, [dueTodayPending, notifPermission])
+
+  const handleEnableNotifications = async () => {
+    if (typeof window === 'undefined' || !('Notification' in window)) return
+    const result = await Notification.requestPermission()
+    setNotifPermission(result)
+  }
+
+  const shiftPeriod = (direction: -1 | 1) => {
+    const next = new Date(selectedDate)
+    if (viewMode === 'week') {
+      next.setDate(next.getDate() + direction * 7)
+    } else {
+      next.setMonth(next.getMonth() + direction)
+    }
+    setSelectedDate(next)
+  }
+
+  const activePetObj = pets.find((p) => p.id === activePetFilter) ?? null
+
   return (
     <AppShell>
-      <header className="mb-4">
-        <h1 className="font-heading text-2xl font-extrabold text-[var(--color-text)]">
-          Vaccine &amp; Care <span className="text-[var(--color-primary)]">Calendar</span>
-        </h1>
-        <p className="text-sm text-[var(--color-text-muted)]">
-          Coming in Phase 2 — stay ahead of vaccines, deworming, and repeating care reminders.
-        </p>
-      </header>
+      {/* Top Calendar Header (Warm Marigold/Cream PetDesk Theme) */}
+      <section className="overflow-hidden rounded-3xl border border-[var(--color-divider)] bg-white shadow-xs">
+        <div className="bg-[var(--color-accent)] px-4 pb-4 pt-4 sm:px-5">
+          <div className="flex items-center justify-between gap-2">
+            <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
+              Calendar
+            </h1>
 
-      <div className="petdesk-card p-6">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-            <CalendarDays className="h-6 w-6" />
-          </span>
-          <div>
-            <span className="rounded-full bg-[var(--color-secondary)] px-2.5 py-0.5 text-[10px] font-bold uppercase text-white">
-              Phase 2 Roadmap
-            </span>
-            <h2 className="mt-1 font-heading text-lg font-bold text-[var(--color-text)]">
-              Unified Pet Health Schedule
-            </h2>
+            <div className="flex items-center gap-2">
+              {notifPermission === 'default' && (
+                <button
+                  type="button"
+                  onClick={() => void handleEnableNotifications()}
+                  className="petdesk-pill inline-flex items-center gap-1.5 bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-white cursor-pointer"
+                >
+                  <Bell className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  Alerts
+                </button>
+              )}
+
+              <button
+                type="button"
+                onClick={() => setSelectedDate(new Date())}
+                className="petdesk-pill bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs transition hover:bg-white cursor-pointer"
+              >
+                Today
+              </button>
+            </div>
+          </div>
+
+          {/* Controls Row: Week/Month Dropdown + Pet Filter Dropdown + Prev/Next */}
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {/* Week / Month Dropdown */}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setViewMenuOpen((prev) => !prev)
+                    setPetMenuOpen(false)
+                  }}
+                  className="petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-text)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                >
+                  <span>{viewMode === 'week' ? 'Week' : 'Month'}</span>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                </button>
+
+                {viewMenuOpen && (
+                  <div className="absolute left-0 top-9 z-30 w-36 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                    {(['week', 'month'] as const).map((mode) => (
+                      <button
+                        key={mode}
+                        type="button"
+                        onClick={() => {
+                          setViewMode(mode)
+                          setViewMenuOpen(false)
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold transition cursor-pointer ${
+                          viewMode === mode
+                            ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                            : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
+                        }`}
+                      >
+                        <span className="capitalize">{mode}</span>
+                        {viewMode === mode && <Check className="h-3.5 w-3.5" />}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
+
+              {/* Pet Filter Dropdown */}
+              {pets.length > 0 && (
+                <div className="relative">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPetMenuOpen((prev) => !prev)
+                      setViewMenuOpen(false)
+                    }}
+                    className="petdesk-pill inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer"
+                  >
+                    <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    <span>{activePetObj ? activePetObj.name : 'All Pets'}</span>
+                    <ChevronDown className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                  </button>
+
+                  {petMenuOpen && (
+                    <div className="absolute left-0 top-9 z-30 w-44 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setPetFilterMode('all')
+                          setPetMenuOpen(false)
+                        }}
+                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
+                          petFilterMode === 'all'
+                            ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                            : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
+                        }`}
+                      >
+                        <span>All Pets</span>
+                        {petFilterMode === 'all' && <Check className="h-3.5 w-3.5" />}
+                      </button>
+                      {pets.map((pet) => {
+                        const active = petFilterMode === 'selected' && pet.id === selectedPetId
+                        return (
+                          <button
+                            key={pet.id}
+                            type="button"
+                            onClick={() => {
+                              setSelectedPetId(pet.id)
+                              setPetFilterMode('selected')
+                              setPetMenuOpen(false)
+                            }}
+                            className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
+                              active
+                                ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                                : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
+                            }`}
+                          >
+                            <span className="truncate">{pet.name}</span>
+                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          </button>
+                        )
+                      })}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+
+            {/* Month label & Prev/Next */}
+            <div className="flex items-center gap-1.5">
+              <span className="text-xs font-bold text-[var(--color-text)]">
+                {formatMonthHeading(selectedDate)}
+              </span>
+              <button
+                type="button"
+                onClick={() => shiftPeriod(-1)}
+                aria-label="Previous period"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
+              >
+                <ChevronLeft className="h-4 w-4" />
+              </button>
+              <button
+                type="button"
+                onClick={() => shiftPeriod(1)}
+                aria-label="Next period"
+                className="flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
+              >
+                <ChevronRight className="h-4 w-4" />
+              </button>
+            </div>
           </div>
         </div>
 
-        <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-[var(--color-cream-soft)] p-4">
-            <Syringe className="h-5 w-5 text-[var(--color-primary)]" />
-            <p className="mt-2 font-heading text-sm font-bold text-[var(--color-text)]">
-              Vaccine Calendar
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Annual boosters, puppy/kitten series, and clinic due dates in one view.
-            </p>
+        {/* Week Strip OR Month Grid */}
+        <div className="bg-[var(--color-cream-soft)] px-2 py-3 sm:px-4">
+          <div className="mb-1.5 grid grid-cols-7 text-center text-[11px] font-bold text-[var(--color-text-muted)]">
+            {WEEKDAY_LABELS.map((label) => (
+              <span key={label}>{label}</span>
+            ))}
           </div>
-          <div className="rounded-xl bg-[var(--color-cream-soft)] p-4">
-            <ShieldCheck className="h-5 w-5 text-[var(--color-secondary-hover)]" />
-            <p className="mt-2 font-heading text-sm font-bold text-[var(--color-text)]">
-              19 Care Log Types
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Tap the center <strong>+</strong> button now to preview scheduling Deworming,
-              Medication, Flea, Bath, and more.
-            </p>
-          </div>
-          <div className="rounded-xl bg-[var(--color-cream-soft)] p-4">
-            <Scale className="h-5 w-5 text-[var(--color-accent-dark)]" />
-            <p className="mt-2 font-heading text-sm font-bold text-[var(--color-text)]">
-              Weight Alerts
-            </p>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              Monthly weight trend checks to spot early health changes sooner.
-            </p>
+
+          <div className="grid grid-cols-7 gap-y-1.5 text-center">
+            {visibleDays.map((day) => {
+              const key = toLocalDateKey(day)
+              const isSelected = key === selectedKey
+              const isToday = key === todayKey
+              const inCurrentMonth = day.getMonth() === selectedDate.getMonth()
+              const hasRem = (remindersByDay.get(key)?.length ?? 0) > 0
+              const hasLog = (logsByDay.get(key)?.length ?? 0) > 0
+
+              return (
+                <button
+                  key={key}
+                  type="button"
+                  onClick={() => setSelectedDate(day)}
+                  className={`mx-auto flex h-11 w-10 flex-col items-center justify-center rounded-2xl text-xs font-bold transition cursor-pointer ${
+                    isSelected
+                      ? 'bg-[var(--color-primary)] text-white shadow-sm'
+                      : isToday
+                        ? 'bg-white text-[var(--color-primary)] ring-2 ring-[var(--color-primary)]'
+                        : viewMode === 'month' && !inCurrentMonth
+                          ? 'text-[var(--color-text-muted)]/45 hover:bg-white/60'
+                          : 'text-[var(--color-text)] hover:bg-white'
+                  }`}
+                >
+                  <span>{day.getDate()}</span>
+                  <span className="mt-0.5 flex h-1.5 items-center gap-0.5">
+                    {hasRem && (
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isSelected ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-primary)]'
+                        }`}
+                      />
+                    )}
+                    {hasLog && (
+                      <span
+                        className={`h-1.5 w-1.5 rounded-full ${
+                          isSelected ? 'bg-white' : 'bg-[var(--color-secondary)]'
+                        }`}
+                      />
+                    )}
+                  </span>
+                </button>
+              )
+            })}
           </div>
         </div>
-      </div>
+      </section>
+
+      {/* Live Due-Today Notification Banner (Action + Pet Name) */}
+      {dueTodayPending.length > 0 && (
+        <section className="mt-4 rounded-2xl border border-[var(--color-primary)]/30 bg-[var(--color-primary-soft)] p-3.5">
+          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary)]">
+            <BellRing className="h-4 w-4" />
+            <span>Today&apos;s Due Reminders ({dueTodayPending.length})</span>
+          </div>
+          <div className="mt-2 space-y-2">
+            {dueTodayPending.map((rem) => (
+              <div
+                key={rem.id}
+                className="flex items-center justify-between gap-2 rounded-xl bg-white px-3 py-2 shadow-2xs"
+              >
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-[var(--color-text)]">
+                    {rem.notificationLabel}
+                  </p>
+                  <p className="text-[11px] text-[var(--color-text-muted)]">
+                    Due at {formatShortTime(rem.dueAt)}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => toggleReminderMutation.mutate(rem.id)}
+                  className="petdesk-pill shrink-0 bg-[var(--color-secondary)] px-3 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-secondary-hover)] cursor-pointer"
+                >
+                  Mark Done
+                </button>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Selected Day Agenda */}
+      <section className="mt-4">
+        <div className="mb-3 flex items-center justify-between">
+          <h2 className="font-heading text-sm font-bold text-[var(--color-text)]">
+            {formatDayHeading(selectedDate)}
+          </h2>
+          <button
+            type="button"
+            onClick={() =>
+              openSheet({ initialView: 'reminder-category', defaultDate: selectedDate })
+            }
+            className="petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[var(--color-primary)] hover:text-white cursor-pointer"
+          >
+            <Plus className="h-3.5 w-3.5" />
+            Add Reminder
+          </button>
+        </div>
+
+        {calendarQuery.isLoading ? (
+          <div className="flex justify-center py-14">
+            <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
+          </div>
+        ) : !hasAnythingForDay ? (
+          /* Empty State matching Screenshot 1 + curved arrow pointing to center '+' */
+          <div className="petdesk-card flex flex-col items-center justify-center px-6 py-12 text-center">
+            <p className="max-w-xs text-sm font-semibold leading-relaxed text-[var(--color-text-soft)]">
+              Nothing planned for this day. Tap{' '}
+              <span className="font-extrabold text-[var(--color-primary)]">+</span> to add a
+              reminder, mark it done here when notified.
+            </p>
+
+            <button
+              type="button"
+              onClick={() =>
+                openSheet({ initialView: 'reminder-category', defaultDate: selectedDate })
+              }
+              className="petdesk-pill mt-4 hidden items-center gap-2 bg-[var(--color-primary)] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] md:inline-flex cursor-pointer"
+            >
+              <Plus className="h-4 w-4" />
+              Schedule a Reminder
+            </button>
+
+            {/* Curved arrow pointing down toward center '+' FAB on mobile */}
+            <svg
+              className="mt-8 h-20 w-20 text-[var(--color-primary)] md:hidden"
+              viewBox="0 0 100 100"
+              fill="none"
+              aria-hidden="true"
+            >
+              <path
+                d="M36 12 C 26 42, 36 66, 62 84"
+                stroke="currentColor"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+              />
+              <path
+                d="M48 84 L 64 85 L 60 69"
+                stroke="currentColor"
+                strokeWidth="4.5"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              />
+            </svg>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {/* Reminders List */}
+            {selectedReminders.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  Reminders ({selectedReminders.length})
+                </p>
+                {selectedReminders.map((rem) => {
+                  const meta = getReminderCategoryMeta(rem.category)
+                  const Icon = meta.icon
+                  const isDone = Boolean(rem.completedAt)
+                  return (
+                    <div
+                      key={rem.id}
+                      className={`petdesk-card flex items-start justify-between gap-3 p-4 transition ${
+                        isDone ? 'opacity-65' : ''
+                      }`}
+                    >
+                      <div className="flex items-start gap-3 min-w-0">
+                        <button
+                          type="button"
+                          onClick={() => toggleReminderMutation.mutate(rem.id)}
+                          aria-label={isDone ? 'Mark reminder pending' : 'Mark reminder done'}
+                          className="mt-0.5 shrink-0 text-[var(--color-primary)] cursor-pointer"
+                        >
+                          {isDone ? (
+                            <CheckCircle2 className="h-5 w-5 text-[var(--color-secondary-hover)]" />
+                          ) : (
+                            <Circle className="h-5 w-5" />
+                          )}
+                        </button>
+
+                        <span
+                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                          style={{ backgroundColor: meta.bg, color: meta.tint }}
+                        >
+                          <Icon className="h-4 w-4" />
+                        </span>
+
+                        <div className="min-w-0">
+                          <p
+                            className={`text-sm font-bold text-[var(--color-text)] ${
+                              isDone ? 'line-through' : ''
+                            }`}
+                          >
+                            {rem.notificationLabel}
+                          </p>
+                          <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
+                            <span>{formatShortTime(rem.dueAt)}</span>
+                            <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 font-semibold text-[var(--color-text-soft)]">
+                              {meta.label}
+                            </span>
+                            {rem.scheduleType === 'REPEATING' && rem.repeatInterval && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-secondary-soft)] px-2 py-0.5 font-semibold text-[var(--color-secondary-hover)]">
+                                <Repeat className="h-3 w-3" />
+                                {rem.repeatInterval.toLowerCase()}
+                              </span>
+                            )}
+                          </div>
+                          {rem.note && (
+                            <p className="mt-1 text-xs text-[var(--color-text-soft)]">{rem.note}</p>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => deleteReminderMutation.mutate(rem.id)}
+                        aria-label="Delete reminder"
+                        className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+
+            {/* Quick Logs List */}
+            {selectedLogs.length > 0 && (
+              <div className="space-y-2.5">
+                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  Quick Logs ({selectedLogs.length})
+                </p>
+                {selectedLogs.map((log) => {
+                  const Icon = getCareIcon(
+                    log.categoryKey === 'walk'
+                      ? 'footprints'
+                      : log.categoryKey === 'food'
+                        ? 'utensils'
+                        : log.categoryKey === 'nails'
+                          ? 'scissors'
+                          : log.categoryKey === 'deworming'
+                            ? 'shield-alert'
+                            : log.categoryKey === 'flea'
+                              ? 'bug'
+                              : log.categoryKey === 'tick'
+                                ? 'bug-off'
+                                : log.categoryKey === 'urine'
+                                  ? 'droplets'
+                                  : log.categoryKey === 'vomit'
+                                    ? 'droplet'
+                                    : log.categoryKey === 'feces'
+                                      ? 'alert-triangle'
+                                      : 'sparkles',
+                  )
+                  return (
+                    <div
+                      key={log.id}
+                      className="petdesk-card flex items-start justify-between gap-3 p-4"
+                    >
+                      <div className="flex items-start gap-3 min-w-0 flex-1">
+                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
+                          <Icon className="h-4 w-4" />
+                        </span>
+                        <div className="min-w-0 flex-1">
+                          <div className="flex flex-wrap items-center gap-2">
+                            <p className="text-sm font-bold text-[var(--color-text)]">
+                              {log.categoryLabel}
+                              {log.pet ? ` — ${log.pet.name}` : ''}
+                            </p>
+                            <span className="text-[11px] text-[var(--color-text-muted)]">
+                              {formatShortTime(log.loggedAt)}
+                            </span>
+                          </div>
+                          {log.note && (
+                            <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--color-text-soft)]">
+                              {log.note}
+                            </p>
+                          )}
+                          {log.images.length > 0 && (
+                            <div className="mt-2 flex gap-2">
+                              {log.images.map((img) => (
+                                <button
+                                  key={img.id}
+                                  type="button"
+                                  onClick={() => setLightboxUrl(img.url)}
+                                  className="h-16 w-16 overflow-hidden rounded-xl border border-[var(--color-divider)] cursor-zoom-in"
+                                >
+                                  <img
+                                    src={img.url}
+                                    alt={log.categoryLabel}
+                                    className="h-full w-full object-cover"
+                                  />
+                                </button>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => deleteLogMutation.mutate(log.id)}
+                        aria-label="Delete care log"
+                        className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            )}
+          </div>
+        )}
+      </section>
+
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/85 p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <button
+            type="button"
+            onClick={() => setLightboxUrl(null)}
+            aria-label="Close photo preview"
+            className="absolute right-4 top-4 rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
+          >
+            <X className="h-6 w-6" />
+          </button>
+          <img
+            src={lightboxUrl}
+            alt="Care log photo"
+            className="max-h-[90vh] max-w-[92vw] rounded-xl object-contain"
+            onClick={(e) => e.stopPropagation()}
+          />
+        </div>
+      )}
     </AppShell>
   )
 }

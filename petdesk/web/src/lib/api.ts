@@ -8,7 +8,68 @@ export interface UserProfile {
   postsCount: number
   followersCount: number
   followingCount: number
+  plan?: string
   savedCount?: number
+}
+
+export interface PetItem {
+  id: string
+  name: string
+  species: string
+  breed: string | null
+  avatarUrl: string | null
+  createdAt: string
+}
+
+export interface BuiltInLogType {
+  key: string
+  label: string
+  iconKey: string
+  color: string
+}
+
+export interface CustomLogTypeItem {
+  id: string
+  name: string
+  iconKey: string
+  color: string
+  createdAt: string
+}
+
+export interface CareLogItem {
+  id: string
+  petId: string | null
+  categoryKey: string
+  categoryLabel: string
+  customTypeId: string | null
+  loggedAt: string
+  note: string | null
+  createdAt: string
+  pet: { id: string; name: string; species: string } | null
+  images: Array<{ id: string; objectKey: string; url: string; sortOrder: number }>
+}
+
+export type ReminderCategory = 'weight' | 'vaccine' | 'appointment' | 'medication'
+export type RepeatInterval = 'DAILY' | 'WEEKLY' | 'BIWEEKLY' | 'MONTHLY' | 'QUARTERLY' | 'YEARLY'
+
+export interface ReminderItem {
+  id: string
+  petId: string | null
+  category: ReminderCategory
+  title: string
+  note: string | null
+  scheduleType: 'ONE_OFF' | 'REPEATING'
+  repeatInterval: RepeatInterval | null
+  dueAt: string
+  completedAt: string | null
+  createdAt: string
+  pet: { id: string; name: string; species: string } | null
+  notificationLabel: string
+}
+
+export interface CalendarRangeResponse {
+  reminders: ReminderItem[]
+  logs: CareLogItem[]
 }
 
 export interface PublicUserProfile {
@@ -213,15 +274,76 @@ export const api = {
   deleteComment: (commentId: string) =>
     requestJson<{ ok: boolean }>(`/api/comments/${commentId}`, { method: 'DELETE' }),
 
-  presignUpload: (mimeType: string, sizeBytes: number) =>
+  presignUpload: (mimeType: string, sizeBytes: number, scope: 'posts' | 'logs' = 'posts') =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
-      body: JSON.stringify({ mimeType, sizeBytes }),
+      body: JSON.stringify({ mimeType, sizeBytes, scope }),
     }),
+
+  getPets: () => requestJson<{ items: PetItem[] }>('/api/pets'),
+  createPet: (payload: { name: string; species: string; breed?: string | null }) =>
+    requestJson<{ pet: PetItem }>('/api/pets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getCareLogTypes: () =>
+    requestJson<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>('/api/care-logs/types'),
+  createCustomLogType: (payload: { name: string; iconKey: string; color: string }) =>
+    requestJson<{ type: CustomLogTypeItem }>('/api/care-logs/types', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteCustomLogType: (typeId: string) =>
+    requestJson<{ ok: boolean }>(`/api/care-logs/types/${typeId}`, { method: 'DELETE' }),
+  createCareLog: (payload: {
+    categoryKey: string
+    customTypeId?: string | null
+    petId?: string | null
+    loggedAt?: string
+    note?: string | null
+    images?: Array<{ objectKey: string; url: string }>
+  }) =>
+    requestJson<{ log: CareLogItem }>('/api/care-logs', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  deleteCareLog: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/care-logs/${id}`, { method: 'DELETE' }),
+
+  createReminder: (payload: {
+    category: ReminderCategory
+    title: string
+    note?: string | null
+    petId?: string | null
+    scheduleType: 'ONE_OFF' | 'REPEATING'
+    repeatInterval?: RepeatInterval | null
+    dueAt: string
+  }) =>
+    requestJson<{ reminder: ReminderItem }>('/api/reminders', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  toggleReminder: (id: string) =>
+    requestJson<{ reminder: ReminderItem; nextReminder: ReminderItem | null }>(
+      `/api/reminders/${id}/toggle`,
+      { method: 'PATCH' },
+    ),
+  deleteReminder: (id: string) =>
+    requestJson<{ ok: boolean }>(`/api/reminders/${id}`, { method: 'DELETE' }),
+
+  getCalendar: (params: { from: string; to: string; petId?: string | null }) => {
+    const qs = new URLSearchParams({ from: params.from, to: params.to })
+    if (params.petId) qs.set('petId', params.petId)
+    return requestJson<CalendarRangeResponse>(`/api/calendar?${qs.toString()}`)
+  },
 }
 
-export async function uploadPhotoFile(file: File): Promise<{ objectKey: string; url: string }> {
-  const presign = await api.presignUpload(file.type, file.size)
+export async function uploadPhotoFile(
+  file: File,
+  scope: 'posts' | 'logs' = 'posts',
+): Promise<{ objectKey: string; url: string }> {
+  const presign = await api.presignUpload(file.type, file.size, scope)
   const putRes = await fetch(presign.uploadUrl, {
     method: 'PUT',
     headers: { 'Content-Type': file.type },
