@@ -29,7 +29,7 @@ export function CalendarPage() {
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
-          <div className="rounded-xl bg-[var(--color-bg)] p-4">
+          <div className="rounded-xl bg-[var(--color-cream-soft)] p-4">
             <Syringe className="h-5 w-5 text-[var(--color-primary)]" />
             <p className="mt-2 font-heading text-sm font-bold text-[var(--color-text)]">
               Vaccine Calendar
@@ -38,8 +38,8 @@ export function CalendarPage() {
               Annual boosters, puppy/kitten series, and clinic due dates in one view.
             </p>
           </div>
-          <div className="rounded-xl bg-[var(--color-bg)] p-4">
-            <ShieldCheck className="h-5 w-5 text-[var(--color-secondary)]" />
+          <div className="rounded-xl bg-[var(--color-cream-soft)] p-4">
+            <ShieldCheck className="h-5 w-5 text-[var(--color-secondary-hover)]" />
             <p className="mt-2 font-heading text-sm font-bold text-[var(--color-text)]">
               19 Care Log Types
             </p>
@@ -48,8 +48,8 @@ export function CalendarPage() {
               Medication, Flea, Bath, and more.
             </p>
           </div>
-          <div className="rounded-xl bg-[var(--color-bg)] p-4">
-            <Scale className="h-5 w-5 text-emerald-600" />
+          <div className="rounded-xl bg-[var(--color-cream-soft)] p-4">
+            <Scale className="h-5 w-5 text-[var(--color-accent-dark)]" />
             <p className="mt-2 font-heading text-sm font-bold text-[var(--color-text)]">
               Weight Alerts
             </p>

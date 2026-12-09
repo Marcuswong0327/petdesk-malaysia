@@ -147,7 +147,7 @@ export function UserProfilePage() {
               </button>
             </div>
 
-            <div className="mt-5 grid grid-cols-3 gap-2 rounded-xl bg-[var(--color-bg)] p-3 text-center">
+            <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
               <div>
                 <p className="font-heading text-base font-bold text-[var(--color-primary)]">
                   {profile.postsCount}
@@ -155,7 +155,7 @@ export function UserProfilePage() {
                 <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Posts</p>
               </div>
               <div>
-                <p className="font-heading text-base font-bold text-[var(--color-text)]">
+                <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
                   {profile.followersCount}
                 </p>
                 <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Followers</p>

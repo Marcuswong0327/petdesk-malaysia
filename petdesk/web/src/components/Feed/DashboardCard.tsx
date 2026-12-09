@@ -17,27 +17,27 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
   return (
     <section className="petdesk-card p-5">
       <div className="flex items-center justify-between gap-3">
-        <Link to="/profile" className="group flex items-center gap-3.5 min-w-0 focus:outline-none">
+        <div className="flex items-center gap-3.5 min-w-0">
           <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
               {greeting}
             </p>
             <h2 className="truncate font-heading text-xl font-bold text-[var(--color-text)]">
-              Hey, <span className="text-[var(--color-primary)] group-hover:underline">{firstName}</span>
+              Hey, <span className="text-[var(--color-primary)]">{firstName}</span>
             </h2>
             <p className="truncate text-xs text-[var(--color-text-soft)]">
               Share milestones &amp; ask fellow pet parents today!
             </p>
           </div>
-        </Link>
+        </div>
       </div>
 
       {/* Compact Personal Stats */}
-      <div className="mt-4 grid grid-cols-3 gap-2 rounded-xl bg-[var(--color-bg)] p-3 text-center">
+      <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
         <Link
           to="/profile"
-          className="rounded-lg py-1 transition hover:bg-white/70"
+          className="rounded-xl py-1 transition hover:bg-white/75"
         >
           <p className="font-heading text-lg font-bold text-[var(--color-primary)]">
             {user.postsCount}
@@ -46,18 +46,18 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         </Link>
         <Link
           to="/profile?tab=saved"
-          className="rounded-lg py-1 transition hover:bg-white/70"
+          className="rounded-xl py-1 transition hover:bg-white/75"
         >
-          <p className="font-heading text-lg font-bold text-[var(--color-secondary)]">
+          <p className="font-heading text-lg font-bold text-[var(--color-accent-dark)]">
             {user.savedCount ?? 0}
           </p>
           <p className="text-xs font-semibold text-[var(--color-text-soft)]">Saved</p>
         </Link>
         <Link
-          to="/profile"
-          className="rounded-lg py-1 transition hover:bg-white/70"
+          to="/feed?tab=following"
+          className="rounded-xl py-1 transition hover:bg-white/75"
         >
-          <p className="font-heading text-lg font-bold text-[var(--color-text)]">
+          <p className="font-heading text-lg font-bold text-[var(--color-secondary-hover)]">
             {user.followingCount}
           </p>
           <p className="text-xs font-semibold text-[var(--color-text-soft)]">Following</p>
@@ -69,7 +69,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <button
           type="button"
           onClick={onOpenCompose}
-          className="petdesk-pill flex flex-1 items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
+          className="petdesk-pill flex flex-1 items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
         >
           <PenSquare className="h-4 w-4" />
           New Post
@@ -77,9 +77,9 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <button
           type="button"
           onClick={onOpenReminder}
-          className="petdesk-pill flex flex-1 items-center justify-center gap-2 border-2 border-[var(--color-border)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:border-[var(--color-secondary)] hover:text-[var(--color-secondary)] cursor-pointer"
+          className="petdesk-pill flex flex-1 items-center justify-center gap-2 border-2 border-[var(--color-secondary)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-secondary-soft)] cursor-pointer"
         >
-          <BellPlus className="h-4 w-4 text-[var(--color-secondary)]" />
+          <BellPlus className="h-4 w-4 text-[var(--color-secondary-hover)]" />
           Schedule Care
         </button>
       </div>

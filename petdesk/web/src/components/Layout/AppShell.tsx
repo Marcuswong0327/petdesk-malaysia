@@ -27,7 +27,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between border-r border-[var(--color-divider)] bg-white px-4 py-6 md:flex">
         <div>
           <div className="mb-8 flex items-center gap-2.5 px-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-white shadow-sm">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-cream)] shadow-sm">
               <PawPrint className="h-5 w-5" />
             </span>
             <div>
