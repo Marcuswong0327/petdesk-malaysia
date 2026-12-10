@@ -12,11 +12,20 @@ import {
 } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type GalleryPhotoItem } from '../../lib/api'
+import { useToast } from '../../contexts/ToastContext'
+import {
+  patchGalleryCache,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+  sortGalleryPhotosDesc,
+  type QuerySnapshot,
+} from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import {
   formatGalleryDate,
   formatPetAgeAtMonth,
   toLocalDateInputValue,
+  toMonthKeyFromDateInput,
 } from '../../lib/galleryUtils'
 
 interface LightboxEditorProps {
@@ -27,29 +36,63 @@ interface LightboxEditorProps {
 
 function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
   const queryClient = useQueryClient()
+  const { showToast } = useToast()
   const [caption, setCaption] = useState(photo.caption ?? '')
   const [takenDate, setTakenDate] = useState(photo.takenAt.slice(0, 10))
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
-  const updateMutation = useMutation({
-    mutationFn: () =>
-      api.updateGalleryPhoto(photo.id, {
-        caption: caption.trim() || null,
-        takenAt: takenDate,
-      }),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['gallery', petId] })
-      onDone()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not update photo')
-    },
-  })
-
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setErrorMsg(null)
-    updateMutation.mutate()
+    const cleanCaption = caption.trim() || null
+    const nextMonthKey = toMonthKeyFromDateInput(takenDate)
+    const prevMonthKey = photo.monthKey
+    const snapshot = snapshotQueryCaches(queryClient, [['gallery', petId]])
+
+    const optimisticPhoto: GalleryPhotoItem = {
+      ...photo,
+      caption: cleanCaption,
+      takenAt: `${takenDate}T12:00:00.000Z`,
+      monthKey: nextMonthKey,
+    }
+
+    patchGalleryCache(queryClient, petId, (old) => ({
+      ...old,
+      pages: old.pages.map((page, pageIdx) => {
+        const nextPhotos = sortGalleryPhotosDesc(
+          page.photos.map((p) => (p.id === photo.id ? optimisticPhoto : p)),
+        )
+        if (pageIdx !== 0 || nextMonthKey === prevMonthKey) {
+          return { ...page, photos: nextPhotos }
+        }
+        const nextCounts = { ...page.countsByMonth }
+        const dec = Math.max(0, (nextCounts[prevMonthKey] ?? 1) - 1)
+        if (dec === 0) delete nextCounts[prevMonthKey]
+        else nextCounts[prevMonthKey] = dec
+        nextCounts[nextMonthKey] = (nextCounts[nextMonthKey] ?? 0) + 1
+        return { ...page, photos: nextPhotos, countsByMonth: nextCounts }
+      }),
+    }))
+
+    onDone()
+
+    void api
+      .updateGalleryPhoto(photo.id, { caption: cleanCaption, takenAt: takenDate })
+      .then(({ photo: updated }) => {
+        patchGalleryCache(queryClient, petId, (old) => ({
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            photos: sortGalleryPhotosDesc(
+              page.photos.map((p) => (p.id === updated.id ? updated : p)),
+            ),
+          })),
+        }))
+      })
+      .catch((err) => {
+        restoreQueryCaches(queryClient, snapshot)
+        showToast(err instanceof Error ? err.message : 'Could not update photo — reverted.')
+      })
   }
 
   return (
@@ -90,14 +133,9 @@ function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
         </button>
         <button
           type="submit"
-          disabled={updateMutation.isPending}
           className="motion-press petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary)] px-3.5 py-1 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
         >
-          {updateMutation.isPending ? (
-            <Loader2 className="h-3.5 w-3.5 animate-spin" />
-          ) : (
-            <Check className="h-3.5 w-3.5" />
-          )}
+          <Check className="h-3.5 w-3.5" />
           Save
         </button>
       </div>
@@ -125,6 +163,7 @@ export function GalleryLightbox({
   onClose,
 }: GalleryLightboxProps) {
   const queryClient = useQueryClient()
+  const { showToast } = useToast()
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [slideDir, setSlideDir] = useState<'forward' | 'back'>('forward')
@@ -165,18 +204,43 @@ export function GalleryLightbox({
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [currentPhoto, editing, goNext, goPrev, onClose])
 
-  const deleteMutation = useMutation({
-    mutationFn: (photoId: string) => api.deleteGalleryPhoto(photoId),
-    onSuccess: async (_, deletedId) => {
+  const deleteMutation = useMutation<
+    { ok: boolean },
+    Error,
+    GalleryPhotoItem,
+    { snapshot: QuerySnapshot }
+  >({
+    mutationFn: (photo: GalleryPhotoItem) => api.deleteGalleryPhoto(photo.id),
+    onMutate: async (photo) => {
+      const snapshot = snapshotQueryCaches(queryClient, [['gallery', petId]])
       setConfirmDelete(false)
-      const remaining = photos.filter((p) => p.id !== deletedId)
+
+      const remaining = photos.filter((p) => p.id !== photo.id)
       if (remaining.length === 0) {
         onClose()
       } else {
         const nextIdx = Math.min(currentIndex, remaining.length - 1)
         onSelectPhotoId(remaining[nextIdx].id)
       }
-      await queryClient.invalidateQueries({ queryKey: ['gallery', petId] })
+
+      patchGalleryCache(queryClient, petId, (old) => ({
+        ...old,
+        pages: old.pages.map((page, pageIdx) => {
+          const nextPhotos = page.photos.filter((p) => p.id !== photo.id)
+          if (pageIdx !== 0) return { ...page, photos: nextPhotos }
+          const nextCounts = { ...page.countsByMonth }
+          const dec = Math.max(0, (nextCounts[photo.monthKey] ?? 1) - 1)
+          if (dec === 0) delete nextCounts[photo.monthKey]
+          else nextCounts[photo.monthKey] = dec
+          return { ...page, photos: nextPhotos, countsByMonth: nextCounts }
+        }),
+      }))
+
+      return { snapshot }
+    },
+    onError: (_err, _photo, ctx) => {
+      if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
+      showToast('Could not delete photo — restored.')
     },
   })
 
@@ -253,7 +317,7 @@ export function GalleryLightbox({
             <button
               type="button"
               disabled={deleteMutation.isPending}
-              onClick={() => deleteMutation.mutate(currentPhoto.id)}
+              onClick={() => deleteMutation.mutate(currentPhoto)}
               className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-red-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-60 cursor-pointer"
             >
               {deleteMutation.isPending ? (
@@ -322,7 +386,7 @@ export function GalleryLightbox({
       >
         <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
           <span className="inline-flex items-center gap-1 font-semibold">
-            <Calendar className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+            <Calendar className="h-3.5 w-3.5 text-[#F6CE5B]" />
             {formatGalleryDate(currentPhoto.takenAt)}
           </span>
           {ageBadge && (

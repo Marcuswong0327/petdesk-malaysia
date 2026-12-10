@@ -1,47 +1,60 @@
 import {
-  Activity,
-  AlertTriangle,
-  Bandage,
-  Bath,
-  Bug,
-  BugOff,
-  CalendarClock,
-  Droplet,
-  Droplets,
-  Footprints,
-  Heart,
-  Pill,
-  Scale,
-  Scissors,
-  ShieldAlert,
-  Sparkles,
-  Stethoscope,
-  Syringe,
-  Utensils,
-  type LucideIcon,
-} from 'lucide-react'
+  ActivityIcon,
+  BandageIcon,
+  BathBubbleIcon,
+  CutePoopIcon,
+  DewormingIcon,
+  FleaIcon,
+  FoodBowlIcon,
+  GroomingSparkleIcon,
+  NailsClipperIcon,
+  PawHeartIcon,
+  PawWalkIcon,
+  PillIcon,
+  StethoscopeIcon,
+  SyringeIcon,
+  TickShieldIcon,
+  UrineDropsIcon,
+  VetCalendarIcon,
+  VomitDropIcon,
+  WeightScaleIcon,
+  type PetColorIconComponent,
+} from '../components/Icons/PetColorIcons'
 import type { ReminderCategory } from './api'
 
-export const ICON_MAP: Record<string, LucideIcon> = {
-  'shield-alert': ShieldAlert,
-  bug: Bug,
-  'bug-off': BugOff,
-  utensils: Utensils,
-  'alert-triangle': AlertTriangle,
-  droplet: Droplet,
-  droplets: Droplets,
-  sparkles: Sparkles,
-  footprints: Footprints,
-  scissors: Scissors,
-  pill: Pill,
-  bath: Bath,
-  bandage: Bandage,
-  activity: Activity,
-  heart: Heart,
-  stethoscope: Stethoscope,
-  scale: Scale,
-  syringe: Syringe,
-  'calendar-clock': CalendarClock,
+export const ICON_MAP: Record<string, PetColorIconComponent> = {
+  'shield-alert': DewormingIcon,
+  bug: FleaIcon,
+  'bug-off': TickShieldIcon,
+  utensils: FoodBowlIcon,
+  'alert-triangle': CutePoopIcon,
+  droplet: VomitDropIcon,
+  droplets: UrineDropsIcon,
+  sparkles: GroomingSparkleIcon,
+  footprints: PawWalkIcon,
+  scissors: NailsClipperIcon,
+  pill: PillIcon,
+  bath: BathBubbleIcon,
+  bandage: BandageIcon,
+  activity: ActivityIcon,
+  heart: PawHeartIcon,
+  stethoscope: StethoscopeIcon,
+  scale: WeightScaleIcon,
+  syringe: SyringeIcon,
+  'calendar-clock': VetCalendarIcon,
+}
+
+export const CATEGORY_TO_ICON_KEY: Record<string, string> = {
+  deworming: 'shield-alert',
+  flea: 'bug',
+  food: 'utensils',
+  feces: 'alert-triangle',
+  tick: 'bug-off',
+  vomit: 'droplet',
+  urine: 'droplets',
+  grooming: 'sparkles',
+  walk: 'footprints',
+  nails: 'scissors',
 }
 
 export const CUSTOM_ICON_CHOICES = [
@@ -68,7 +81,7 @@ export interface ReminderCategoryMeta {
   key: ReminderCategory
   label: string
   defaultTitle: string
-  icon: LucideIcon
+  icon: PetColorIconComponent
   tint: string
   bg: string
 }
@@ -78,23 +91,23 @@ export const REMINDER_CATEGORY_META: ReminderCategoryMeta[] = [
     key: 'weight',
     label: 'Weight',
     defaultTitle: 'Weight Check',
-    icon: Scale,
-    tint: '#E85D75',
-    bg: 'rgba(232, 93, 117, 0.14)',
+    icon: WeightScaleIcon,
+    tint: '#9B63F8',
+    bg: 'rgba(155, 99, 248, 0.14)',
   },
   {
     key: 'vaccine',
     label: 'Vaccine',
     defaultTitle: 'Vaccination',
-    icon: Syringe,
-    tint: '#52B2AA',
-    bg: 'rgba(102, 197, 189, 0.18)',
+    icon: SyringeIcon,
+    tint: '#2AA89E',
+    bg: 'rgba(42, 168, 158, 0.16)',
   },
   {
     key: 'appointment',
     label: 'Appointment',
     defaultTitle: 'Vet Appointment',
-    icon: CalendarClock,
+    icon: VetCalendarIcon,
     tint: '#F5842B',
     bg: 'rgba(245, 132, 43, 0.15)',
   },
@@ -102,14 +115,25 @@ export const REMINDER_CATEGORY_META: ReminderCategoryMeta[] = [
     key: 'medication',
     label: 'Medication',
     defaultTitle: 'Give Medication',
-    icon: Pill,
-    tint: '#C99214',
-    bg: 'rgba(246, 206, 91, 0.25)',
+    icon: PillIcon,
+    tint: '#E69B14',
+    bg: 'rgba(246, 206, 91, 0.22)',
   },
 ]
 
-export function getCareIcon(iconKey: string): LucideIcon {
-  return ICON_MAP[iconKey] ?? Sparkles
+export function getCareIcon(iconKey: string): PetColorIconComponent {
+  return ICON_MAP[iconKey] ?? GroomingSparkleIcon
+}
+
+export function getCareIconForLog(
+  categoryKey: string,
+  customIconKey?: string | null,
+): PetColorIconComponent {
+  if (customIconKey && ICON_MAP[customIconKey]) {
+    return ICON_MAP[customIconKey]
+  }
+  const mappedKey = CATEGORY_TO_ICON_KEY[categoryKey]
+  return mappedKey ? getCareIcon(mappedKey) : GroomingSparkleIcon
 }
 
 export function getReminderCategoryMeta(key: ReminderCategory): ReminderCategoryMeta {

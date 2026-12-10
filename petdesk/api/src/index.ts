@@ -2,6 +2,7 @@ import 'dotenv/config'
 import { createApp } from './app.js'
 import { env } from './config/env.js'
 import { prisma } from './lib/prisma.js'
+import { drainBackgroundTasks } from './lib/backgroundTasks.js'
 import { startReminderScheduler } from './services/notificationService.js'
 
 const app = createApp()
@@ -19,6 +20,7 @@ async function shutdown(signal: string) {
   console.log(`[petdesk-api] received ${signal}, shutting down gracefully...`)
   stopReminderScheduler()
   server.close(async () => {
+    await drainBackgroundTasks(5000)
     await prisma.$disconnect()
     process.exit(0)
   })

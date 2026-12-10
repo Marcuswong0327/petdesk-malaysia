@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildPhotoObjectKey,
+  createPresignedPhotoUploadBatch,
   MAX_IMAGE_SIZE_BYTES,
   validatePhotoUpload,
 } from './r2.js'
@@ -29,5 +30,36 @@ describe('Cloudflare R2 photo upload validation', () => {
 
     const galleryKey = buildPhotoObjectKey('user_1', 'image/jpeg', 'gallery')
     expect(galleryKey).toMatch(/^gallery\/user_1\/\d{4}-\d{2}-\d{2}\/[0-9a-f-]+\.jpg$/)
+  })
+
+  it('presigns a batch of files in order and rejects if any item is invalid', async () => {
+    const prevAccount = process.env.R2_ACCOUNT_ID
+    delete process.env.R2_ACCOUNT_ID
+    try {
+      const items = await createPresignedPhotoUploadBatch(
+        [
+          { userId: 'u1', mimeType: 'image/webp', sizeBytes: 2048, scope: 'gallery' },
+          { userId: 'u1', mimeType: 'image/jpeg', sizeBytes: 4096, scope: 'gallery' },
+        ],
+        'http://localhost:3001',
+      )
+
+      expect(items).toHaveLength(2)
+      expect(items[0].provider).toBe('local-dev')
+      expect(items[0].objectKey).toMatch(/^gallery\/u1\/.+\.webp$/)
+      expect(items[1].objectKey).toMatch(/^gallery\/u1\/.+\.jpg$/)
+
+      await expect(
+        createPresignedPhotoUploadBatch(
+          [
+            { userId: 'u1', mimeType: 'image/webp', sizeBytes: 2048, scope: 'posts' },
+            { userId: 'u1', mimeType: 'video/mp4', sizeBytes: 2048, scope: 'posts' },
+          ],
+          'http://localhost:3001',
+        ),
+      ).rejects.toThrow(HttpError)
+    } finally {
+      if (prevAccount !== undefined) process.env.R2_ACCOUNT_ID = prevAccount
+    }
   })
 })

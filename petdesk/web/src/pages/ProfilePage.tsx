@@ -1,17 +1,30 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, FileText, Loader2, LogOut, Megaphone, Star } from 'lucide-react'
+import { Edit3, Loader2, LogOut, Megaphone } from 'lucide-react'
+import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
+import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
-import { api, type PostItem } from '../lib/api'
+import { useToast } from '../contexts/ToastContext'
+import { api } from '../lib/api'
+import {
+  patchAuthMe,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+  type QuerySnapshot,
+} from '../lib/optimisticCache'
+import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
+import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
 
 export function ProfilePage() {
-  const { user, signOut, refreshUser } = useAuth()
+  const { user, signOut } = useAuth()
   const queryClient = useQueryClient()
+  const { showToast } = useToast()
+  const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
   const [searchParams, setSearchParams] = useSearchParams()
   const activeTab = searchParams.get('tab') === 'saved' ? 'saved' : 'posts'
 
@@ -35,51 +48,31 @@ export function ProfilePage() {
     enabled: activeTab === 'saved',
   })
 
-  const updateProfileMutation = useMutation({
-    mutationFn: () =>
-      api.patchMe({
-        displayName: displayName.trim() || undefined,
-        bio: bio.trim() || null,
-      }),
-    onSuccess: async () => {
-      await refreshUser()
+  const updateProfileMutation = useMutation<
+    { user: NonNullable<typeof user> },
+    Error,
+    { displayName?: string; bio: string | null },
+    { snapshot: QuerySnapshot }
+  >({
+    mutationFn: (payload) => api.patchMe(payload),
+    onMutate: async (payload) => {
+      const snapshot = snapshotQueryCaches(queryClient, [['auth', 'me']])
+      patchAuthMe(queryClient, (me) => ({
+        ...me,
+        ...(payload.displayName ? { displayName: payload.displayName } : {}),
+        bio: payload.bio,
+      }))
       setEditing(false)
+      return { snapshot }
     },
-  })
-
-  const likeMutation = useMutation({
-    mutationFn: (post: PostItem) =>
-      post.isLiked ? api.unlikePost(post.id) : api.likePost(post.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-      ])
+    onSuccess: ({ user: updatedUser }) => {
+      patchAuthMe(queryClient, () => updatedUser)
     },
-  })
-
-  const starMutation = useMutation({
-    mutationFn: (post: PostItem) =>
-      post.isStarred ? api.unstarPost(post.id) : api.starPost(post.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-      ])
-    },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (postId: string) => api.deletePost(postId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-      ])
+    onError: (err, _vars, ctx) => {
+      if (ctx?.snapshot) {
+        restoreQueryCaches(queryClient, ctx.snapshot)
+      }
+      showToast(err instanceof Error ? err.message : 'Could not update profile — reverted.')
     },
   })
 
@@ -88,7 +81,10 @@ export function ProfilePage() {
 
   const handleSaveProfile = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    updateProfileMutation.mutate()
+    updateProfileMutation.mutate({
+      displayName: displayName.trim() || undefined,
+      bio: bio.trim() || null,
+    })
   }
 
   return (
@@ -224,6 +220,9 @@ export function ProfilePage() {
         </section>
       )}
 
+      {/* Appearance (Light / Dark / System) */}
+      {user && <AppearanceSettingsCard />}
+
       {/* Notification Preferences & Home Screen Setup */}
       {user && <NotificationSettingsCard />}
 
@@ -232,25 +231,25 @@ export function ProfilePage() {
         <button
           type="button"
           onClick={() => setSearchParams({})}
-          className={`petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
             activeTab === 'posts'
               ? 'bg-[var(--color-secondary)] text-white'
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
           }`}
         >
-          <FileText className="h-4 w-4" />
+          <PostNoteColorIcon className="h-4.5 w-4.5 shrink-0" />
           My Posts
         </button>
         <button
           type="button"
           onClick={() => setSearchParams({ tab: 'saved' })}
-          className={`petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
             activeTab === 'saved'
               ? 'bg-[var(--color-secondary)] text-white'
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
           }`}
         >
-          <Star className="h-4 w-4" />
+          <StarCollectionIcon className="h-4.5 w-4.5 shrink-0" />
           Saved Collections
         </button>
       </div>
@@ -260,7 +259,8 @@ export function ProfilePage() {
           <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
         </div>
       ) : items.length === 0 ? (
-        <div className="petdesk-card p-8 text-center">
+        <div className="petdesk-card flex flex-col items-center p-8 text-center">
+          <PetEmptyStateEmoji kind={activeTab === 'saved' ? 'saved' : 'posts'} className="mb-3 h-14 w-14" />
           <p className="font-heading text-sm font-bold text-[var(--color-text)]">
             {activeTab === 'saved'
               ? 'No collected posts yet'
@@ -279,9 +279,9 @@ export function ProfilePage() {
               key={post.id}
               post={post}
               currentUserId={user?.id ?? ''}
-              onToggleLike={(p) => likeMutation.mutate(p)}
-              onToggleStar={(p) => starMutation.mutate(p)}
-              onDelete={activeTab === 'posts' ? (id) => deleteMutation.mutate(id) : undefined}
+              onToggleLike={toggleLike}
+              onToggleStar={toggleStar}
+              onDelete={activeTab === 'posts' ? (id) => deletePost(id) : undefined}
             />
           ))}
         </div>

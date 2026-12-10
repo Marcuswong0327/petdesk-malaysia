@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEve
 import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
-  BellRing,
   Check,
   ChevronDown,
   ChevronRight,
@@ -13,15 +12,19 @@ import {
   Plus,
   PlusCircle,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
+import { BellColorIcon, GroomingSparkleIcon } from '../Icons/PetColorIcons'
+import { PetSpeciesEmoji } from '../Icons/PetEmoji'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
-  uploadPhotoFile,
+  type BuiltInLogType,
+  type CustomLogTypeItem,
+  type PetItem,
   type ReminderCategory,
+  type ReminderItem,
   type RepeatInterval,
 } from '../../lib/api'
 import {
@@ -32,6 +35,12 @@ import {
 } from '../../lib/careIcons'
 import { toDateTimeLocalValue } from '../../lib/calendarDates'
 import { useQuickAction, type ActionSheetView } from '../../contexts/QuickActionContext'
+import { useUploadQueue } from '../../contexts/UploadQueueContext'
+import { useToast } from '../../contexts/ToastContext'
+import {
+  removeReminderFromCalendarCaches,
+  upsertReminderInCalendarCaches,
+} from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 type InternalStep =
@@ -74,6 +83,8 @@ function QuickActionSheetInner({
 }: QuickActionSheetInnerProps) {
   const queryClient = useQueryClient()
   const { pets, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
+  const { enqueueCareLogUpload } = useUploadQueue()
+  const { showToast } = useToast()
 
   const [step, setStep] = useState<InternalStep>(initialView)
   const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward')
@@ -173,8 +184,10 @@ function QuickActionSheetInner({
         breed: petBreed.trim() || null,
         birthdate: petBirthdate.trim() || null,
       }),
-    onSuccess: async (res) => {
-      await queryClient.invalidateQueries({ queryKey: ['pets'] })
+    onSuccess: (res) => {
+      queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
+        old ? { items: [...old.items, res.pet] } : { items: [res.pet] },
+      )
       setSelectedPetId(res.pet.id)
       setPetName('')
       setPetBreed('')
@@ -195,8 +208,11 @@ function QuickActionSheetInner({
         iconKey: newTypeIcon,
         color: newTypeColor,
       }),
-    onSuccess: async (res) => {
-      await queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
+    onSuccess: (res) => {
+      queryClient.setQueryData<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>(
+        ['care-log-types'],
+        (old) => (old ? { ...old, custom: [...old.custom, res.type] } : old),
+      )
       setNewTypeName('')
       setErrorMsg(null)
       setSelectedLog({
@@ -215,60 +231,97 @@ function QuickActionSheetInner({
 
   const deleteCustomTypeMutation = useMutation({
     mutationFn: (typeId: string) => api.deleteCustomLogType(typeId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
+    onMutate: async (typeId) => {
+      const prev = queryClient.getQueryData<{
+        builtIn: BuiltInLogType[]
+        custom: CustomLogTypeItem[]
+      }>(['care-log-types'])
+      queryClient.setQueryData<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>(
+        ['care-log-types'],
+        (old) => (old ? { ...old, custom: old.custom.filter((t) => t.id !== typeId) } : old),
+      )
+      return { prev }
     },
-  })
-
-  const createLogMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedLog) throw new Error('Select a category first.')
-      const images: Array<{ objectKey: string; url: string }> = []
-      if (logPhotoFile) {
-        const uploaded = await uploadPhotoFile(logPhotoFile, 'logs')
-        images.push(uploaded)
+    onError: (_err, _id, ctx) => {
+      if (ctx?.prev) {
+        queryClient.setQueryData(['care-log-types'], ctx.prev)
       }
-      const iso = logDateTime ? new Date(logDateTime).toISOString() : new Date().toISOString()
-      return api.createCareLog({
-        categoryKey: selectedLog.categoryKey,
-        customTypeId: selectedLog.customTypeId ?? null,
-        petId: selectedPetId,
-        loggedAt: iso,
-        note: logNote.trim() || null,
-        images,
-      })
-    },
-    onSuccess: async () => {
-      if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      requestClose()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not save care log')
+      showToast('Could not delete custom type — restored.')
     },
   })
 
-  const createReminderMutation = useMutation({
-    mutationFn: () => {
-      const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
-      return api.createReminder({
+  const submitCareLogOptimistically = () => {
+    if (!selectedLog) {
+      setErrorMsg('Select a category first.')
+      return
+    }
+    const iso = logDateTime ? new Date(logDateTime).toISOString() : new Date().toISOString()
+    enqueueCareLogUpload({
+      categoryKey: selectedLog.categoryKey,
+      customTypeId: selectedLog.customTypeId ?? null,
+      categoryLabel: selectedLog.label,
+      petId: selectedPetId,
+      pet: selectedPet
+        ? { id: selectedPet.id, name: selectedPet.name, species: selectedPet.species }
+        : null,
+      loggedAt: iso,
+      note: logNote.trim() || null,
+      file: logPhotoFile,
+      previewUrl: logPhotoPreview,
+    })
+    // Transfer previewUrl ownership to UploadQueueContext
+    setLogPhotoFile(null)
+    setLogPhotoPreview(null)
+    requestClose()
+  }
+
+  const submitReminderOptimistically = () => {
+    const cleanTitle = reminderTitle.trim()
+    if (!cleanTitle) {
+      setErrorMsg('Reminder title is required.')
+      return
+    }
+    const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
+    const tempId = `optimistic-rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const petObj = selectedPet
+      ? { id: selectedPet.id, name: selectedPet.name, species: selectedPet.species }
+      : null
+    const tempReminder: ReminderItem = {
+      id: tempId,
+      petId: selectedPetId,
+      category: selectedReminderCat,
+      title: cleanTitle,
+      note: reminderNote.trim() || null,
+      scheduleType: reminderSchedule,
+      repeatInterval: reminderSchedule === 'REPEATING' ? reminderInterval : null,
+      dueAt: iso,
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+      pet: petObj,
+      notificationLabel: petObj ? `${cleanTitle} - ${petObj.name}` : cleanTitle,
+    }
+
+    upsertReminderInCalendarCaches(queryClient, tempReminder)
+    requestClose()
+
+    void api
+      .createReminder({
         category: selectedReminderCat,
-        title: reminderTitle.trim(),
+        title: cleanTitle,
         note: reminderNote.trim() || null,
         petId: selectedPetId,
         scheduleType: reminderSchedule,
         repeatInterval: reminderSchedule === 'REPEATING' ? reminderInterval : null,
         dueAt: iso,
       })
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      requestClose()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not schedule reminder')
-    },
-  })
+      .then(({ reminder }) => {
+        upsertReminderInCalendarCaches(queryClient, reminder, tempId)
+      })
+      .catch((err) => {
+        removeReminderFromCalendarCaches(queryClient, tempId)
+        showToast(err instanceof Error ? err.message : 'Could not schedule reminder — reverted.')
+      })
+  }
 
   const builtInTypes = typesQuery.data?.builtIn ?? []
   const customTypes = typesQuery.data?.custom ?? []
@@ -340,7 +393,7 @@ function QuickActionSheetInner({
 
   const showBack = step !== 'quick-logs'
 
-  const SelectedLogIcon = selectedLog ? getCareIcon(selectedLog.iconKey) : Sparkles
+  const SelectedLogIcon = selectedLog ? getCareIcon(selectedLog.iconKey) : GroomingSparkleIcon
 
   useBodyScrollLock(true)
 
@@ -429,8 +482,8 @@ function QuickActionSheetInner({
                     onClick={() => setPetMenuOpen((prev) => !prev)}
                     className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                   >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
-                      <PawPrint className="h-3 w-3" />
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
+                      <PetSpeciesEmoji species={selectedPet?.species} className="h-4 w-4" />
                     </span>
                     <span>{selectedPet?.name ?? 'Select Pet'}</span>
                     <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
@@ -464,10 +517,13 @@ function QuickActionSheetInner({
                                 : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                             }`}
                           >
-                            <span className="truncate">
-                              {pet.name}{' '}
-                              <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
-                                · {pet.species}
+                            <span className="flex items-center gap-2 truncate">
+                              <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
+                              <span className="truncate">
+                                {pet.name}{' '}
+                                <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
+                                  · {pet.species}
+                                </span>
                               </span>
                             </span>
                             {active && <Check className="h-3.5 w-3.5 shrink-0" />}
@@ -522,8 +578,8 @@ function QuickActionSheetInner({
                 className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-left shadow-xs hover:border-[var(--color-primary)] cursor-pointer"
               >
                 <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-                    <BellRing className="h-5 w-5" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)]">
+                    <BellColorIcon className="h-7 w-7" />
                   </span>
                   <div>
                     <p className="font-heading text-sm font-bold text-[var(--color-text)]">
@@ -578,11 +634,8 @@ function QuickActionSheetInner({
                       }}
                       className="motion-press flex flex-col items-center gap-2 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-center shadow-xs hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
                     >
-                      <span
-                        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
-                        style={{ color: cat.color }}
-                      >
-                        <Icon className="h-6 w-6" />
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
+                        <Icon className="h-7 w-7" />
                       </span>
                       <span className="text-xs font-bold text-[var(--color-text)]">
                         {cat.label}
@@ -624,11 +677,8 @@ function QuickActionSheetInner({
                         }}
                         className="motion-press flex flex-col items-center gap-2 cursor-pointer"
                       >
-                        <span
-                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
-                          style={{ color: cat.color }}
-                        >
-                          <Icon className="h-6 w-6" />
+                        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
+                          <Icon className="h-7 w-7" accentColor={cat.color} />
                         </span>
                         <span className="line-clamp-1 text-xs font-bold text-[var(--color-text)]">
                           {cat.name}
@@ -663,17 +713,17 @@ function QuickActionSheetInner({
               onSubmit={(e: FormEvent<HTMLFormElement>) => {
                 e.preventDefault()
                 setErrorMsg(null)
-                createLogMutation.mutate()
+                submitCareLogOptimistically()
               }}
               className="space-y-4"
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span
-                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-xs"
-                    style={{ color: selectedLog.color }}
-                  >
-                    <SelectedLogIcon className="h-5 w-5" />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-xs">
+                    <SelectedLogIcon
+                      className="h-7 w-7"
+                      accentColor={selectedLog.customTypeId ? selectedLog.color : undefined}
+                    />
                   </span>
                   <div>
                     <h3 className="font-heading text-lg font-bold text-[var(--color-text)]">
@@ -842,7 +892,7 @@ function QuickActionSheetInner({
                             : 'border-[var(--color-divider)] bg-[var(--color-bg)] text-[var(--color-text-soft)]'
                         }`}
                       >
-                        <Icon className="h-5 w-5" />
+                        <Icon className="h-6 w-6" accentColor={newTypeColor} />
                         <span>{choice.label}</span>
                       </button>
                     )
@@ -902,9 +952,9 @@ function QuickActionSheetInner({
                     >
                       <span
                         className="flex h-14 w-14 items-center justify-center rounded-2xl"
-                        style={{ backgroundColor: cat.bg, color: cat.tint }}
+                        style={{ backgroundColor: cat.bg }}
                       >
-                        <Icon className="h-7 w-7" />
+                        <Icon className="h-9 w-9" />
                       </span>
                       <span className="font-heading text-sm font-bold text-[var(--color-text)]">
                         {cat.label}
@@ -923,13 +973,13 @@ function QuickActionSheetInner({
               onSubmit={(e: FormEvent<HTMLFormElement>) => {
                 e.preventDefault()
                 setErrorMsg(null)
-                createReminderMutation.mutate()
+                submitReminderOptimistically()
               }}
               className="space-y-4"
             >
               {/* Notification Preview */}
               <div className="flex items-center gap-3 rounded-2xl bg-[var(--color-cream-soft)] p-3.5">
-                <BellRing className="h-5 w-5 shrink-0 text-[var(--color-primary)]" />
+                <BellColorIcon className="h-7 w-7 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                     Notification Preview
@@ -1073,13 +1123,14 @@ function QuickActionSheetInner({
                       key={sp}
                       type="button"
                       onClick={() => setPetSpecies(sp)}
-                      className={`petdesk-pill px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                      className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
                         petSpecies === sp
                           ? 'bg-[var(--color-secondary)] text-white'
                           : 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
                       }`}
                     >
-                      {sp}
+                      <PetSpeciesEmoji species={sp} className="h-4 w-4" />
+                      <span>{sp}</span>
                     </button>
                   ))}
                 </div>
@@ -1136,16 +1187,12 @@ function QuickActionSheetInner({
                       : 'add-pet-form'
               }
               disabled={
-                createLogMutation.isPending ||
                 createCustomTypeMutation.isPending ||
-                createReminderMutation.isPending ||
                 createPetMutation.isPending
               }
               className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
             >
-              {(createLogMutation.isPending ||
-                createCustomTypeMutation.isPending ||
-                createReminderMutation.isPending ||
+              {(createCustomTypeMutation.isPending ||
                 createPetMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
               {step === 'create-log'
                 ? 'Save'

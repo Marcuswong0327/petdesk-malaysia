@@ -12,6 +12,7 @@ import {
   resolveCommentNotificationTargets,
 } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
+import { runPostResponseTask } from '../lib/backgroundTasks.js'
 
 const listCommentsSchema = z.object({
   cursor: z.string().optional(),
@@ -344,39 +345,39 @@ commentsRouter.post('/posts/:postId/comments', requireAuth, async (req: AuthedRe
       }
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
-
+    const actorName = req.user!.displayName
     const targets = resolveCommentNotificationTargets({
       actorId: userId,
       postAuthorId,
       replyToUserId: replyTargetUserId,
     })
-    if (targets.length > 0) {
-      try {
-        await createAndPushNotifications(
-          targets.map((t) => {
-            const copy = buildCommentNotification({
-              type: t.type,
-              actorName: req.user!.displayName,
-              commentContent: content,
-              postId,
-            })
-            return {
-              userId: t.userId,
-              actorId: userId,
-              type: copy.type,
-              title: copy.title,
-              body: copy.body,
-              targetUrl: copy.targetUrl,
-            }
-          }),
+
+    await runPostResponseTask(`comment:create:side-effects:${postId}`, async () => {
+      const tasks: Promise<unknown>[] = [feedCache.invalidatePostAndFeed(postId)]
+      if (targets.length > 0) {
+        tasks.push(
+          createAndPushNotifications(
+            targets.map((t) => {
+              const copy = buildCommentNotification({
+                type: t.type,
+                actorName,
+                commentContent: content,
+                postId,
+              })
+              return {
+                userId: t.userId,
+                actorId: userId,
+                type: copy.type,
+                title: copy.title,
+                body: copy.body,
+                targetUrl: copy.targetUrl,
+              }
+            }),
+          ),
         )
-      } catch (err) {
-        if (process.env.NODE_ENV !== 'test') {
-          console.warn('[petdesk-api] comment notification failed:', err)
-        }
       }
-    }
+      await Promise.all(tasks)
+    })
 
     res.status(201).json({
       comment: {
@@ -436,31 +437,26 @@ commentsRouter.post('/comments/:commentId/like', requireAuth, async (req: Authed
       }
     })
 
-    await feedCache.invalidatePost(result.postId)
-
-    if (result.newlyLiked && result.authorId !== userId) {
-      const copy = buildCommentLikeNotification(
-        req.user!.displayName,
-        result.content,
-        result.postId,
-      )
-      try {
-        await createAndPushNotifications([
-          {
-            userId: result.authorId,
-            actorId: userId,
-            type: copy.type,
-            title: copy.title,
-            body: copy.body,
-            targetUrl: copy.targetUrl,
-          },
-        ])
-      } catch (err) {
-        if (process.env.NODE_ENV !== 'test') {
-          console.warn('[petdesk-api] comment like notification failed:', err)
-        }
+    const actorName = req.user!.displayName
+    await runPostResponseTask(`comment:like:side-effects:${commentId}`, async () => {
+      const tasks: Promise<unknown>[] = [feedCache.invalidatePost(result.postId)]
+      if (result.newlyLiked && result.authorId !== userId) {
+        const copy = buildCommentLikeNotification(actorName, result.content, result.postId)
+        tasks.push(
+          createAndPushNotifications([
+            {
+              userId: result.authorId,
+              actorId: userId,
+              type: copy.type,
+              title: copy.title,
+              body: copy.body,
+              targetUrl: copy.targetUrl,
+            },
+          ]),
+        )
       }
-    }
+      await Promise.all(tasks)
+    })
 
     res.json({ likeCount: result.likeCount, isLiked: result.isLiked })
   } catch (err) {
@@ -498,7 +494,9 @@ commentsRouter.delete('/comments/:commentId/like', requireAuth, async (req: Auth
       return { postId: comment.postId, likeCount: refreshed?.likeCount ?? 0, isLiked: false }
     })
 
-    await feedCache.invalidatePost(result.postId)
+    await runPostResponseTask(`comment:unlike:invalidate:${commentId}`, () =>
+      feedCache.invalidatePost(result.postId),
+    )
     res.json({ likeCount: result.likeCount, isLiked: result.isLiked })
   } catch (err) {
     next(err)
@@ -540,7 +538,9 @@ commentsRouter.delete('/comments/:commentId', requireAuth, async (req: AuthedReq
       return existing.postId
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
+    await runPostResponseTask(`comment:delete:invalidate:${commentId}`, () =>
+      feedCache.invalidatePostAndFeed(postId),
+    )
     res.json({ ok: true })
   } catch (err) {
     next(err)

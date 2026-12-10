@@ -71,6 +71,30 @@ export function buildPhotoObjectKey(
   return `${scope}/${userId}/${datePrefix}/${crypto.randomUUID()}.${ext}`
 }
 
+let cachedS3Client: S3Client | null = null
+let cachedS3ConfigKey: string | null = null
+
+function getR2Client(): S3Client {
+  const accountId = process.env.R2_ACCOUNT_ID!
+  const accessKeyId = process.env.R2_ACCESS_KEY_ID!
+  const secretAccessKey = process.env.R2_SECRET_ACCESS_KEY!
+  const configKey = `${accountId}:${accessKeyId}:${secretAccessKey}`
+
+  if (!cachedS3Client || cachedS3ConfigKey !== configKey) {
+    cachedS3Client = new S3Client({
+      region: 'auto',
+      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
+      credentials: {
+        accessKeyId,
+        secretAccessKey,
+      },
+    })
+    cachedS3ConfigKey = configKey
+  }
+
+  return cachedS3Client
+}
+
 export async function createPresignedPhotoUpload(
   req: PresignRequest,
   apiBaseUrl: string,
@@ -80,18 +104,9 @@ export async function createPresignedPhotoUpload(
   const expiresInSeconds = 300
 
   if (isR2Configured()) {
-    const accountId = process.env.R2_ACCOUNT_ID!
     const bucket = process.env.R2_BUCKET_NAME!
     const publicBase = process.env.R2_PUBLIC_BASE_URL!.replace(/\/+$/, '')
-
-    const s3 = new S3Client({
-      region: 'auto',
-      endpoint: `https://${accountId}.r2.cloudflarestorage.com`,
-      credentials: {
-        accessKeyId: process.env.R2_ACCESS_KEY_ID!,
-        secretAccessKey: process.env.R2_SECRET_ACCESS_KEY!,
-      },
-    })
+    const s3 = getR2Client()
 
     const command = new PutObjectCommand({
       Bucket: bucket,
@@ -120,4 +135,14 @@ export async function createPresignedPhotoUpload(
     objectKey,
     expiresInSeconds,
   }
+}
+
+export async function createPresignedPhotoUploadBatch(
+  reqs: PresignRequest[],
+  apiBaseUrl: string,
+): Promise<PresignResult[]> {
+  for (const req of reqs) {
+    validatePhotoUpload(req.mimeType, req.sizeBytes)
+  }
+  return Promise.all(reqs.map((req) => createPresignedPhotoUpload(req, apiBaseUrl)))
 }

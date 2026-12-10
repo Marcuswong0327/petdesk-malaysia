@@ -17,6 +17,7 @@
 
   --color-bg: #fdf8f2;
   --color-surface: #ffffff;
+  --color-surface-elevated: #fffaf4;
   --color-text: #3b2f2f;
   --color-text-muted: #8a796e;
   --color-text-soft: #63544b;
@@ -30,4 +31,32 @@
   /* Font 1: Ginora Sans (with Fredoka geometric rounded fallback) | Font 2: Poppins */
   --font-heading: 'Ginora Sans', 'Fredoka', 'Poppins', system-ui, -apple-system, sans-serif;
   --font-body: 'Poppins', system-ui, -apple-system, sans-serif;
+}
+
+/* Warm Dark Palette — Espresso Charcoal + Warm Ivory + PetDesk Brand Accents */
+:root.dark {
+  --color-primary: #f5842b;
+  --color-primary-hover: #ff9845;
+  --color-primary-soft: rgba(245, 132, 43, 0.2);
+
+  --color-cream: #342a23;
+  --color-cream-soft: #2a221d;
+
+  --color-secondary: #5cbcb4;
+  --color-secondary-hover: #71cfc7;
+  --color-secondary-soft: rgba(92, 188, 180, 0.2);
+
+  --color-accent: #3d2f1c;
+  --color-accent-dark: #f6ce5b;
+  --color-accent-soft: rgba(246, 206, 91, 0.16);
+
+  --color-bg: #151210;
+  --color-surface: #201b18;
+  --color-surface-elevated: #2a231f;
+  --color-text: #f6efe8;
+  --color-text-muted: #a19286;
+  --color-text-soft: #d2c5b9;
+  --color-border: #463a31;
+  --color-divider: #312822;
+  --color-like: #f06d84;
 }

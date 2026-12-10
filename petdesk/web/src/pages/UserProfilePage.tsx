@@ -1,8 +1,9 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Loader2, UserCheck, UserPlus } from 'lucide-react'
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
-import { api, type PostItem } from '../lib/api'
+import { api } from '../lib/api'
+import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
@@ -10,8 +11,8 @@ import { PostCard } from '../components/Feed/PostCard'
 export function UserProfilePage() {
   const { userId = '' } = useParams()
   const navigate = useNavigate()
-  const queryClient = useQueryClient()
   const { user: currentUser } = useAuth()
+  const { toggleFollow, toggleLike, toggleStar } = useOptimisticSocialMutations()
 
   const isOwnProfile = Boolean(currentUser && userId === currentUser.id)
 
@@ -27,43 +28,6 @@ export function UserProfilePage() {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: Boolean(userId) && !isOwnProfile,
-  })
-
-  const followMutation = useMutation({
-    mutationFn: (isFollowing: boolean) =>
-      isFollowing ? api.unfollowUser(userId) : api.followUser(userId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['user-profile', userId] }),
-        queryClient.invalidateQueries({ queryKey: ['user-posts', userId] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-      ])
-    },
-  })
-
-  const likeMutation = useMutation({
-    mutationFn: (post: PostItem) =>
-      post.isLiked ? api.unlikePost(post.id) : api.likePost(post.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['user-posts', userId] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-      ])
-    },
-  })
-
-  const starMutation = useMutation({
-    mutationFn: (post: PostItem) =>
-      post.isStarred ? api.unstarPost(post.id) : api.starPost(post.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['user-posts', userId] }),
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
-      ])
-    },
   })
 
   if (isOwnProfile) {
@@ -125,9 +89,8 @@ export function UserProfilePage() {
 
               <button
                 type="button"
-                disabled={followMutation.isPending}
-                onClick={() => followMutation.mutate(profile.isFollowing)}
-                className={`petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                onClick={() => toggleFollow(userId, profile.isFollowing)}
+                className={`motion-press petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-xs font-bold transition cursor-pointer ${
                   profile.isFollowing
                     ? 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-red-300 hover:text-red-500'
                     : 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]'
@@ -193,8 +156,8 @@ export function UserProfilePage() {
                   key={post.id}
                   post={post}
                   currentUserId={currentUser?.id ?? ''}
-                  onToggleLike={(p) => likeMutation.mutate(p)}
-                  onToggleStar={(p) => starMutation.mutate(p)}
+                  onToggleLike={toggleLike}
+                  onToggleStar={toggleStar}
                 />
               ))}
 

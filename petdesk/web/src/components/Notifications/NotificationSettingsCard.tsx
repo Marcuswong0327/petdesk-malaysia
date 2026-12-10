@@ -1,7 +1,10 @@
-import { Bell, BellRing, CheckCircle2, Loader2, Smartphone } from 'lucide-react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { BellRing, CheckCircle2, Loader2, Smartphone } from 'lucide-react'
+import { BellColorIcon } from '../Icons/PetColorIcons'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type NotificationPreferences } from '../../lib/api'
+import { sharedToggleQueue } from '../../lib/latestIntentQueue'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useToast } from '../../contexts/ToastContext'
 
 interface ToggleConfig {
   key: keyof NotificationPreferences
@@ -40,19 +43,66 @@ const PREF_TOGGLES: ToggleConfig[] = [
 export function NotificationSettingsCard() {
   const queryClient = useQueryClient()
   const { openSetupSheet, permissionState, isInstalledPwa } = useNotifications()
+  const { showToast } = useToast()
 
   const prefsQuery = useQuery({
     queryKey: ['notifications', 'preferences'],
     queryFn: () => api.getNotificationPreferences(),
   })
 
-  const updateMutation = useMutation({
-    mutationFn: (patch: Partial<NotificationPreferences>) =>
-      api.updateNotificationPreferences(patch),
-    onSuccess: (data) => {
-      queryClient.setQueryData(['notifications', 'preferences'], data)
-    },
-  })
+  const handleTogglePreference = (key: keyof NotificationPreferences, currentValue: boolean) => {
+    const nextValue = !currentValue
+    const prevValue = currentValue
+
+    queryClient.setQueryData<{
+      preferences: NotificationPreferences
+      registeredDeviceCount: number
+    }>(['notifications', 'preferences'], (old) =>
+      old
+        ? {
+            ...old,
+            preferences: { ...old.preferences, [key]: nextValue },
+          }
+        : old,
+    )
+
+    sharedToggleQueue.enqueue(
+      `notif-pref:${key}`,
+      nextValue,
+      (desired) => api.updateNotificationPreferences({ [key]: desired }),
+      {
+        captureBaseline: () => prevValue,
+        onReconcile: (data) => {
+          queryClient.setQueryData<{
+            preferences: NotificationPreferences
+            registeredDeviceCount: number
+          }>(['notifications', 'preferences'], (old) =>
+            old
+              ? {
+                  ...old,
+                  registeredDeviceCount: data.registeredDeviceCount,
+                  preferences: { ...old.preferences, [key]: data.preferences[key] },
+                }
+              : data,
+          )
+        },
+        onError: (_err, _state, baselineVal) => {
+          queryClient.setQueryData<{
+            preferences: NotificationPreferences
+            registeredDeviceCount: number
+          }>(['notifications', 'preferences'], (old) =>
+            old
+              ? {
+                  ...old,
+                  preferences: { ...old.preferences, [key]: baselineVal },
+                }
+              : old,
+          )
+          showToast('Could not save notification preference — reverted.')
+        },
+      },
+    )
+  }
 
   const prefs = prefsQuery.data?.preferences
   const deviceCount = prefsQuery.data?.registeredDeviceCount ?? 0
@@ -61,8 +111,8 @@ export function NotificationSettingsCard() {
     <section className="petdesk-card mt-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-            <Bell className="h-4.5 w-4.5" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)]">
+            <BellColorIcon className="h-6 w-6" />
           </span>
           <div>
             <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
@@ -112,8 +162,7 @@ export function NotificationSettingsCard() {
                   role="switch"
                   aria-checked={enabled}
                   aria-label={`Toggle ${item.label}`}
-                  disabled={updateMutation.isPending}
-                  onClick={() => updateMutation.mutate({ [item.key]: !enabled })}
+                  onClick={() => handleTogglePreference(item.key, enabled)}
                   className={`motion-press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
                     enabled ? 'bg-[var(--color-secondary)]' : 'bg-[var(--color-border)]'
                   }`}

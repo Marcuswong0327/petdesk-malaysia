@@ -1,21 +1,23 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import { Bell, Loader2, PenSquare, Search, X } from 'lucide-react'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
-import { api, type PostItem } from '../lib/api'
+import { api } from '../lib/api'
+import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
 import { PostCard } from '../components/Feed/PostCard'
 import { CreatePostModal } from '../components/Post/CreatePostModal'
+import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 
 export function FeedPage() {
   const { user } = useAuth()
   const { openSheet } = useQuickAction()
   const { unreadCount, openDrawer } = useNotifications()
-  const queryClient = useQueryClient()
+  const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: 'all' | 'following' = searchParams.get('tab') === 'following' ? 'following' : 'all'
   const [searchOpen, setSearchOpen] = useState(false)
@@ -43,36 +45,6 @@ export function FeedPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     refetchOnMount: tab === 'following' ? 'always' : true,
-  })
-
-  const likeMutation = useMutation({
-    mutationFn: (post: PostItem) =>
-      post.isLiked ? api.unlikePost(post.id) : api.likePost(post.id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['feed'] })
-    },
-  })
-
-  const starMutation = useMutation({
-    mutationFn: (post: PostItem) =>
-      post.isStarred ? api.unstarPost(post.id) : api.starPost(post.id),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
-      ])
-    },
-  })
-
-  const deleteMutation = useMutation({
-    mutationFn: (postId: string) => api.deletePost(postId),
-    onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-      ])
-    },
   })
 
   const posts = feedQuery.data?.pages.flatMap((page) => page.items) ?? []
@@ -210,7 +182,8 @@ export function FeedPage() {
           </p>
         </div>
       ) : posts.length === 0 ? (
-        <div className="petdesk-card p-8 text-center">
+        <div className="petdesk-card flex flex-col items-center p-8 text-center">
+          <PetEmptyStateEmoji kind="feed" className="mb-3 h-16 w-16" />
           <p className="font-heading text-base font-bold text-[var(--color-text)]">
             {tab === 'following' ? 'No posts from people you follow yet' : 'No community posts yet'}
           </p>
@@ -234,9 +207,9 @@ export function FeedPage() {
               key={post.id}
               post={post}
               currentUserId={user?.id ?? ''}
-              onToggleLike={(p) => likeMutation.mutate(p)}
-              onToggleStar={(p) => starMutation.mutate(p)}
-              onDelete={(id) => deleteMutation.mutate(id)}
+              onToggleLike={toggleLike}
+              onToggleStar={toggleStar}
+              onDelete={(id) => deletePost(id)}
             />
           ))}
 
