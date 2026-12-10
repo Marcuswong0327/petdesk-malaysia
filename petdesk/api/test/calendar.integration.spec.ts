@@ -100,7 +100,7 @@ describe('Phase 2 Calendar, Pets, Quick Logs & Reminders Integration (Postgres 1
         dueAt: '2026-12-09T09:00:00.000Z',
       })
       .expect(201)
-    expect(rem.body.reminder.notificationLabel).toBe('Annual Booster — Oyen')
+    expect(rem.body.reminder.notificationLabel).toBe('Annual Booster - Oyen')
 
     const toggled = await request(app)
       .patch(`/api/reminders/${rem.body.reminder.id}/toggle`)

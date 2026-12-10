@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Calendar, ImagePlus, Loader2, Lock, Sparkles, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, uploadPhotoFile, type GalleryQuota } from '../../lib/api'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import {
   formatMonthHeading,
   toLocalDateInputValue,
@@ -46,6 +48,8 @@ function GalleryUploadSheetInner({
   const requestClose = useCallback(() => {
     setClosing(true)
   }, [])
+
+  useBodyScrollLock(true)
 
   // Escape key listener (external DOM sync — AGENTS.md Section 4.6)
   useEffect(() => {
@@ -165,15 +169,18 @@ function GalleryUploadSheetInner({
     uploadMutation.mutate()
   }
 
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 ${
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add Growth Photos"
+      className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:p-4 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
       onClick={requestClose}
     >
       <div
-        className={`flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:rounded-3xl ${
+        className={`flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
         style={
@@ -218,7 +225,7 @@ function GalleryUploadSheetInner({
         <form
           id="gallery-upload-form"
           onSubmit={handleSubmit}
-          className="flex-1 space-y-4 overflow-y-auto p-4 sm:p-5"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-5"
         >
           {errorMsg && (
             <div className="motion-modal-enter rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600">
@@ -256,7 +263,7 @@ function GalleryUploadSheetInner({
                 setTakenDate(e.target.value)
                 setErrorMsg(null)
               }}
-              className="mt-2 w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm font-semibold text-[var(--color-text)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
+              className="mt-2 block w-full min-w-0 max-w-full rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] px-3.5 py-2.5 text-sm font-semibold text-[var(--color-text)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
             />
             <p className="mt-1.5 text-[11px] text-[var(--color-text-muted)]">
               Pick any past date to backfill earlier months in {petName}&apos;s timeline.
@@ -371,7 +378,7 @@ function GalleryUploadSheetInner({
         </form>
 
         {/* Sticky Footer */}
-        <div className="shrink-0 border-t border-[var(--color-divider)] bg-white p-4">
+        <div className="shrink-0 border-t border-[var(--color-divider)] bg-white px-4 pt-4 pb-[calc(1rem+env(safe-area-inset-bottom))] sm:p-4">
           <button
             type="submit"
             form="gallery-upload-form"
@@ -389,7 +396,8 @@ function GalleryUploadSheetInner({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

@@ -1,3 +1,8 @@
+import {
+  formatReminderNotificationBody,
+  formatReminderNotificationLabel,
+} from './careRules.js'
+
 export const NOTIFICATION_TYPES = [
   'WELCOME',
   'POST_LIKE',
@@ -219,12 +224,11 @@ export function buildReminderDueNotification(params: {
   body: string
   targetUrl: string
 } {
-  const prefix = params.petName ? `${params.petName}: ` : ''
   const snippet = truncateSnippet(params.note, 96)
   return {
     type: 'REMINDER_DUE',
-    title: `Care Reminder · ${prefix}${params.reminderTitle}`,
-    body: snippet || 'Time to take care of your scheduled pet care task!',
+    title: formatReminderNotificationLabel(params.reminderTitle, params.petName),
+    body: formatReminderNotificationBody(params.reminderTitle, params.petName, snippet),
     targetUrl: '/calendar',
   }
 }

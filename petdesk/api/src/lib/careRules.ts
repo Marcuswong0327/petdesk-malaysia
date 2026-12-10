@@ -81,5 +81,17 @@ export function computeNextReminderDueAt(dueAt: Date, interval: RepeatInterval):
 export function formatReminderNotificationLabel(title: string, petName?: string | null): string {
   const cleanTitle = title.trim()
   const cleanPet = petName?.trim()
-  return cleanPet ? `${cleanTitle} — ${cleanPet}` : cleanTitle
+  return cleanPet ? `${cleanTitle} - ${cleanPet}` : cleanTitle
+}
+
+export function formatReminderNotificationBody(
+  title: string,
+  petName?: string | null,
+  note?: string | null,
+): string {
+  const cleanNote = note?.replace(/\s+/g, ' ').trim()
+  const cleanTitle = title.trim()
+  const lead = cleanNote || cleanTitle
+  const cleanPet = petName?.trim()
+  return cleanPet ? `${lead} - ${cleanPet}` : lead
 }

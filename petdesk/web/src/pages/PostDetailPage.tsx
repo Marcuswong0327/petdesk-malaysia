@@ -305,7 +305,7 @@ export function PostDetailPage() {
           </section>
 
           {/* Sticky Bottom Action Bar: Reply input + Heart Like + Star Collection + Comment Count */}
-          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 backdrop-blur md:left-64">
+          <div className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:left-64">
             <div className="mx-auto max-w-3xl px-3 py-2.5 sm:px-6">
               {replyTarget && (
                 <div className="mb-2 flex items-center justify-between rounded-lg bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-primary)]">

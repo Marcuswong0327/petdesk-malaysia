@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { useNavigate } from 'react-router-dom'
 import {
   Bell,
@@ -19,6 +20,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useNotifications } from '../../contexts/NotificationContext'
 import { api, type NotificationItem, type NotificationType } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/time'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { Avatar } from '../Common/Avatar'
 
 function renderTypeBadge(type: NotificationType) {
@@ -96,6 +98,8 @@ export function NotificationDrawer() {
   }, [])
 
   // External Escape key listener (AGENTS.md Section 4.6)
+  useBodyScrollLock(drawerOpen)
+
   useEffect(() => {
     if (!drawerOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -144,12 +148,12 @@ export function NotificationDrawer() {
     navigate(item.targetUrl || '/feed')
   }
 
-  return (
+  return createPortal(
     <div
       role="dialog"
       aria-modal="true"
       aria-label="Notifications"
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/45 backdrop-blur-[2px] md:items-stretch md:justify-end ${
+      className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/45 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-[2px] md:items-stretch md:justify-end md:pt-0 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
       onClick={(e) => {
@@ -163,7 +167,7 @@ export function NotificationDrawer() {
             closeDrawer()
           }
         }}
-        className={`flex max-h-[88vh] w-full flex-col rounded-t-[28px] bg-[var(--color-bg)] shadow-2xl md:h-full md:max-h-none md:max-w-md md:rounded-none md:rounded-l-[28px] ${
+        className={`flex max-h-full w-full flex-col overflow-hidden rounded-t-[28px] bg-[var(--color-bg)] shadow-2xl md:h-full md:max-w-md md:rounded-none md:rounded-l-[28px] ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
       >
@@ -243,7 +247,7 @@ export function NotificationDrawer() {
         )}
 
         {/* Notification List */}
-        <div className="flex-1 overflow-y-auto px-3 py-3">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3 pt-3 pb-[calc(1rem+env(safe-area-inset-bottom))] md:pb-4">
           {inboxQuery.isLoading ? (
             <div className="flex justify-center py-14">
               <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
@@ -344,6 +348,7 @@ export function NotificationDrawer() {
           )}
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

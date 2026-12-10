@@ -171,7 +171,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       {!hideMobileNav && (
         <nav
           aria-label="Primary navigation"
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 backdrop-blur md:hidden"
+          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-2 py-2">
             <NavLink
@@ -242,7 +242,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
       {/* Live foreground FCM toast */}
       {foregroundToast && (
-        <div className="motion-dropdown-enter fixed right-3 top-3 left-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-xl sm:left-auto">
+        <div className="motion-dropdown-enter fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-xl sm:left-auto">
           <div className="flex items-start gap-3">
             <img
               src="/icons/icon-192.png"
