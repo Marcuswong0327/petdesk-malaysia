@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ImagePlus, Loader2, X } from 'lucide-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, uploadPhotoFile } from '../../lib/api'
+import { ImagePlus, X } from 'lucide-react'
+import { useAuth } from '../../contexts/AuthContext'
+import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 interface CreatePostModalProps {
@@ -20,7 +20,8 @@ const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_PHOTOS = 6
 
 export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
-  const queryClient = useQueryClient()
+  const { user } = useAuth()
+  const { enqueuePostUpload } = useUploadQueue()
   const [content, setContent] = useState('')
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -47,32 +48,6 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
       window.removeEventListener('keydown', onKeyDown)
     }
   }, [open, requestClose])
-
-  const createMutation = useMutation({
-    mutationFn: async () => {
-      const uploadedImages: Array<{ objectKey: string; url: string }> = []
-      for (const item of photos) {
-        const uploaded = await uploadPhotoFile(item.file)
-        uploadedImages.push(uploaded)
-      }
-      return api.createPost({ content: content.trim(), images: uploadedImages })
-    },
-    onSuccess: async () => {
-      for (const p of photos) URL.revokeObjectURL(p.previewUrl)
-      setContent('')
-      setPhotos([])
-      setErrorMsg(null)
-      await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['feed'] }),
-        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
-      ])
-      requestClose()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not publish post')
-    },
-  })
 
   if (!open) return null
 
@@ -120,8 +95,24 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
       setErrorMsg('Write something or attach at least one pet photo.')
       return
     }
+    if (!user) return
+
+    enqueuePostUpload({
+      content: content.trim(),
+      files: photos.map((p) => p.file),
+      previewUrls: photos.map((p) => p.previewUrl),
+      author: {
+        id: user.id,
+        displayName: user.displayName,
+        avatarUrl: user.avatarUrl,
+      },
+    })
+
+    // Transfer previewUrl ownership to UploadQueueContext (do not revoke here)
+    setContent('')
+    setPhotos([])
     setErrorMsg(null)
-    createMutation.mutate()
+    requestClose()
   }
 
   return createPortal(
@@ -209,16 +200,14 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
                 multiple
                 className="hidden"
                 onChange={handleSelectFiles}
-                disabled={createMutation.isPending || photos.length >= MAX_PHOTOS}
+                disabled={photos.length >= MAX_PHOTOS}
               />
             </label>
 
             <button
               type="submit"
-              disabled={createMutation.isPending}
               className="motion-press petdesk-pill inline-flex items-center gap-2 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
             >
-              {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
               Post
             </button>
           </div>

@@ -1,0 +1,208 @@
+import { useCallback } from 'react'
+import { useMutation, useQueryClient } from '@tanstack/react-query'
+import { api, type PostItem } from '../lib/api'
+import { sharedToggleQueue } from '../lib/latestIntentQueue'
+import {
+  patchAuthMe,
+  patchAuthorFollowAcrossCaches,
+  patchPostAcrossCaches,
+  removePostAcrossCaches,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+  upsertPostInMyStars,
+  type QuerySnapshot,
+} from '../lib/optimisticCache'
+import { useToast } from '../contexts/ToastContext'
+
+export function useOptimisticSocialMutations() {
+  const queryClient = useQueryClient()
+  const { showToast } = useToast()
+
+  const toggleLike = useCallback(
+    (post: PostItem) => {
+      if (post._optimistic) return
+      const nextLiked = !post.isLiked
+      const key = `post:${post.id}:like`
+
+      // Capture baseline before mutating cache (queue ignores snapshots after the first tap of a burst)
+      const baseline = snapshotQueryCaches(queryClient, [
+        ['feed'],
+        ['my-posts'],
+        ['my-stars'],
+        ['user-posts'],
+        ['post', post.id],
+      ])
+
+      patchPostAcrossCaches(queryClient, post.id, (p) => ({
+        ...p,
+        isLiked: nextLiked,
+        likeCount: Math.max(0, p.likeCount + (nextLiked ? 1 : -1)),
+      }))
+
+      sharedToggleQueue.enqueue(
+        key,
+        nextLiked,
+        (desired) => (desired ? api.likePost(post.id) : api.unlikePost(post.id)),
+        {
+          captureBaseline: () => baseline,
+          onReconcile: (res) => {
+            patchPostAcrossCaches(queryClient, post.id, (p) => ({
+              ...p,
+              isLiked: res.isLiked,
+              likeCount: res.likeCount,
+            }))
+          },
+          onError: (_err, _failedState, snap) => {
+            restoreQueryCaches(queryClient, snap)
+            showToast('Could not update like — reverted.')
+          },
+        },
+      )
+    },
+    [queryClient, showToast],
+  )
+
+  const toggleStar = useCallback(
+    (post: PostItem) => {
+      if (post._optimistic) return
+      const nextStarred = !post.isStarred
+      const key = `post:${post.id}:star`
+
+      const baseline = snapshotQueryCaches(queryClient, [
+        ['feed'],
+        ['my-posts'],
+        ['my-stars'],
+        ['user-posts'],
+        ['post', post.id],
+        ['auth', 'me'],
+      ])
+
+      const optimisticPost: PostItem = {
+        ...post,
+        isStarred: nextStarred,
+        starCount: Math.max(0, post.starCount + (nextStarred ? 1 : -1)),
+      }
+
+      patchPostAcrossCaches(queryClient, post.id, (p) => ({
+        ...p,
+        isStarred: nextStarred,
+        starCount: Math.max(0, p.starCount + (nextStarred ? 1 : -1)),
+      }))
+      upsertPostInMyStars(queryClient, optimisticPost, nextStarred)
+      patchAuthMe(queryClient, (me) => ({
+        ...me,
+        savedCount: Math.max(0, (me.savedCount ?? 0) + (nextStarred ? 1 : -1)),
+      }))
+
+      sharedToggleQueue.enqueue(
+        key,
+        nextStarred,
+        (desired) => (desired ? api.starPost(post.id) : api.unstarPost(post.id)),
+        {
+          captureBaseline: () => baseline,
+          onReconcile: (res) => {
+            patchPostAcrossCaches(queryClient, post.id, (p) => ({
+              ...p,
+              isStarred: res.isStarred,
+              starCount: res.starCount,
+            }))
+          },
+          onError: (_err, _failedState, snap) => {
+            restoreQueryCaches(queryClient, snap)
+            showToast('Could not update saved collection — reverted.')
+          },
+        },
+      )
+    },
+    [queryClient, showToast],
+  )
+
+  const toggleFollow = useCallback(
+    (authorId: string, currentIsFollowing: boolean) => {
+      const nextFollowing = !currentIsFollowing
+      const key = `user:${authorId}:follow`
+
+      const baseline = snapshotQueryCaches(queryClient, [
+        ['feed'],
+        ['post'],
+        ['user-profile', authorId],
+        ['user-posts', authorId],
+        ['auth', 'me'],
+      ])
+
+      patchAuthorFollowAcrossCaches(queryClient, authorId, nextFollowing, {
+        followingDelta: nextFollowing ? 1 : -1,
+      })
+
+      sharedToggleQueue.enqueue(
+        key,
+        nextFollowing,
+        (desired) => (desired ? api.followUser(authorId) : api.unfollowUser(authorId)),
+        {
+          captureBaseline: () => baseline,
+          onReconcile: (res) => {
+            patchAuthorFollowAcrossCaches(queryClient, authorId, res.isFollowing, {
+              followersCount: res.followersCount,
+            })
+            void queryClient.invalidateQueries({
+              queryKey: ['feed', 'following'],
+              refetchType: 'none',
+            })
+          },
+          onError: (_err, _failedState, snap) => {
+            restoreQueryCaches(queryClient, snap)
+            showToast('Could not update follow status — reverted.')
+          },
+        },
+      )
+    },
+    [queryClient, showToast],
+  )
+
+  const deletePostMutation = useMutation<
+    { ok: boolean },
+    Error,
+    { postId: string; onOptimisticDone?: () => void },
+    { snapshot: QuerySnapshot }
+  >({
+    mutationFn: ({ postId }) => api.deletePost(postId),
+    onMutate: async ({ postId, onOptimisticDone }) => {
+      const snapshot = snapshotQueryCaches(queryClient, [
+        ['feed'],
+        ['my-posts'],
+        ['my-stars'],
+        ['user-posts'],
+        ['post', postId],
+        ['auth', 'me'],
+      ])
+      removePostAcrossCaches(queryClient, postId)
+      patchAuthMe(queryClient, (me) => ({
+        ...me,
+        postsCount: Math.max(0, me.postsCount - 1),
+      }))
+      onOptimisticDone?.()
+      return { snapshot }
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.snapshot) {
+        restoreQueryCaches(queryClient, ctx.snapshot)
+      }
+      showToast('Could not delete post — restored.')
+    },
+  })
+
+  const deletePost = useCallback(
+    (postId: string, options?: { onOptimisticDone?: () => void }) => {
+      deletePostMutation.mutate({ postId, onOptimisticDone: options?.onOptimisticDone })
+    },
+    [deletePostMutation],
+  )
+
+  return {
+    toggleLike,
+    toggleStar,
+    toggleFollow,
+    deletePost,
+    isDeletingPost: deletePostMutation.isPending,
+  }
+}

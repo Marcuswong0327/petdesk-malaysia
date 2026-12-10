@@ -14,7 +14,20 @@ import {
 } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useToast } from '../contexts/ToastContext'
 import { api, type CommentItem as CommentDto } from '../lib/api'
+import { sharedToggleQueue } from '../lib/latestIntentQueue'
+import {
+  insertCommentIntoCaches,
+  patchCommentAcrossCaches,
+  patchPostAcrossCaches,
+  removeCommentFromCaches,
+  replaceCommentInCaches,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+  type QuerySnapshot,
+} from '../lib/optimisticCache'
+import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { formatRelativeTime } from '../lib/time'
 import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
@@ -32,6 +45,9 @@ export function PostDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user } = useAuth()
+  const { showToast } = useToast()
+  const { toggleLike, toggleStar, toggleFollow, deletePost, isDeletingPost } =
+    useOptimisticSocialMutations()
 
   const inputRef = useRef<HTMLInputElement | null>(null)
   const commentsSectionRef = useRef<HTMLElement | null>(null)
@@ -53,78 +69,148 @@ export function PostDetailPage() {
     enabled: Boolean(postId),
   })
 
-  const invalidatePostState = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['post', postId] }),
-      queryClient.invalidateQueries({ queryKey: ['post-comments', postId] }),
-      queryClient.invalidateQueries({ queryKey: ['feed'] }),
-      queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
-      queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
+  const createCommentMutation = useMutation<
+    { comment: CommentDto },
+    Error,
+    { content: string; target: ReplyTarget | null },
+    { snapshot: QuerySnapshot; tempId: string; prevText: string; prevTarget: ReplyTarget | null }
+  >({
+    mutationFn: ({ content, target }) =>
+      api.createComment(postId, {
+        content,
+        parentId: target?.parentId,
+        replyToUserId: target?.replyToUserId,
+      }),
+    onMutate: async ({ content, target }) => {
+      const snapshot = snapshotQueryCaches(queryClient, [
+        ['post', postId],
+        ['post-comments', postId],
+        ['comment-replies'],
+        ['feed'],
+        ['my-posts'],
+        ['my-stars'],
+        ['user-posts'],
+      ])
+      const tempId = `optimistic-comment-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+      const prevText = content
+      const prevTarget = target
+
+      setCommentText('')
+      setReplyTarget(null)
+
+      if (user) {
+        const tempComment: CommentDto = {
+          id: tempId,
+          postId,
+          authorId: user.id,
+          parentId: target?.parentId ?? null,
+          replyToUserId: target?.replyToUserId ?? null,
+          content,
+          likeCount: 0,
+          replyCount: 0,
+          createdAt: new Date().toISOString(),
+          author: {
+            id: user.id,
+            displayName: user.displayName,
+            avatarUrl: user.avatarUrl,
+          },
+          replyToUser: target
+            ? { id: target.replyToUserId, displayName: target.replyToName, avatarUrl: null }
+            : null,
+          isLiked: false,
+          repliesPreview: [],
+        }
+        insertCommentIntoCaches(queryClient, postId, tempComment)
+        patchPostAcrossCaches(queryClient, postId, (p) => ({
+          ...p,
+          commentCount: p.commentCount + 1,
+        }))
+      }
+
+      return { snapshot, tempId, prevText, prevTarget }
+    },
+    onSuccess: ({ comment }, _vars, ctx) => {
+      if (ctx) {
+        replaceCommentInCaches(queryClient, postId, ctx.tempId, comment)
+      }
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx) {
+        restoreQueryCaches(queryClient, ctx.snapshot)
+        setCommentText(ctx.prevText)
+        setReplyTarget(ctx.prevTarget)
+      }
+      showToast(err instanceof Error ? err.message : 'Could not post reply — reverted.')
+    },
+  })
+
+  const handleToggleCommentLike = (comment: CommentDto) => {
+    if (comment.id.startsWith('optimistic-')) return
+    const nextLiked = !comment.isLiked
+    const key = `comment:${comment.id}:like`
+    const baseline = snapshotQueryCaches(queryClient, [
+      ['post-comments', postId],
+      ['comment-replies'],
     ])
+
+    patchCommentAcrossCaches(queryClient, postId, comment.id, (c) => ({
+      ...c,
+      isLiked: nextLiked,
+      likeCount: Math.max(0, c.likeCount + (nextLiked ? 1 : -1)),
+    }))
+
+    sharedToggleQueue.enqueue(
+      key,
+      nextLiked,
+      (desired) => (desired ? api.likeComment(comment.id) : api.unlikeComment(comment.id)),
+      {
+        captureBaseline: () => baseline,
+        onReconcile: (res) => {
+          patchCommentAcrossCaches(queryClient, postId, comment.id, (c) => ({
+            ...c,
+            isLiked: res.isLiked,
+            likeCount: res.likeCount,
+          }))
+        },
+        onError: (_err, _state, snap) => {
+          restoreQueryCaches(queryClient, snap)
+          showToast('Could not update comment like — reverted.')
+        },
+      },
+    )
   }
 
-  const followMutation = useMutation({
-    mutationFn: (payload: { authorId: string; isFollowing: boolean }) =>
-      payload.isFollowing
-        ? api.unfollowUser(payload.authorId)
-        : api.followUser(payload.authorId),
-    onSuccess: invalidatePostState,
-  })
-
-  const likePostMutation = useMutation({
-    mutationFn: (isLiked: boolean) => (isLiked ? api.unlikePost(postId) : api.likePost(postId)),
-    onSuccess: invalidatePostState,
-  })
-
-  const starPostMutation = useMutation({
-    mutationFn: (isStarred: boolean) => (isStarred ? api.unstarPost(postId) : api.starPost(postId)),
-    onSuccess: invalidatePostState,
-  })
-
-  const deletePostMutation = useMutation({
-    mutationFn: () => api.deletePost(postId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['feed'] })
-      await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
-      navigate('/feed', { replace: true })
-    },
-  })
-
-  const createCommentMutation = useMutation({
-    mutationFn: () =>
-      api.createComment(postId, {
-        content: commentText.trim(),
-        parentId: replyTarget?.parentId,
-        replyToUserId: replyTarget?.replyToUserId,
-      }),
-    onSuccess: async () => {
-      setCommentText('')
-      if (replyTarget) {
-        await queryClient.invalidateQueries({
-          queryKey: ['comment-replies', replyTarget.parentId],
-        })
-      }
-      setReplyTarget(null)
-      await invalidatePostState()
-    },
-  })
-
-  const likeCommentMutation = useMutation({
-    mutationFn: (comment: CommentDto) =>
-      comment.isLiked ? api.unlikeComment(comment.id) : api.likeComment(comment.id),
-    onSuccess: async (_, comment) => {
-      await queryClient.invalidateQueries({ queryKey: ['post-comments', postId] })
-      if (comment.parentId) {
-        await queryClient.invalidateQueries({ queryKey: ['comment-replies', comment.parentId] })
-      }
-    },
-  })
-
-  const deleteCommentMutation = useMutation({
+  const deleteCommentMutation = useMutation<
+    { ok: boolean },
+    Error,
+    string,
+    { snapshot: QuerySnapshot }
+  >({
     mutationFn: (commentId: string) => api.deleteComment(commentId),
-    onSuccess: async () => {
-      await invalidatePostState()
-      await queryClient.invalidateQueries({ queryKey: ['comment-replies'] })
+    onMutate: async (commentId) => {
+      const snapshot = snapshotQueryCaches(queryClient, [
+        ['post', postId],
+        ['post-comments', postId],
+        ['comment-replies'],
+        ['feed'],
+        ['my-posts'],
+        ['my-stars'],
+        ['user-posts'],
+      ])
+      const { removed } = removeCommentFromCaches(queryClient, postId, commentId)
+      if (removed) {
+        patchPostAcrossCaches(queryClient, postId, (p) => ({
+          ...p,
+          commentCount: Math.max(0, p.commentCount - 1),
+        }))
+      }
+      return { snapshot }
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.snapshot) {
+        restoreQueryCaches(queryClient, ctx.snapshot)
+      }
+      showToast('Could not delete reply — restored.')
     },
   })
 
@@ -134,8 +220,9 @@ export function PostDetailPage() {
 
   const handleSubmitComment = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
-    if (!commentText.trim() || createCommentMutation.isPending) return
-    createCommentMutation.mutate()
+    const trimmed = commentText.trim()
+    if (!trimmed) return
+    createCommentMutation.mutate({ content: trimmed, target: replyTarget })
   }
 
   return (
@@ -173,13 +260,7 @@ export function PostDetailPage() {
         {post && !isOwner && (
           <button
             type="button"
-            disabled={followMutation.isPending}
-            onClick={() =>
-              followMutation.mutate({
-                authorId: post.authorId,
-                isFollowing: post.isFollowingAuthor,
-              })
-            }
+            onClick={() => toggleFollow(post.authorId, post.isFollowingAuthor)}
             className={`motion-press petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-1.5 text-xs font-bold cursor-pointer ${
               post.isFollowingAuthor
                 ? 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-red-300 hover:text-red-500'
@@ -203,8 +284,12 @@ export function PostDetailPage() {
         {post && isOwner && (
           <button
             type="button"
-            disabled={deletePostMutation.isPending}
-            onClick={() => deletePostMutation.mutate()}
+            disabled={isDeletingPost}
+            onClick={() =>
+              deletePost(postId, {
+                onOptimisticDone: () => navigate('/feed', { replace: true }),
+              })
+            }
             aria-label="Delete post"
             className="rounded-full p-2 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
           >
@@ -283,7 +368,7 @@ export function PostDetailPage() {
                       setReplyTarget(target)
                       inputRef.current?.focus()
                     }}
-                    onToggleLike={(c) => likeCommentMutation.mutate(c)}
+                    onToggleLike={handleToggleCommentLike}
                     onDelete={(id) => deleteCommentMutation.mutate(id)}
                   />
                 ))
@@ -351,7 +436,7 @@ export function PostDetailPage() {
                 {/* Heart Like */}
                 <button
                   type="button"
-                  onClick={() => likePostMutation.mutate(post.isLiked)}
+                  onClick={() => toggleLike(post)}
                   aria-label="Like post"
                   className={`motion-press flex items-center gap-1 text-xs font-bold cursor-pointer ${
                     post.isLiked
@@ -369,7 +454,7 @@ export function PostDetailPage() {
                 {/* Star Collection */}
                 <button
                   type="button"
-                  onClick={() => starPostMutation.mutate(post.isStarred)}
+                  onClick={() => toggleStar(post)}
                   aria-label="Collect post"
                   className={`motion-press flex items-center gap-1 text-xs font-bold cursor-pointer ${
                     post.isStarred

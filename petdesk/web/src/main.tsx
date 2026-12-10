@@ -6,6 +6,8 @@ import { AuthProvider } from './contexts/AuthContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { QuickActionProvider } from './contexts/QuickActionContext'
 import { NotificationProvider } from './contexts/NotificationContext'
+import { ToastProvider } from './contexts/ToastContext'
+import { UploadQueueProvider } from './contexts/UploadQueueContext'
 import App from './App'
 import './index.css'
 
@@ -13,6 +15,7 @@ const queryClient = new QueryClient({
   defaultOptions: {
     queries: {
       refetchOnWindowFocus: false,
+      staleTime: 30_000,
       retry: 1,
     },
   },
@@ -23,13 +26,17 @@ createRoot(document.getElementById('root')!).render(
     <ThemeProvider>
       <QueryClientProvider client={queryClient}>
         <BrowserRouter>
-          <AuthProvider>
-            <NotificationProvider>
-              <QuickActionProvider>
-                <App />
-              </QuickActionProvider>
-            </NotificationProvider>
-          </AuthProvider>
+          <ToastProvider>
+            <AuthProvider>
+              <UploadQueueProvider>
+                <NotificationProvider>
+                  <QuickActionProvider>
+                    <App />
+                  </QuickActionProvider>
+                </NotificationProvider>
+              </UploadQueueProvider>
+            </AuthProvider>
+          </ToastProvider>
         </BrowserRouter>
       </QueryClientProvider>
     </ThemeProvider>

@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Calendar, ImagePlus, Loader2, Lock, Sparkles, X } from 'lucide-react'
-import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, uploadPhotoFile, type GalleryQuota } from '../../lib/api'
+import { Calendar, ImagePlus, Lock, Sparkles, X } from 'lucide-react'
+import type { GalleryQuota } from '../../lib/api'
+import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import {
   formatMonthHeading,
@@ -35,7 +35,7 @@ function GalleryUploadSheetInner({
   quota,
   onClose,
 }: GalleryUploadSheetInnerProps) {
-  const queryClient = useQueryClient()
+  const { enqueueGalleryUpload } = useUploadQueue()
   const [takenDate, setTakenDate] = useState(initialDate)
   const [caption, setCaption] = useState('')
   const [pendingPhotos, setPendingPhotos] = useState<PendingGalleryPhoto[]>([])
@@ -65,42 +65,6 @@ function GalleryUploadSheetInner({
   const remainingSlots = Math.max(0, quota.effectiveLimit - usedInMonth)
   const remainingAfterPending = Math.max(0, remainingSlots - pendingPhotos.length)
   const isFreePlan = quota.effectiveLimit <= quota.freeLimit
-
-  const uploadMutation = useMutation({
-    mutationFn: async () => {
-      if (pendingPhotos.length === 0) {
-        throw new Error('Select at least one photo to upload.')
-      }
-      if (pendingPhotos.length > remainingSlots) {
-        throw new Error(
-          remainingSlots === 0
-            ? `${formatMonthHeading(selectedMonthKey)} already has ${quota.effectiveLimit}/${quota.effectiveLimit} photos.`
-            : `Only ${remainingSlots} photo ${remainingSlots === 1 ? 'slot' : 'slots'} left for ${formatMonthHeading(selectedMonthKey)}.`,
-        )
-      }
-
-      const uploaded: Array<{ objectKey: string; url: string }> = []
-      for (const item of pendingPhotos) {
-        const res = await uploadPhotoFile(item.file, 'gallery')
-        uploaded.push(res)
-      }
-
-      return api.createGalleryPhotos({
-        petId,
-        takenAt: takenDate,
-        caption: caption.trim() || null,
-        photos: uploaded,
-      })
-    },
-    onSuccess: async () => {
-      for (const p of pendingPhotos) URL.revokeObjectURL(p.previewUrl)
-      await queryClient.invalidateQueries({ queryKey: ['gallery', petId] })
-      requestClose()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not upload growth photos')
-    },
-  })
 
   const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
     dragStartYRef.current = e.touches[0]?.clientY ?? null
@@ -166,7 +130,31 @@ function GalleryUploadSheetInner({
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setErrorMsg(null)
-    uploadMutation.mutate()
+
+    if (pendingPhotos.length === 0) {
+      setErrorMsg('Select at least one photo to upload.')
+      return
+    }
+    if (pendingPhotos.length > remainingSlots) {
+      setErrorMsg(
+        remainingSlots === 0
+          ? `${formatMonthHeading(selectedMonthKey)} already has ${quota.effectiveLimit}/${quota.effectiveLimit} photos.`
+          : `Only ${remainingSlots} photo ${remainingSlots === 1 ? 'slot' : 'slots'} left for ${formatMonthHeading(selectedMonthKey)}.`,
+      )
+      return
+    }
+
+    enqueueGalleryUpload({
+      petId,
+      takenAt: takenDate,
+      caption: caption.trim() || null,
+      files: pendingPhotos.map((p) => p.file),
+      previewUrls: pendingPhotos.map((p) => p.previewUrl),
+    })
+
+    // Preview URLs are now owned by UploadQueueContext
+    setPendingPhotos([])
+    requestClose()
   }
 
   return createPortal(
@@ -313,7 +301,6 @@ function GalleryUploadSheetInner({
                     multiple
                     className="hidden"
                     onChange={handleSelectFiles}
-                    disabled={uploadMutation.isPending}
                   />
                 </label>
               )}
@@ -382,17 +369,10 @@ function GalleryUploadSheetInner({
           <button
             type="submit"
             form="gallery-upload-form"
-            disabled={
-              uploadMutation.isPending ||
-              pendingPhotos.length === 0 ||
-              pendingPhotos.length > remainingSlots
-            }
+            disabled={pendingPhotos.length === 0 || pendingPhotos.length > remainingSlots}
             className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-50 cursor-pointer"
           >
-            {uploadMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {uploadMutation.isPending
-              ? 'Uploading...'
-              : `Save ${pendingPhotos.length || ''} ${pendingPhotos.length === 1 ? 'Photo' : 'Photos'}`}
+            {`Save ${pendingPhotos.length || ''} ${pendingPhotos.length === 1 ? 'Photo' : 'Photos'}`}
           </button>
         </div>
       </div>

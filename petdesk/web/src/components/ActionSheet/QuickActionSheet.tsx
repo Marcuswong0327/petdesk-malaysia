@@ -20,8 +20,11 @@ import { PetSpeciesEmoji } from '../Icons/PetEmoji'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
-  uploadPhotoFile,
+  type BuiltInLogType,
+  type CustomLogTypeItem,
+  type PetItem,
   type ReminderCategory,
+  type ReminderItem,
   type RepeatInterval,
 } from '../../lib/api'
 import {
@@ -32,6 +35,12 @@ import {
 } from '../../lib/careIcons'
 import { toDateTimeLocalValue } from '../../lib/calendarDates'
 import { useQuickAction, type ActionSheetView } from '../../contexts/QuickActionContext'
+import { useUploadQueue } from '../../contexts/UploadQueueContext'
+import { useToast } from '../../contexts/ToastContext'
+import {
+  removeReminderFromCalendarCaches,
+  upsertReminderInCalendarCaches,
+} from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 type InternalStep =
@@ -74,6 +83,8 @@ function QuickActionSheetInner({
 }: QuickActionSheetInnerProps) {
   const queryClient = useQueryClient()
   const { pets, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
+  const { enqueueCareLogUpload } = useUploadQueue()
+  const { showToast } = useToast()
 
   const [step, setStep] = useState<InternalStep>(initialView)
   const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward')
@@ -173,8 +184,10 @@ function QuickActionSheetInner({
         breed: petBreed.trim() || null,
         birthdate: petBirthdate.trim() || null,
       }),
-    onSuccess: async (res) => {
-      await queryClient.invalidateQueries({ queryKey: ['pets'] })
+    onSuccess: (res) => {
+      queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
+        old ? { items: [...old.items, res.pet] } : { items: [res.pet] },
+      )
       setSelectedPetId(res.pet.id)
       setPetName('')
       setPetBreed('')
@@ -195,8 +208,11 @@ function QuickActionSheetInner({
         iconKey: newTypeIcon,
         color: newTypeColor,
       }),
-    onSuccess: async (res) => {
-      await queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
+    onSuccess: (res) => {
+      queryClient.setQueryData<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>(
+        ['care-log-types'],
+        (old) => (old ? { ...old, custom: [...old.custom, res.type] } : old),
+      )
       setNewTypeName('')
       setErrorMsg(null)
       setSelectedLog({
@@ -215,60 +231,97 @@ function QuickActionSheetInner({
 
   const deleteCustomTypeMutation = useMutation({
     mutationFn: (typeId: string) => api.deleteCustomLogType(typeId),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
+    onMutate: async (typeId) => {
+      const prev = queryClient.getQueryData<{
+        builtIn: BuiltInLogType[]
+        custom: CustomLogTypeItem[]
+      }>(['care-log-types'])
+      queryClient.setQueryData<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>(
+        ['care-log-types'],
+        (old) => (old ? { ...old, custom: old.custom.filter((t) => t.id !== typeId) } : old),
+      )
+      return { prev }
     },
-  })
-
-  const createLogMutation = useMutation({
-    mutationFn: async () => {
-      if (!selectedLog) throw new Error('Select a category first.')
-      const images: Array<{ objectKey: string; url: string }> = []
-      if (logPhotoFile) {
-        const uploaded = await uploadPhotoFile(logPhotoFile, 'logs')
-        images.push(uploaded)
+    onError: (_err, _id, ctx) => {
+      if (ctx?.prev) {
+        queryClient.setQueryData(['care-log-types'], ctx.prev)
       }
-      const iso = logDateTime ? new Date(logDateTime).toISOString() : new Date().toISOString()
-      return api.createCareLog({
-        categoryKey: selectedLog.categoryKey,
-        customTypeId: selectedLog.customTypeId ?? null,
-        petId: selectedPetId,
-        loggedAt: iso,
-        note: logNote.trim() || null,
-        images,
-      })
-    },
-    onSuccess: async () => {
-      if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      requestClose()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not save care log')
+      showToast('Could not delete custom type — restored.')
     },
   })
 
-  const createReminderMutation = useMutation({
-    mutationFn: () => {
-      const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
-      return api.createReminder({
+  const submitCareLogOptimistically = () => {
+    if (!selectedLog) {
+      setErrorMsg('Select a category first.')
+      return
+    }
+    const iso = logDateTime ? new Date(logDateTime).toISOString() : new Date().toISOString()
+    enqueueCareLogUpload({
+      categoryKey: selectedLog.categoryKey,
+      customTypeId: selectedLog.customTypeId ?? null,
+      categoryLabel: selectedLog.label,
+      petId: selectedPetId,
+      pet: selectedPet
+        ? { id: selectedPet.id, name: selectedPet.name, species: selectedPet.species }
+        : null,
+      loggedAt: iso,
+      note: logNote.trim() || null,
+      file: logPhotoFile,
+      previewUrl: logPhotoPreview,
+    })
+    // Transfer previewUrl ownership to UploadQueueContext
+    setLogPhotoFile(null)
+    setLogPhotoPreview(null)
+    requestClose()
+  }
+
+  const submitReminderOptimistically = () => {
+    const cleanTitle = reminderTitle.trim()
+    if (!cleanTitle) {
+      setErrorMsg('Reminder title is required.')
+      return
+    }
+    const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
+    const tempId = `optimistic-rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
+    const petObj = selectedPet
+      ? { id: selectedPet.id, name: selectedPet.name, species: selectedPet.species }
+      : null
+    const tempReminder: ReminderItem = {
+      id: tempId,
+      petId: selectedPetId,
+      category: selectedReminderCat,
+      title: cleanTitle,
+      note: reminderNote.trim() || null,
+      scheduleType: reminderSchedule,
+      repeatInterval: reminderSchedule === 'REPEATING' ? reminderInterval : null,
+      dueAt: iso,
+      completedAt: null,
+      createdAt: new Date().toISOString(),
+      pet: petObj,
+      notificationLabel: petObj ? `${cleanTitle} - ${petObj.name}` : cleanTitle,
+    }
+
+    upsertReminderInCalendarCaches(queryClient, tempReminder)
+    requestClose()
+
+    void api
+      .createReminder({
         category: selectedReminderCat,
-        title: reminderTitle.trim(),
+        title: cleanTitle,
         note: reminderNote.trim() || null,
         petId: selectedPetId,
         scheduleType: reminderSchedule,
         repeatInterval: reminderSchedule === 'REPEATING' ? reminderInterval : null,
         dueAt: iso,
       })
-    },
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-      requestClose()
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not schedule reminder')
-    },
-  })
+      .then(({ reminder }) => {
+        upsertReminderInCalendarCaches(queryClient, reminder, tempId)
+      })
+      .catch((err) => {
+        removeReminderFromCalendarCaches(queryClient, tempId)
+        showToast(err instanceof Error ? err.message : 'Could not schedule reminder — reverted.')
+      })
+  }
 
   const builtInTypes = typesQuery.data?.builtIn ?? []
   const customTypes = typesQuery.data?.custom ?? []
@@ -660,7 +713,7 @@ function QuickActionSheetInner({
               onSubmit={(e: FormEvent<HTMLFormElement>) => {
                 e.preventDefault()
                 setErrorMsg(null)
-                createLogMutation.mutate()
+                submitCareLogOptimistically()
               }}
               className="space-y-4"
             >
@@ -920,7 +973,7 @@ function QuickActionSheetInner({
               onSubmit={(e: FormEvent<HTMLFormElement>) => {
                 e.preventDefault()
                 setErrorMsg(null)
-                createReminderMutation.mutate()
+                submitReminderOptimistically()
               }}
               className="space-y-4"
             >
@@ -1134,16 +1187,12 @@ function QuickActionSheetInner({
                       : 'add-pet-form'
               }
               disabled={
-                createLogMutation.isPending ||
                 createCustomTypeMutation.isPending ||
-                createReminderMutation.isPending ||
                 createPetMutation.isPending
               }
               className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
             >
-              {(createLogMutation.isPending ||
-                createCustomTypeMutation.isPending ||
-                createReminderMutation.isPending ||
+              {(createCustomTypeMutation.isPending ||
                 createPetMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
               {step === 'create-log'
                 ? 'Save'
