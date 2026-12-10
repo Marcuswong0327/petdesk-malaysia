@@ -10,6 +10,7 @@ import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
 import { PostCard } from '../components/Feed/PostCard'
 import { CreatePostModal } from '../components/Post/CreatePostModal'
+import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 
 export function FeedPage() {
   const { user } = useAuth()
@@ -210,7 +211,8 @@ export function FeedPage() {
           </p>
         </div>
       ) : posts.length === 0 ? (
-        <div className="petdesk-card p-8 text-center">
+        <div className="petdesk-card flex flex-col items-center p-8 text-center">
+          <PetEmptyStateEmoji kind="feed" className="mb-3 h-16 w-16" />
           <p className="font-heading text-base font-bold text-[var(--color-text)]">
             {tab === 'following' ? 'No posts from people you follow yet' : 'No community posts yet'}
           </p>

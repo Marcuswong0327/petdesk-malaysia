@@ -2,7 +2,6 @@ import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEve
 import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
-  BellRing,
   Check,
   ChevronDown,
   ChevronRight,
@@ -13,10 +12,11 @@ import {
   Plus,
   PlusCircle,
   Search,
-  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
+import { BellColorIcon, GroomingSparkleIcon } from '../Icons/PetColorIcons'
+import { PetSpeciesEmoji } from '../Icons/PetEmoji'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
@@ -340,7 +340,7 @@ function QuickActionSheetInner({
 
   const showBack = step !== 'quick-logs'
 
-  const SelectedLogIcon = selectedLog ? getCareIcon(selectedLog.iconKey) : Sparkles
+  const SelectedLogIcon = selectedLog ? getCareIcon(selectedLog.iconKey) : GroomingSparkleIcon
 
   useBodyScrollLock(true)
 
@@ -429,8 +429,8 @@ function QuickActionSheetInner({
                     onClick={() => setPetMenuOpen((prev) => !prev)}
                     className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                   >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
-                      <PawPrint className="h-3 w-3" />
+                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
+                      <PetSpeciesEmoji species={selectedPet?.species} className="h-4 w-4" />
                     </span>
                     <span>{selectedPet?.name ?? 'Select Pet'}</span>
                     <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
@@ -464,10 +464,13 @@ function QuickActionSheetInner({
                                 : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                             }`}
                           >
-                            <span className="truncate">
-                              {pet.name}{' '}
-                              <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
-                                · {pet.species}
+                            <span className="flex items-center gap-2 truncate">
+                              <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
+                              <span className="truncate">
+                                {pet.name}{' '}
+                                <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
+                                  · {pet.species}
+                                </span>
                               </span>
                             </span>
                             {active && <Check className="h-3.5 w-3.5 shrink-0" />}
@@ -522,8 +525,8 @@ function QuickActionSheetInner({
                 className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-left shadow-xs hover:border-[var(--color-primary)] cursor-pointer"
               >
                 <div className="flex items-center gap-3.5">
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-                    <BellRing className="h-5 w-5" />
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)]">
+                    <BellColorIcon className="h-7 w-7" />
                   </span>
                   <div>
                     <p className="font-heading text-sm font-bold text-[var(--color-text)]">
@@ -578,11 +581,8 @@ function QuickActionSheetInner({
                       }}
                       className="motion-press flex flex-col items-center gap-2 rounded-2xl border border-[var(--color-divider)] bg-white p-4 text-center shadow-xs hover:border-[var(--color-primary)] hover:bg-[var(--color-cream-soft)] cursor-pointer"
                     >
-                      <span
-                        className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
-                        style={{ color: cat.color }}
-                      >
-                        <Icon className="h-6 w-6" />
+                      <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
+                        <Icon className="h-7 w-7" />
                       </span>
                       <span className="text-xs font-bold text-[var(--color-text)]">
                         {cat.label}
@@ -624,11 +624,8 @@ function QuickActionSheetInner({
                         }}
                         className="motion-press flex flex-col items-center gap-2 cursor-pointer"
                       >
-                        <span
-                          className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]"
-                          style={{ color: cat.color }}
-                        >
-                          <Icon className="h-6 w-6" />
+                        <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
+                          <Icon className="h-7 w-7" accentColor={cat.color} />
                         </span>
                         <span className="line-clamp-1 text-xs font-bold text-[var(--color-text)]">
                           {cat.name}
@@ -669,11 +666,11 @@ function QuickActionSheetInner({
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2.5">
-                  <span
-                    className="flex h-10 w-10 items-center justify-center rounded-xl bg-white shadow-xs"
-                    style={{ color: selectedLog.color }}
-                  >
-                    <SelectedLogIcon className="h-5 w-5" />
+                  <span className="flex h-11 w-11 items-center justify-center rounded-2xl bg-white shadow-xs">
+                    <SelectedLogIcon
+                      className="h-7 w-7"
+                      accentColor={selectedLog.customTypeId ? selectedLog.color : undefined}
+                    />
                   </span>
                   <div>
                     <h3 className="font-heading text-lg font-bold text-[var(--color-text)]">
@@ -842,7 +839,7 @@ function QuickActionSheetInner({
                             : 'border-[var(--color-divider)] bg-[var(--color-bg)] text-[var(--color-text-soft)]'
                         }`}
                       >
-                        <Icon className="h-5 w-5" />
+                        <Icon className="h-6 w-6" accentColor={newTypeColor} />
                         <span>{choice.label}</span>
                       </button>
                     )
@@ -902,9 +899,9 @@ function QuickActionSheetInner({
                     >
                       <span
                         className="flex h-14 w-14 items-center justify-center rounded-2xl"
-                        style={{ backgroundColor: cat.bg, color: cat.tint }}
+                        style={{ backgroundColor: cat.bg }}
                       >
-                        <Icon className="h-7 w-7" />
+                        <Icon className="h-9 w-9" />
                       </span>
                       <span className="font-heading text-sm font-bold text-[var(--color-text)]">
                         {cat.label}
@@ -929,7 +926,7 @@ function QuickActionSheetInner({
             >
               {/* Notification Preview */}
               <div className="flex items-center gap-3 rounded-2xl bg-[var(--color-cream-soft)] p-3.5">
-                <BellRing className="h-5 w-5 shrink-0 text-[var(--color-primary)]" />
+                <BellColorIcon className="h-7 w-7 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                     Notification Preview
@@ -1073,13 +1070,14 @@ function QuickActionSheetInner({
                       key={sp}
                       type="button"
                       onClick={() => setPetSpecies(sp)}
-                      className={`petdesk-pill px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                      className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
                         petSpecies === sp
                           ? 'bg-[var(--color-secondary)] text-white'
                           : 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
                       }`}
                     >
-                      {sp}
+                      <PetSpeciesEmoji species={sp} className="h-4 w-4" />
+                      <span>{sp}</span>
                     </button>
                   ))}
                 </div>

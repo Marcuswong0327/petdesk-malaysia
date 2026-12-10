@@ -379,7 +379,7 @@ export function PostDetailPage() {
                 >
                   <Star
                     key={post.isStarred ? 'starred' : 'unstarred'}
-                    className={`h-5 w-5 ${post.isStarred ? 'motion-pop fill-[var(--color-accent)] text-[var(--color-accent-dark)]' : ''}`}
+                    className={`h-5 w-5 ${post.isStarred ? 'motion-pop fill-[var(--color-accent)] dark:fill-[var(--color-accent-dark)] text-[var(--color-accent-dark)]' : ''}`}
                   />
                   <span>{post.starCount}</span>
                 </button>

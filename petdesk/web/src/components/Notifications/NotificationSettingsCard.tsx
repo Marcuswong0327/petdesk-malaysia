@@ -1,4 +1,5 @@
-import { Bell, BellRing, CheckCircle2, Loader2, Smartphone } from 'lucide-react'
+import { BellRing, CheckCircle2, Loader2, Smartphone } from 'lucide-react'
+import { BellColorIcon } from '../Icons/PetColorIcons'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type NotificationPreferences } from '../../lib/api'
 import { useNotifications } from '../../contexts/NotificationContext'
@@ -61,8 +62,8 @@ export function NotificationSettingsCard() {
     <section className="petdesk-card mt-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-            <Bell className="h-4.5 w-4.5" />
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)]">
+            <BellColorIcon className="h-6 w-6" />
           </span>
           <div>
             <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">

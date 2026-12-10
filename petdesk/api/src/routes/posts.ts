@@ -13,6 +13,7 @@ import {
 } from '../services/postHydration.js'
 import { buildPostLikeNotification } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
+import { runPostResponseTask } from '../lib/backgroundTasks.js'
 
 const feedQuerySchema = z.object({
   tab: z.enum(['all', 'following']).default('all'),
@@ -159,8 +160,8 @@ postsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
       return post
     })
 
-    // Cache invalidation strictly AFTER transaction commits
-    await feedCache.invalidateAllFeed()
+    // Cache invalidation strictly AFTER transaction commits (async post-response)
+    await runPostResponseTask('post:create:invalidate', () => feedCache.invalidateAllFeed())
 
     const core = serializePostCore(created)
     res.status(201).json({
@@ -234,7 +235,9 @@ postsRouter.delete('/:postId', requireAuth, async (req: AuthedRequest, res, next
       }
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
+    await runPostResponseTask(`post:delete:invalidate:${postId}`, () =>
+      feedCache.invalidatePostAndFeed(postId),
+    )
     res.json({ ok: true })
   } catch (err) {
     next(err)
@@ -285,27 +288,26 @@ postsRouter.post('/:postId/like', requireAuth, async (req: AuthedRequest, res, n
       }
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
-
-    if (result.newlyLiked && result.authorId !== userId) {
-      const copy = buildPostLikeNotification(req.user!.displayName, result.content, postId)
-      try {
-        await createAndPushNotifications([
-          {
-            userId: result.authorId,
-            actorId: userId,
-            type: copy.type,
-            title: copy.title,
-            body: copy.body,
-            targetUrl: copy.targetUrl,
-          },
-        ])
-      } catch (err) {
-        if (process.env.NODE_ENV !== 'test') {
-          console.warn('[petdesk-api] post like notification failed:', err)
-        }
+    const actorName = req.user!.displayName
+    await runPostResponseTask(`post:like:side-effects:${postId}`, async () => {
+      const tasks: Promise<unknown>[] = [feedCache.invalidatePostAndFeed(postId)]
+      if (result.newlyLiked && result.authorId !== userId) {
+        const copy = buildPostLikeNotification(actorName, result.content, postId)
+        tasks.push(
+          createAndPushNotifications([
+            {
+              userId: result.authorId,
+              actorId: userId,
+              type: copy.type,
+              title: copy.title,
+              body: copy.body,
+              targetUrl: copy.targetUrl,
+            },
+          ]),
+        )
       }
-    }
+      await Promise.all(tasks)
+    })
 
     res.json({ likeCount: result.likeCount, isLiked: result.isLiked })
   } catch (err) {
@@ -345,7 +347,9 @@ postsRouter.delete('/:postId/like', requireAuth, async (req: AuthedRequest, res,
       return { likeCount: refreshed?.likeCount ?? 0, isLiked: false }
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
+    await runPostResponseTask(`post:unlike:invalidate:${postId}`, () =>
+      feedCache.invalidatePostAndFeed(postId),
+    )
     res.json(result)
   } catch (err) {
     next(err)
@@ -384,7 +388,9 @@ postsRouter.post('/:postId/star', requireAuth, async (req: AuthedRequest, res, n
       return { starCount: updated.starCount, isStarred: true }
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
+    await runPostResponseTask(`post:star:invalidate:${postId}`, () =>
+      feedCache.invalidatePostAndFeed(postId),
+    )
     res.json(result)
   } catch (err) {
     next(err)
@@ -423,7 +429,9 @@ postsRouter.delete('/:postId/star', requireAuth, async (req: AuthedRequest, res,
       return { starCount: refreshed?.starCount ?? 0, isStarred: false }
     })
 
-    await feedCache.invalidatePostAndFeed(postId)
+    await runPostResponseTask(`post:unstar:invalidate:${postId}`, () =>
+      feedCache.invalidatePostAndFeed(postId),
+    )
     res.json(result)
   } catch (err) {
     next(err)

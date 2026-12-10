@@ -322,7 +322,7 @@ export function GalleryLightbox({
       >
         <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
           <span className="inline-flex items-center gap-1 font-semibold">
-            <Calendar className="h-3.5 w-3.5 text-[var(--color-accent)]" />
+            <Calendar className="h-3.5 w-3.5 text-[#F6CE5B]" />
             {formatGalleryDate(currentPhoto.takenAt)}
           </span>
           {ageBadge && (

@@ -83,6 +83,12 @@ export interface PetItem {
   createdAt: string
 }
 
+export interface OptimisticUploadState {
+  tempId: string
+  status: 'uploading' | 'failed'
+  error?: string
+}
+
 export interface GalleryPhotoItem {
   id: string
   petId: string
@@ -92,6 +98,7 @@ export interface GalleryPhotoItem {
   url: string
   caption: string | null
   createdAt: string
+  _optimistic?: OptimisticUploadState
 }
 
 export interface GalleryQuota {
@@ -142,6 +149,7 @@ export interface CareLogItem {
   createdAt: string
   pet: { id: string; name: string; species: string } | null
   images: Array<{ id: string; objectKey: string; url: string; sortOrder: number }>
+  _optimistic?: OptimisticUploadState
 }
 
 export type ReminderCategory = 'weight' | 'vaccine' | 'appointment' | 'medication'
@@ -206,6 +214,7 @@ export interface PostItem {
   isLiked: boolean
   isStarred: boolean
   isFollowingAuthor: boolean
+  _optimistic?: OptimisticUploadState
 }
 
 export interface CommentItem {
@@ -317,7 +326,7 @@ export const api = {
   getPost: (postId: string) => requestJson<{ post: PostItem; cached?: boolean }>(`/api/posts/${postId}`),
   createPost: (payload: {
     content: string
-    images: Array<{ objectKey: string; url: string }>
+    images: Array<{ objectKey: string; url: string; width?: number; height?: number }>
   }) =>
     requestJson<{ post: PostItem }>('/api/posts', {
       method: 'POST',
@@ -377,6 +386,14 @@ export const api = {
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
       body: JSON.stringify({ mimeType, sizeBytes, scope }),
+    }),
+  presignUploadBatch: (
+    files: Array<{ mimeType: string; sizeBytes: number }>,
+    scope: 'posts' | 'logs' | 'gallery' = 'posts',
+  ) =>
+    requestJson<{ items: PresignResponse[] }>('/api/uploads/presign-batch', {
+      method: 'POST',
+      body: JSON.stringify({ scope, files }),
     }),
 
   getPets: () => requestJson<{ items: PetItem[] }>('/api/pets'),
@@ -566,18 +583,52 @@ export const api = {
     }>('/api/admin/reminders/dispatch', { method: 'POST' }),
 }
 
+export interface UploadedPhotoResult {
+  objectKey: string
+  url: string
+  width?: number
+  height?: number
+}
+
+export async function uploadPhotoFiles(
+  files: File[],
+  scope: 'posts' | 'logs' | 'gallery' = 'posts',
+): Promise<UploadedPhotoResult[]> {
+  if (files.length === 0) return []
+
+  const { compressPhotoFile } = await import('./imageCompression')
+  const compressed = await Promise.all(files.map((file) => compressPhotoFile(file)))
+
+  const { items: presigned } = await api.presignUploadBatch(
+    compressed.map((c) => ({ mimeType: c.file.type, sizeBytes: c.file.size })),
+    scope,
+  )
+
+  await Promise.all(
+    compressed.map(async (item, index) => {
+      const target = presigned[index]
+      const putRes = await fetch(target.uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': item.file.type },
+        body: item.file,
+      })
+      if (!putRes.ok) {
+        throw new Error('Failed to upload photo to storage.')
+      }
+    }),
+  )
+
+  return compressed.map((item, index) => ({
+    objectKey: presigned[index].objectKey,
+    url: presigned[index].publicUrl,
+    ...(item.width > 0 && item.height > 0 ? { width: item.width, height: item.height } : {}),
+  }))
+}
+
 export async function uploadPhotoFile(
   file: File,
   scope: 'posts' | 'logs' | 'gallery' = 'posts',
-): Promise<{ objectKey: string; url: string }> {
-  const presign = await api.presignUpload(file.type, file.size, scope)
-  const putRes = await fetch(presign.uploadUrl, {
-    method: 'PUT',
-    headers: { 'Content-Type': file.type },
-    body: file,
-  })
-  if (!putRes.ok) {
-    throw new Error('Failed to upload photo to storage.')
-  }
-  return { objectKey: presign.objectKey, url: presign.publicUrl }
+): Promise<UploadedPhotoResult> {
+  const [uploaded] = await uploadPhotoFiles([file], scope)
+  return uploaded
 }

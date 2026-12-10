@@ -11,6 +11,13 @@ import {
   UserRound,
   X,
 } from 'lucide-react'
+import {
+  MegaphoneColorIcon,
+  NavCalendarActiveIcon,
+  NavCommunityActiveIcon,
+  NavGalleryActiveIcon,
+  NavProfileActiveIcon,
+} from '../Icons/PetColorIcons'
 import { useAuth } from '../../contexts/AuthContext'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useNotifications } from '../../contexts/NotificationContext'
@@ -39,7 +46,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between border-r border-[var(--color-divider)] bg-white px-4 py-6 md:flex">
         <div>
           <div className="mb-8 flex items-center gap-2.5 px-3">
-            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-cream)] shadow-sm">
+            <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-sm">
               <PawPrint className="h-5 w-5" />
             </span>
             <div>
@@ -63,8 +70,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <MessageSquareHeart className="h-5 w-5" />
-              Community
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavCommunityActiveIcon key="feed-active" className="motion-pop h-5 w-5 shrink-0" />
+                  ) : (
+                    <MessageSquareHeart className="h-5 w-5 shrink-0" />
+                  )}
+                  Community
+                </>
+              )}
             </NavLink>
 
             <NavLink
@@ -77,8 +92,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <CalendarDays className="h-5 w-5" />
-              Calendar
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavCalendarActiveIcon key="cal-active" className="motion-pop h-5 w-5 shrink-0" />
+                  ) : (
+                    <CalendarDays className="h-5 w-5 shrink-0" />
+                  )}
+                  Calendar
+                </>
+              )}
             </NavLink>
 
             <NavLink
@@ -91,8 +114,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <Images className="h-5 w-5" />
-              Growth Gallery
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavGalleryActiveIcon key="gal-active" className="motion-pop h-5 w-5 shrink-0" />
+                  ) : (
+                    <Images className="h-5 w-5 shrink-0" />
+                  )}
+                  Growth Gallery
+                </>
+              )}
             </NavLink>
 
             <NavLink
@@ -105,8 +136,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <UserRound className="h-5 w-5" />
-              Profile &amp; Saved
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavProfileActiveIcon key="prof-active" className="motion-pop h-5 w-5 shrink-0" />
+                  ) : (
+                    <UserRound className="h-5 w-5 shrink-0" />
+                  )}
+                  Profile &amp; Saved
+                </>
+              )}
             </NavLink>
 
             <button
@@ -136,8 +175,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   }`
                 }
               >
-                <Megaphone className="h-5 w-5" />
-                Broadcast Studio
+                {({ isActive }) => (
+                  <>
+                    {isActive ? (
+                      <MegaphoneColorIcon key="admin-active" className="motion-pop h-5 w-5 shrink-0" />
+                    ) : (
+                      <Megaphone className="h-5 w-5 shrink-0" />
+                    )}
+                    Broadcast Studio
+                  </>
+                )}
               </NavLink>
             )}
           </nav>
@@ -182,8 +229,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <MessageSquareHeart className="h-5 w-5" />
-              <span>Community</span>
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavCommunityActiveIcon key="m-feed-active" className="motion-pop h-6 w-6" />
+                  ) : (
+                    <MessageSquareHeart className="h-5 w-5" />
+                  )}
+                  <span>Community</span>
+                </>
+              )}
             </NavLink>
 
             <NavLink
@@ -194,8 +249,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <CalendarDays className="h-5 w-5" />
-              <span>Calendar</span>
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavCalendarActiveIcon key="m-cal-active" className="motion-pop h-6 w-6" />
+                  ) : (
+                    <CalendarDays className="h-5 w-5" />
+                  )}
+                  <span>Calendar</span>
+                </>
+              )}
             </NavLink>
 
             <div className="flex justify-center">
@@ -203,7 +266,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 type="button"
                 onClick={() => openSheet({ initialView: 'quick-logs' })}
                 aria-label="Open Quick Logs and Reminders"
-                className="motion-press -mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-lg ring-4 ring-[var(--color-bg)] cursor-pointer"
+                className="motion-press -mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-lg ring-4 ring-[var(--color-bg)] cursor-pointer"
               >
                 <Plus
                   className={`h-7 w-7 transition-transform duration-300 ${
@@ -221,8 +284,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <Images className="h-5 w-5" />
-              <span>Gallery</span>
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavGalleryActiveIcon key="m-gal-active" className="motion-pop h-6 w-6" />
+                  ) : (
+                    <Images className="h-5 w-5" />
+                  )}
+                  <span>Gallery</span>
+                </>
+              )}
             </NavLink>
 
             <NavLink
@@ -233,8 +304,16 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 }`
               }
             >
-              <UserRound className="h-5 w-5" />
-              <span>Profile</span>
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavProfileActiveIcon key="m-prof-active" className="motion-pop h-6 w-6" />
+                  ) : (
+                    <UserRound className="h-5 w-5" />
+                  )}
+                  <span>Profile</span>
+                </>
+              )}
             </NavLink>
           </div>
         </nav>

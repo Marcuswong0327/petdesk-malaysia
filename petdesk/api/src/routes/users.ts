@@ -11,6 +11,7 @@ import {
 } from '../services/postHydration.js'
 import { buildNewFollowerNotification } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
+import { runPostResponseTask } from '../lib/backgroundTasks.js'
 
 const patchMeSchema = z.object({
   displayName: z.string().trim().min(1).max(60).optional(),
@@ -316,7 +317,7 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
 
     if (result.newlyFollowed) {
       const copy = buildNewFollowerNotification(req.user!.displayName, followerId)
-      try {
+      await runPostResponseTask(`user:follow:notify:${targetUserId}`, async () => {
         await createAndPushNotifications([
           {
             userId: targetUserId,
@@ -327,11 +328,7 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
             targetUrl: copy.targetUrl,
           },
         ])
-      } catch (err) {
-        if (process.env.NODE_ENV !== 'test') {
-          console.warn('[petdesk-api] follow notification failed:', err)
-        }
-      }
+      })
     }
 
     res.json({ isFollowing: result.isFollowing, followersCount: result.followersCount })

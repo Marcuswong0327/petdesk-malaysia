@@ -1,6 +1,8 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, FileText, Loader2, LogOut, Megaphone, Star } from 'lucide-react'
+import { Edit3, Loader2, LogOut, Megaphone } from 'lucide-react'
+import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
+import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { api, type PostItem } from '../lib/api'
@@ -8,6 +10,7 @@ import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
+import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
 
 export function ProfilePage() {
   const { user, signOut, refreshUser } = useAuth()
@@ -224,6 +227,9 @@ export function ProfilePage() {
         </section>
       )}
 
+      {/* Appearance (Light / Dark / System) */}
+      {user && <AppearanceSettingsCard />}
+
       {/* Notification Preferences & Home Screen Setup */}
       {user && <NotificationSettingsCard />}
 
@@ -232,25 +238,25 @@ export function ProfilePage() {
         <button
           type="button"
           onClick={() => setSearchParams({})}
-          className={`petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
             activeTab === 'posts'
               ? 'bg-[var(--color-secondary)] text-white'
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
           }`}
         >
-          <FileText className="h-4 w-4" />
+          <PostNoteColorIcon className="h-4.5 w-4.5 shrink-0" />
           My Posts
         </button>
         <button
           type="button"
           onClick={() => setSearchParams({ tab: 'saved' })}
-          className={`petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
             activeTab === 'saved'
               ? 'bg-[var(--color-secondary)] text-white'
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
           }`}
         >
-          <Star className="h-4 w-4" />
+          <StarCollectionIcon className="h-4.5 w-4.5 shrink-0" />
           Saved Collections
         </button>
       </div>
@@ -260,7 +266,8 @@ export function ProfilePage() {
           <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
         </div>
       ) : items.length === 0 ? (
-        <div className="petdesk-card p-8 text-center">
+        <div className="petdesk-card flex flex-col items-center p-8 text-center">
+          <PetEmptyStateEmoji kind={activeTab === 'saved' ? 'saved' : 'posts'} className="mb-3 h-14 w-14" />
           <p className="font-heading text-sm font-bold text-[var(--color-text)]">
             {activeTab === 'saved'
               ? 'No collected posts yet'

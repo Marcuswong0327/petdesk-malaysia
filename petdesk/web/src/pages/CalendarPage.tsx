@@ -27,7 +27,8 @@ import {
   getWeekDays,
   toLocalDateKey,
 } from '../lib/calendarDates'
-import { getCareIcon, getReminderCategoryMeta } from '../lib/careIcons'
+import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
+import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../components/Icons/PetEmoji'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
@@ -245,7 +246,11 @@ export function CalendarPage() {
                     }}
                     className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer"
                   >
-                    <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    {activePetObj ? (
+                      <PetSpeciesEmoji species={activePetObj.species} className="h-4 w-4 shrink-0" />
+                    ) : (
+                      <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    )}
                     <span>{activePetObj ? activePetObj.name : 'All Pets'}</span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200 ${
@@ -288,7 +293,10 @@ export function CalendarPage() {
                                 : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                             }`}
                           >
-                            <span className="truncate">{pet.name}</span>
+                            <span className="flex items-center gap-2 truncate">
+                              <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
+                              <span className="truncate">{pet.name}</span>
+                            </span>
                             {active && <Check className="h-3.5 w-3.5 shrink-0" />}
                           </button>
                         )
@@ -361,7 +369,7 @@ export function CalendarPage() {
                     {hasRem && (
                       <span
                         className={`h-1.5 w-1.5 rounded-full ${
-                          isSelected ? 'bg-[var(--color-accent)]' : 'bg-[var(--color-primary)]'
+                          isSelected ? 'bg-[#F6CE5B]' : 'bg-[var(--color-primary)]'
                         }`}
                       />
                     )}
@@ -439,6 +447,7 @@ export function CalendarPage() {
         ) : !hasAnythingForDay ? (
           /* Empty State matching Screenshot 1 + curved arrow pointing to center '+' */
           <div className="petdesk-card flex flex-col items-center justify-center px-6 py-12 text-center">
+            <PetEmptyStateEmoji kind="calendar" className="mb-4 h-16 w-16" />
             <p className="max-w-xs text-sm font-semibold leading-relaxed text-[var(--color-text-soft)]">
               Nothing planned for this day. Tap{' '}
               <span className="font-extrabold text-[var(--color-primary)]">+</span> to add a
@@ -512,10 +521,10 @@ export function CalendarPage() {
                         </button>
 
                         <span
-                          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                          style={{ backgroundColor: meta.bg, color: meta.tint }}
+                          className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl"
+                          style={{ backgroundColor: meta.bg }}
                         >
-                          <Icon className="h-4 w-4" />
+                          <Icon className="h-6 w-6" />
                         </span>
 
                         <div className="min-w-0">
@@ -565,35 +574,15 @@ export function CalendarPage() {
                   Quick Logs ({selectedLogs.length})
                 </p>
                 {selectedLogs.map((log) => {
-                  const Icon = getCareIcon(
-                    log.categoryKey === 'walk'
-                      ? 'footprints'
-                      : log.categoryKey === 'food'
-                        ? 'utensils'
-                        : log.categoryKey === 'nails'
-                          ? 'scissors'
-                          : log.categoryKey === 'deworming'
-                            ? 'shield-alert'
-                            : log.categoryKey === 'flea'
-                              ? 'bug'
-                              : log.categoryKey === 'tick'
-                                ? 'bug-off'
-                                : log.categoryKey === 'urine'
-                                  ? 'droplets'
-                                  : log.categoryKey === 'vomit'
-                                    ? 'droplet'
-                                    : log.categoryKey === 'feces'
-                                      ? 'alert-triangle'
-                                      : 'sparkles',
-                  )
+                  const Icon = getCareIconForLog(log.categoryKey)
                   return (
                     <div
                       key={log.id}
                       className="petdesk-card flex items-start justify-between gap-3 p-4"
                     >
                       <div className="flex items-start gap-3 min-w-0 flex-1">
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
-                          <Icon className="h-4 w-4" />
+                        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
+                          <Icon className="h-6 w-6" />
                         </span>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">

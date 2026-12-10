@@ -1,20 +1,19 @@
 import { useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
-  Cake,
   Camera,
   Check,
   ChevronDown,
   ImagePlus,
-  Images,
   Loader2,
   Lock,
-  PawPrint,
   Plus,
   PlusCircle,
   Sparkles,
   X,
 } from 'lucide-react'
+import { BirthdayCakeColorIcon } from '../components/Icons/PetColorIcons'
+import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../components/Icons/PetEmoji'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import {
@@ -232,13 +231,14 @@ function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
                   key={sp}
                   type="button"
                   onClick={() => setSpecies(sp)}
-                  className={`motion-press petdesk-pill px-4 py-1.5 text-xs font-bold cursor-pointer ${
+                  className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
                     species === sp
                       ? 'bg-[var(--color-secondary)] text-white'
                       : 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
                   }`}
                 >
-                  {sp}
+                  <PetSpeciesEmoji species={sp} className="h-4 w-4" />
+                  <span>{sp}</span>
                 </button>
               ))}
             </div>
@@ -372,8 +372,8 @@ export function GalleryPage() {
                   }}
                   className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
-                    <PawPrint className="h-3 w-3" />
+                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
+                    <PetSpeciesEmoji species={selectedPet.species} className="h-4 w-4" />
                   </span>
                   <span>{selectedPet.name}</span>
                   <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
@@ -408,10 +408,13 @@ export function GalleryPage() {
                               : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                           }`}
                         >
-                          <span className="truncate">
-                            {pet.name}{' '}
-                            <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
-                              · {pet.species}
+                          <span className="flex items-center gap-2 truncate">
+                            <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
+                            <span className="truncate">
+                              {pet.name}{' '}
+                              <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
+                                · {pet.species}
+                              </span>
                             </span>
                           </span>
                           {active && <Check className="h-3.5 w-3.5 shrink-0" />}
@@ -444,7 +447,7 @@ export function GalleryPage() {
                   }}
                   className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white/85 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-white cursor-pointer"
                 >
-                  <Cake className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  <BirthdayCakeColorIcon className="h-4 w-4 shrink-0" />
                   <span>
                     {activeBirthdate
                       ? `Born ${formatShortMonthYear(activeBirthdate)}`
@@ -475,9 +478,7 @@ export function GalleryPage() {
         ) : !selectedPet ? (
           /* Zero Pets Empty State */
           <div className="petdesk-card flex flex-col items-center justify-center px-6 py-12 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-              <PawPrint className="h-7 w-7" />
-            </span>
+            <PetEmptyStateEmoji kind="no-pets" className="h-16 w-16" />
             <h2 className="mt-4 font-heading text-lg font-bold text-[var(--color-text)]">
               Add your pet to start their Growth Gallery
             </h2>
@@ -501,9 +502,7 @@ export function GalleryPage() {
         ) : monthGroups.length === 0 ? (
           /* Empty Gallery for Selected Pet */
           <div className="petdesk-card flex flex-col items-center justify-center px-6 py-12 text-center">
-            <span className="flex h-14 w-14 items-center justify-center rounded-2xl bg-[var(--color-accent-soft)] text-[var(--color-accent-dark)]">
-              <Images className="h-7 w-7" />
-            </span>
+            <PetEmptyStateEmoji kind="gallery" className="h-16 w-16" />
             <h2 className="mt-4 font-heading text-lg font-bold text-[var(--color-text)]">
               No growth photos for {selectedPet.name} yet
             </h2>

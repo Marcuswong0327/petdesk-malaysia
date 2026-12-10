@@ -4,18 +4,20 @@ import { useNavigate } from 'react-router-dom'
 import {
   Bell,
   BellRing,
-  CalendarClock,
   CheckCheck,
-  Gift,
-  Heart,
   Loader2,
-  Megaphone,
-  MessageCircle,
-  Sparkles,
-  Tag,
-  UserPlus,
   X,
 } from 'lucide-react'
+import {
+  CommentBubbleColorIcon,
+  DealTagColorIcon,
+  FollowerColorIcon,
+  GiftColorIcon,
+  GroomingSparkleIcon,
+  MegaphoneColorIcon,
+  PawHeartIcon,
+  VetCalendarIcon,
+} from '../Icons/PetColorIcons'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { api, type NotificationItem, type NotificationType } from '../../lib/api'
@@ -28,53 +30,53 @@ function renderTypeBadge(type: NotificationType) {
     case 'POST_LIKE':
     case 'COMMENT_LIKE':
       return (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100 text-[var(--color-like)]">
-          <Heart className="h-3.5 w-3.5 fill-current" />
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-rose-100">
+          <PawHeartIcon className="h-4 w-4" />
         </span>
       )
     case 'POST_COMMENT':
     case 'COMMENT_REPLY':
       return (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 text-[var(--color-secondary-hover)]">
-          <MessageCircle className="h-3.5 w-3.5" />
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-[var(--color-secondary-soft)]">
+          <CommentBubbleColorIcon className="h-4 w-4" />
         </span>
       )
     case 'NEW_FOLLOWER':
       return (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-100 text-[var(--color-primary)]">
-          <UserPlus className="h-3.5 w-3.5" />
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-orange-100">
+          <FollowerColorIcon className="h-4 w-4" />
         </span>
       )
     case 'REMINDER_DUE':
       return (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 text-[var(--color-accent-dark)]">
-          <CalendarClock className="h-3.5 w-3.5" />
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100">
+          <VetCalendarIcon className="h-4 w-4" />
         </span>
       )
     case 'GIFT':
       return (
-        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-pink-100 text-pink-600">
-          <Gift className="h-5 w-5" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-100">
+          <GiftColorIcon className="h-6 w-6" />
         </span>
       )
     case 'DEAL':
     case 'PROMO':
       return (
-        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-amber-100 text-[var(--color-accent-dark)]">
-          <Tag className="h-5 w-5" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100">
+          <DealTagColorIcon className="h-6 w-6" />
         </span>
       )
     case 'NEWS':
       return (
-        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-orange-100 text-[var(--color-primary)]">
-          <Megaphone className="h-5 w-5" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-orange-100">
+          <MegaphoneColorIcon className="h-6 w-6" />
         </span>
       )
     case 'WELCOME':
     default:
       return (
-        <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
-          <Sparkles className="h-5 w-5" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
+          <GroomingSparkleIcon className="h-6 w-6" />
         </span>
       )
   }
