@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { ImagePlus, Loader2, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, uploadPhotoFile } from '../../lib/api'
@@ -23,6 +24,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [closing, setClosing] = useState(false)
+  const textareaRef = useRef<HTMLTextAreaElement>(null)
 
   const requestClose = useCallback(() => {
     setClosing(true)
@@ -30,11 +32,20 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
 
   useEffect(() => {
     if (!open) return
+    const previousOverflow = document.body.style.overflow
+    document.body.style.overflow = 'hidden'
+    const frameId = window.requestAnimationFrame(() => {
+      textareaRef.current?.focus()
+    })
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') requestClose()
     }
     window.addEventListener('keydown', onKeyDown)
-    return () => window.removeEventListener('keydown', onKeyDown)
+    return () => {
+      window.cancelAnimationFrame(frameId)
+      window.removeEventListener('keydown', onKeyDown)
+      document.body.style.overflow = previousOverflow
+    }
   }, [open, requestClose])
 
   const createMutation = useMutation({
@@ -113,16 +124,19 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
     createMutation.mutate()
   }
 
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/50 p-0 sm:items-center sm:p-4 ${
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="create-post-modal-title"
+      className={`fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-[2px] ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
       onClick={requestClose}
     >
       <div
-        className={`w-full max-w-lg rounded-t-3xl bg-white p-5 shadow-xl sm:rounded-3xl ${
-          closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
+        className={`max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 shadow-2xl ${
+          closing ? 'motion-modal-exit' : 'motion-modal-enter'
         }`}
         onAnimationEnd={(e) => {
           if (closing && e.target === e.currentTarget) {
@@ -132,9 +146,11 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-[var(--color-divider)] sm:hidden" />
         <div className="flex items-center justify-between border-b border-[var(--color-divider)] pb-3">
-          <h2 className="font-heading text-lg font-bold text-[var(--color-text)]">
+          <h2
+            id="create-post-modal-title"
+            className="font-heading text-lg font-bold text-[var(--color-text)]"
+          >
             Share with Community
           </h2>
           <button
@@ -149,6 +165,8 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">
           <textarea
+            ref={textareaRef}
+            autoFocus
             value={content}
             onChange={(e) => setContent(e.target.value)}
             rows={4}
@@ -206,6 +224,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
           </div>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

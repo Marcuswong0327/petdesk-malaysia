@@ -222,7 +222,7 @@ export function FeedPage() {
           <button
             type="button"
             onClick={() => setComposeOpen(true)}
-            className="petdesk-pill mt-4 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
+            className="motion-press petdesk-pill mt-4 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
           >
             Create First Post
           </button>

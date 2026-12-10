@@ -69,7 +69,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <button
           type="button"
           onClick={onOpenCompose}
-          className="petdesk-pill flex flex-1 items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
+          className="motion-press petdesk-pill flex flex-1 items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-2.5 text-sm font-semibold text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
         >
           <PenSquare className="h-4 w-4" />
           New Post
