@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import { Navigate } from 'react-router-dom'
 import {
   BellRing,
@@ -21,6 +22,7 @@ import {
   type BroadcastCategory,
 } from '../lib/api'
 import { formatRelativeTime } from '../lib/time'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
 
 const CATEGORIES: Array<{
@@ -86,6 +88,7 @@ export function AdminBroadcastPage() {
   const [imageUrl, setImageUrl] = useState('')
   const [audience, setAudience] = useState<BroadcastAudience>('TEST_SELF')
   const [confirmOpen, setConfirmOpen] = useState(false)
+  useBodyScrollLock(confirmOpen)
   const [successBanner, setSuccessBanner] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
 
@@ -411,51 +414,53 @@ export function AdminBroadcastPage() {
       </form>
 
       {/* Confirmation Dialog for Live Audience Blasts */}
-      {confirmOpen && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="motion-backdrop-enter fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4 backdrop-blur-[2px]"
-        >
-          <div className="motion-modal-enter w-full max-w-sm rounded-[24px] bg-white p-5 shadow-2xl">
-            <div className="flex items-center gap-2.5">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-                <BellRing className="h-5 w-5" />
-              </span>
-              <div>
-                <h3 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                  Send to {previewQuery.data?.userCount ?? 0} pet parents?
-                </h3>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  Audience: {AUDIENCES.find((a) => a.value === audience)?.label}
-                </p>
+      {confirmOpen &&
+        createPortal(
+          <div
+            role="dialog"
+            aria-modal="true"
+            className="motion-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
+          >
+            <div className="motion-modal-enter max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-[24px] bg-white p-5 shadow-2xl">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                  <BellRing className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                    Send to {previewQuery.data?.userCount ?? 0} pet parents?
+                  </h3>
+                  <p className="text-xs text-[var(--color-text-muted)]">
+                    Audience: {AUDIENCES.find((a) => a.value === audience)?.label}
+                  </p>
+                </div>
+              </div>
+              <p className="mt-3 rounded-xl bg-[var(--color-bg)] p-3 text-xs text-[var(--color-text-soft)]">
+                <strong className="block text-[var(--color-text)]">{title}</strong>
+                {body}
+              </p>
+              <div className="mt-4 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setConfirmOpen(false)}
+                  className="petdesk-pill motion-press px-4 py-2 text-xs font-bold text-[var(--color-text-muted)] cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={sendMutation.isPending}
+                  onClick={() => sendMutation.mutate()}
+                  className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+                >
+                  {sendMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
+                  Yes, Send Now
+                </button>
               </div>
             </div>
-            <p className="mt-3 rounded-xl bg-[var(--color-bg)] p-3 text-xs text-[var(--color-text-soft)]">
-              <strong className="block text-[var(--color-text)]">{title}</strong>
-              {body}
-            </p>
-            <div className="mt-4 flex justify-end gap-2">
-              <button
-                type="button"
-                onClick={() => setConfirmOpen(false)}
-                className="petdesk-pill motion-press px-4 py-2 text-xs font-bold text-[var(--color-text-muted)] cursor-pointer"
-              >
-                Cancel
-              </button>
-              <button
-                type="button"
-                disabled={sendMutation.isPending}
-                onClick={() => sendMutation.mutate()}
-                className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
-              >
-                {sendMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                Yes, Send Now
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
 
       {/* Past Broadcast History */}
       <section className="petdesk-card mt-5 p-5">

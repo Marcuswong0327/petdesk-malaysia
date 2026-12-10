@@ -113,8 +113,25 @@ describe('notificationRules', () => {
       petName: 'Milo',
       note: 'Give after dinner',
     })
-    expect(reminder.title).toBe('Care Reminder · Milo: Heartworm Chew')
+    expect(reminder.title).toBe('Heartworm Chew - Milo')
+    expect(reminder.body).toBe('Give after dinner - Milo')
     expect(reminder.targetUrl).toBe('/calendar')
+
+    const reminderNoNote = buildReminderDueNotification({
+      reminderTitle: 'Vet Appointment',
+      petName: 'Teddy',
+      note: '   ',
+    })
+    expect(reminderNoNote.title).toBe('Vet Appointment - Teddy')
+    expect(reminderNoNote.body).toBe('Vet Appointment - Teddy')
+
+    const reminderNoPet = buildReminderDueNotification({
+      reminderTitle: 'Weigh-in',
+      petName: null,
+      note: 'Before breakfast',
+    })
+    expect(reminderNoPet.title).toBe('Weigh-in')
+    expect(reminderNoPet.body).toBe('Before breakfast')
   })
 
   it('truncates long snippets, chunks arrays cleanly, and recognizes invalid FCM error codes', () => {

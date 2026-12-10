@@ -1,4 +1,5 @@
 import { useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Cake,
   Camera,
@@ -24,6 +25,7 @@ import {
   toLocalDateInputValue,
 } from '../lib/galleryUtils'
 import { useQuickAction } from '../contexts/QuickActionContext'
+import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
 import { GalleryUploadSheet } from '../components/Gallery/GalleryUploadSheet'
 import { GalleryLightbox } from '../components/Gallery/GalleryLightbox'
@@ -151,19 +153,24 @@ function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
     },
   })
 
+  useBodyScrollLock(open)
+
   if (!open) return null
 
   const requestClose = () => setClosing(true)
 
-  return (
+  return createPortal(
     <div
-      className={`fixed inset-0 z-50 flex items-end justify-center bg-black/50 sm:items-center sm:p-4 ${
+      role="dialog"
+      aria-modal="true"
+      aria-label="Add New Pet"
+      className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:p-4 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
       onClick={requestClose}
     >
       <div
-        className={`w-full max-w-md overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl ${
+        className={`flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
         onAnimationEnd={(e) => {
@@ -174,7 +181,7 @@ function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="bg-[var(--color-accent)] px-5 py-3.5">
+        <div className="shrink-0 bg-[var(--color-accent)] px-5 py-3.5">
           <div className="flex items-center justify-between">
             <h2 className="font-heading text-base font-bold text-[var(--color-text)]">
               Add New Pet
@@ -196,7 +203,7 @@ function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
             setErrorMsg(null)
             createMutation.mutate()
           }}
-          className="space-y-4 p-5"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5"
         >
           {errorMsg && (
             <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
@@ -260,7 +267,7 @@ function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
               max={toLocalDateInputValue(new Date())}
               value={birthdate}
               onChange={(e) => setBirthdate(e.target.value)}
-              className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+              className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
             />
           </div>
 
@@ -274,7 +281,8 @@ function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
           </button>
         </form>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
 

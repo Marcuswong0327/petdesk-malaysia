@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import {
   assertCareLogImageLimit,
   computeNextReminderDueAt,
+  formatReminderNotificationBody,
   formatReminderNotificationLabel,
 } from './careRules.js'
 import { HttpError } from './errors.js'
@@ -29,8 +30,21 @@ describe('Phase 2 care log & reminder rules', () => {
 
   it('formats reminder notification label with action followed by pet name', () => {
     expect(formatReminderNotificationLabel('Vaccine: Annual DHPPi', 'Mochi')).toBe(
-      'Vaccine: Annual DHPPi — Mochi',
+      'Vaccine: Annual DHPPi - Mochi',
     )
     expect(formatReminderNotificationLabel('Weigh-in', null)).toBe('Weigh-in')
+  })
+
+  it('formats reminder notification body using notes with fallback to title', () => {
+    expect(formatReminderNotificationBody('Vet Appointment', 'Teddy', 'Bring vaccine card')).toBe(
+      'Bring vaccine card - Teddy',
+    )
+    expect(formatReminderNotificationBody('Vet Appointment', 'Teddy', '   ')).toBe(
+      'Vet Appointment - Teddy',
+    )
+    expect(formatReminderNotificationBody('Weigh-in', null, 'Before breakfast')).toBe(
+      'Before breakfast',
+    )
+    expect(formatReminderNotificationBody('Weigh-in', null, null)).toBe('Weigh-in')
   })
 })

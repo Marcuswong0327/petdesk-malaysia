@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
+import { createPortal } from 'react-dom'
 import {
   Calendar,
   Check,
@@ -11,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type GalleryPhotoItem } from '../../lib/api'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import {
   formatGalleryDate,
   formatPetAgeAtMonth,
@@ -178,6 +180,8 @@ export function GalleryLightbox({
     },
   })
 
+  useBodyScrollLock(Boolean(currentPhoto))
+
   if (!currentPhoto) return null
 
   const ageBadge = formatPetAgeAtMonth(petBirthdate, currentPhoto.monthKey)
@@ -198,9 +202,12 @@ export function GalleryLightbox({
     else if (delta < -50 && hasNext) goNext()
   }
 
-  return (
+  return createPortal(
     <div
-      className="motion-backdrop-enter fixed inset-0 z-50 flex flex-col bg-black/92 text-white"
+      role="dialog"
+      aria-modal="true"
+      aria-label="Growth photo viewer"
+      className="motion-backdrop-enter fixed inset-0 z-50 flex flex-col overscroll-contain bg-black/92 pt-[env(safe-area-inset-top)] text-white"
       onClick={onClose}
     >
       {/* Top Bar */}
@@ -310,7 +317,7 @@ export function GalleryLightbox({
 
       {/* Bottom Metadata & Inline Editor */}
       <div
-        className="mx-auto w-full max-w-2xl shrink-0 px-4 pb-6 pt-2"
+        className="mx-auto w-full max-w-2xl shrink-0 px-4 pt-2 pb-[calc(1.5rem+env(safe-area-inset-bottom))]"
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
@@ -342,6 +349,7 @@ export function GalleryLightbox({
           </p>
         )}
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }

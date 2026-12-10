@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { ImagePlus, Loader2, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, uploadPhotoFile } from '../../lib/api'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 interface CreatePostModalProps {
   open: boolean
@@ -30,10 +31,10 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
     setClosing(true)
   }, [])
 
+  useBodyScrollLock(open)
+
   useEffect(() => {
     if (!open) return
-    const previousOverflow = document.body.style.overflow
-    document.body.style.overflow = 'hidden'
     const frameId = window.requestAnimationFrame(() => {
       textareaRef.current?.focus()
     })
@@ -44,7 +45,6 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
     return () => {
       window.cancelAnimationFrame(frameId)
       window.removeEventListener('keydown', onKeyDown)
-      document.body.style.overflow = previousOverflow
     }
   }, [open, requestClose])
 
@@ -129,13 +129,13 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-post-modal-title"
-      className={`fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 p-4 backdrop-blur-[2px] ${
+      className={`fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px] ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
       onClick={requestClose}
     >
       <div
-        className={`max-h-[85dvh] w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 shadow-2xl ${
+        className={`max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 shadow-2xl ${
           closing ? 'motion-modal-exit' : 'motion-modal-enter'
         }`}
         onAnimationEnd={(e) => {
