@@ -20,7 +20,15 @@ import {
 } from '../Icons/PetColorIcons'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useToast } from '../../contexts/ToastContext'
 import { api, type NotificationItem, type NotificationType } from '../../lib/api'
+import {
+  patchAllNotificationsRead,
+  patchNotificationRead,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+  type QuerySnapshot,
+} from '../../lib/optimisticCache'
 import { formatRelativeTime } from '../../lib/time'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { Avatar } from '../Common/Avatar'
@@ -85,6 +93,7 @@ function renderTypeBadge(type: NotificationType) {
 export function NotificationDrawer() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { showToast } = useToast()
   const {
     drawerOpen,
     closeDrawer,
@@ -119,17 +128,50 @@ export function NotificationDrawer() {
     enabled: drawerOpen,
   })
 
-  const markReadMutation = useMutation({
+  const markReadMutation = useMutation<
+    { id: string; readAt: string; unreadCount: number },
+    Error,
+    string,
+    { snapshot: QuerySnapshot }
+  >({
     mutationFn: (id: string) => api.markNotificationRead(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onMutate: async (id) => {
+      const snapshot = snapshotQueryCaches(queryClient, [['notifications']])
+      patchNotificationRead(queryClient, id)
+      return { snapshot }
+    },
+    onSuccess: (res) => {
+      queryClient.setQueriesData<{ unreadCount: number }>(
+        { queryKey: ['notifications', 'unread-count'] },
+        () => ({ unreadCount: res.unreadCount }),
+      )
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
     },
   })
 
-  const markAllMutation = useMutation({
+  const markAllMutation = useMutation<
+    { updatedCount: number; unreadCount: number },
+    Error,
+    void,
+    { snapshot: QuerySnapshot }
+  >({
     mutationFn: () => api.markAllNotificationsRead(),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['notifications'] })
+    onMutate: async () => {
+      const snapshot = snapshotQueryCaches(queryClient, [['notifications']])
+      patchAllNotificationsRead(queryClient)
+      return { snapshot }
+    },
+    onSuccess: (res) => {
+      queryClient.setQueriesData<{ unreadCount: number }>(
+        { queryKey: ['notifications', 'unread-count'] },
+        () => ({ unreadCount: res.unreadCount }),
+      )
+    },
+    onError: (_err, _vars, ctx) => {
+      if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
+      showToast('Could not mark all notifications as read — reverted.')
     },
   })
 

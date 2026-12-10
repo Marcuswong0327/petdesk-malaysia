@@ -1,3 +1,5 @@
+import { compressPhotoFile } from './imageCompression'
+
 export interface UserProfile {
   id: string
   firebaseUid: string
@@ -596,7 +598,6 @@ export async function uploadPhotoFiles(
 ): Promise<UploadedPhotoResult[]> {
   if (files.length === 0) return []
 
-  const { compressPhotoFile } = await import('./imageCompression')
   const compressed = await Promise.all(files.map((file) => compressPhotoFile(file)))
 
   const { items: presigned } = await api.presignUploadBatch(

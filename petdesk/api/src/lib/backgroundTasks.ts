@@ -32,8 +32,7 @@ export function runPostResponseTask(
     return execute()
   }
 
-  let tracked!: Promise<void>
-  tracked = new Promise<void>((resolve) => {
+  const tracked: Promise<void> = new Promise<void>((resolve) => {
     setImmediate(() => {
       void execute().finally(() => {
         activeTasks.delete(tracked)

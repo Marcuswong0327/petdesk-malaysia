@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
+  AlertCircle,
   Bell,
   BellRing,
   Check,
@@ -13,11 +14,21 @@ import {
   PawPrint,
   Plus,
   Repeat,
+  RotateCw,
   Trash2,
   X,
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type CareLogItem, type ReminderItem } from '../lib/api'
+import { sharedToggleQueue } from '../lib/latestIntentQueue'
+import {
+  removeCareLogFromCalendarCaches,
+  removeReminderFromCalendarCaches,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+  upsertReminderInCalendarCaches,
+  type QuerySnapshot,
+} from '../lib/optimisticCache'
 import {
   formatDayHeading,
   formatMonthHeading,
@@ -30,6 +41,8 @@ import {
 import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
 import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../components/Icons/PetEmoji'
 import { useQuickAction } from '../contexts/QuickActionContext'
+import { useUploadQueue } from '../contexts/UploadQueueContext'
+import { useToast } from '../contexts/ToastContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
 
@@ -38,6 +51,8 @@ const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export function CalendarPage() {
   const queryClient = useQueryClient()
   const { pets, selectedPetId, setSelectedPetId, openSheet } = useQuickAction()
+  const { retryUpload, dismissUpload } = useUploadQueue()
+  const { showToast } = useToast()
 
   const [viewMode, setViewMode] = useState<'week' | 'month'>('week')
   const [viewMenuOpen, setViewMenuOpen] = useState(false)
@@ -67,24 +82,71 @@ export function CalendarPage() {
     staleTime: 15_000,
   })
 
-  const toggleReminderMutation = useMutation({
-    mutationFn: (id: string) => api.toggleReminder(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
-    },
-  })
+  const handleToggleReminder = (rem: ReminderItem) => {
+    if (rem.id.startsWith('optimistic-')) return
+    const nextDone = !rem.completedAt
+    const key = `reminder:${rem.id}:toggle`
+    const baseline = snapshotQueryCaches(queryClient, [['calendar']])
 
-  const deleteReminderMutation = useMutation({
+    const optimisticReminder: ReminderItem = {
+      ...rem,
+      completedAt: nextDone ? new Date().toISOString() : null,
+    }
+    upsertReminderInCalendarCaches(queryClient, optimisticReminder, rem.id)
+
+    sharedToggleQueue.enqueue(
+      key,
+      nextDone,
+      () => api.toggleReminder(rem.id),
+      {
+        captureBaseline: () => baseline,
+        onReconcile: (res) => {
+          upsertReminderInCalendarCaches(queryClient, res.reminder, rem.id)
+          if (res.nextReminder) {
+            upsertReminderInCalendarCaches(queryClient, res.nextReminder)
+          }
+        },
+        onError: (_err, _state, snap) => {
+          restoreQueryCaches(queryClient, snap)
+          showToast('Could not update reminder — reverted.')
+        },
+      },
+    )
+  }
+
+  const deleteReminderMutation = useMutation<
+    { ok: boolean },
+    Error,
+    string,
+    { snapshot: QuerySnapshot }
+  >({
     mutationFn: (id: string) => api.deleteReminder(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+    onMutate: async (id) => {
+      const snapshot = snapshotQueryCaches(queryClient, [['calendar']])
+      removeReminderFromCalendarCaches(queryClient, id)
+      return { snapshot }
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
+      showToast('Could not delete reminder — restored.')
     },
   })
 
-  const deleteLogMutation = useMutation({
+  const deleteLogMutation = useMutation<
+    { ok: boolean },
+    Error,
+    string,
+    { snapshot: QuerySnapshot }
+  >({
     mutationFn: (id: string) => api.deleteCareLog(id),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['calendar'] })
+    onMutate: async (id) => {
+      const snapshot = snapshotQueryCaches(queryClient, [['calendar']])
+      removeCareLogFromCalendarCaches(queryClient, id)
+      return { snapshot }
+    },
+    onError: (_err, _id, ctx) => {
+      if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
+      showToast('Could not delete care log — restored.')
     },
   })
 
@@ -411,7 +473,7 @@ export function CalendarPage() {
                 </div>
                 <button
                   type="button"
-                  onClick={() => toggleReminderMutation.mutate(rem.id)}
+                  onClick={() => handleToggleReminder(rem)}
                   className="motion-press petdesk-pill shrink-0 bg-[var(--color-secondary)] px-3 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-secondary-hover)] cursor-pointer"
                 >
                   Mark Done
@@ -509,7 +571,7 @@ export function CalendarPage() {
                       <div className="flex items-start gap-3 min-w-0">
                         <button
                           type="button"
-                          onClick={() => toggleReminderMutation.mutate(rem.id)}
+                          onClick={() => handleToggleReminder(rem)}
                           aria-label={isDone ? 'Mark reminder pending' : 'Mark reminder done'}
                           className="motion-press mt-0.5 shrink-0 text-[var(--color-primary)] cursor-pointer"
                         >
@@ -575,10 +637,15 @@ export function CalendarPage() {
                 </p>
                 {selectedLogs.map((log) => {
                   const Icon = getCareIconForLog(log.categoryKey)
+                  const opt = log._optimistic
+                  const isUploading = opt?.status === 'uploading'
+                  const isFailed = opt?.status === 'failed'
                   return (
                     <div
                       key={log.id}
-                      className="petdesk-card flex items-start justify-between gap-3 p-4"
+                      className={`petdesk-card flex items-start justify-between gap-3 p-4 ${
+                        isUploading ? 'opacity-85' : ''
+                      }`}
                     >
                       <div className="flex items-start gap-3 min-w-0 flex-1">
                         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)]">
@@ -593,6 +660,18 @@ export function CalendarPage() {
                             <span className="text-[11px] text-[var(--color-text-muted)]">
                               {formatShortTime(log.loggedAt)}
                             </span>
+                            {isUploading && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
+                                <Loader2 className="h-2.5 w-2.5 animate-spin" />
+                                Uploading
+                              </span>
+                            )}
+                            {isFailed && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600">
+                                <AlertCircle className="h-2.5 w-2.5" />
+                                Failed
+                              </span>
+                            )}
                           </div>
                           {log.note && (
                             <p className="mt-1 whitespace-pre-wrap text-xs text-[var(--color-text-soft)]">
@@ -617,17 +696,38 @@ export function CalendarPage() {
                               ))}
                             </div>
                           )}
+                          {isFailed && opt && (
+                            <div className="mt-2 flex items-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => retryUpload(opt.tempId)}
+                                className="motion-press petdesk-pill inline-flex items-center gap-1 bg-red-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-red-700 cursor-pointer"
+                              >
+                                <RotateCw className="h-3 w-3" />
+                                Retry
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => dismissUpload(opt.tempId)}
+                                className="motion-press text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
+                              >
+                                Dismiss
+                              </button>
+                            </div>
+                          )}
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => deleteLogMutation.mutate(log.id)}
-                        aria-label="Delete care log"
-                        className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {!opt && (
+                        <button
+                          type="button"
+                          onClick={() => deleteLogMutation.mutate(log.id)}
+                          aria-label="Delete care log"
+                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
                   )
                 })}
