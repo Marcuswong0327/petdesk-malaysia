@@ -16,6 +16,8 @@ export interface AuthedUser {
   followersCount: number
   followingCount: number
   plan: string
+  referralCode: string | null
+  referredById: string | null
   isAdmin: boolean
 }
 
@@ -36,6 +38,8 @@ export const USER_SELECT = {
   followersCount: true,
   followingCount: true,
   plan: true,
+  referralCode: true,
+  referredById: true,
 } as const
 
 // Throttle lastActiveAt updates in-memory (at most once per 5 mins per user)

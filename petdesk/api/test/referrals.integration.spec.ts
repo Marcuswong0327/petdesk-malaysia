@@ -1,0 +1,215 @@
+import request from 'supertest'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { prisma } from '../src/lib/prisma.js'
+import { createTestApp, devAuthHeaders } from './app.js'
+
+const MARKER = 'it-referrals-v1'
+const ADMIN = {
+  uid: `${MARKER}-admin`,
+  email: `${MARKER}-admin@petdesk.example.invalid`,
+  name: 'Founder Marcus',
+}
+const PROMOTER = {
+  uid: `${MARKER}-promoter`,
+  email: `${MARKER}-promoter@petdesk.example.invalid`,
+  name: 'Sarah Tan',
+}
+const FRIEND_A = {
+  uid: `${MARKER}-friend-a`,
+  email: `${MARKER}-frienda@petdesk.example.invalid`,
+  name: 'Daniel Lim',
+}
+const FRIEND_B = {
+  uid: `${MARKER}-friend-b`,
+  email: `${MARKER}-friendb@petdesk.example.invalid`,
+  name: 'Aina Malik',
+}
+
+function adminHeaders() {
+  return {
+    ...devAuthHeaders(ADMIN),
+    'x-dev-admin': 'true',
+  }
+}
+
+async function cleanup() {
+  await prisma.user.deleteMany({
+    where: {
+      firebaseUid: { in: [ADMIN.uid, PROMOTER.uid, FRIEND_A.uid, FRIEND_B.uid] },
+    },
+  })
+}
+
+describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Postgres 16)', () => {
+  const app = createTestApp()
+
+  beforeAll(async () => {
+    await cleanup()
+  })
+
+  afterAll(async () => {
+    await cleanup()
+    await prisma.$disconnect()
+  })
+
+  it('mints unique sequential codes, enforces referral guards, computes live 3-action qualification, and serves admin stats & CSV', async () => {
+    // 1. Sync admin and promoter
+    await request(app).post('/api/auth/sync').set(adminHeaders()).expect(200)
+    const promoterSync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(PROMOTER))
+      .expect(200)
+    const promoterId: string = promoterSync.body.user.id
+
+    // 2. Promoter generates code (sequential 3+ digits starting >= 100) and re-generation is idempotent
+    const gen1 = await request(app)
+      .post('/api/referrals/generate')
+      .set(devAuthHeaders(PROMOTER))
+      .expect(201)
+    const promoterCode: string = gen1.body.referralCode
+    expect(promoterCode).toMatch(/^SARAH\d{3,}$/)
+    const seq1 = Number(promoterCode.replace(/^SARAH/, ''))
+    expect(seq1).toBeGreaterThanOrEqual(100)
+
+    const gen2 = await request(app)
+      .post('/api/referrals/generate')
+      .set(devAuthHeaders(PROMOTER))
+      .expect(200)
+    expect(gen2.body.referralCode).toBe(promoterCode)
+    expect(gen2.body.created).toBe(false)
+
+    // Public lookup returns display name only
+    const lookup = await request(app)
+      .get(`/api/referrals/lookup/${promoterCode.toLowerCase()}`)
+      .expect(200)
+    expect(lookup.body).toEqual({ code: promoterCode, referrerName: 'Sarah Tan' })
+
+    // Self-referral rejected
+    await request(app)
+      .post('/api/referrals/apply')
+      .set(devAuthHeaders(PROMOTER))
+      .send({ code: promoterCode })
+      .expect(400)
+
+    // 3. Friend A arrives via referral link -> auto-applied on /api/auth/sync + standalone PWA stamped
+    const friendASync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(FRIEND_A))
+      .send({
+        isStandalone: true,
+        clientEnv: 'ios-pwa',
+        pushPermission: 'default',
+        pendingReferralCode: promoterCode,
+      })
+      .expect(200)
+    expect(friendASync.body.referralApplied).toBe(true)
+
+    // Re-applying a second code is rejected (409 locked)
+    await request(app)
+      .post('/api/referrals/apply')
+      .set(devAuthHeaders(FRIEND_A))
+      .send({ code: promoterCode })
+      .expect(409)
+
+    // Friend A generates their own code -> sequential next number
+    const friendAGen = await request(app)
+      .post('/api/referrals/generate')
+      .set(devAuthHeaders(FRIEND_A))
+      .expect(201)
+    const friendACode: string = friendAGen.body.referralCode
+    expect(friendACode).toMatch(/^DANIE\d{3,}$/)
+    const seq2 = Number(friendACode.replace(/^DANIE/, ''))
+    expect(seq2).toBeGreaterThan(seq1)
+
+    // 4. Friend B signs up normally, then manually enters Promoter's code in Profile Settings
+    await request(app).post('/api/auth/sync').set(devAuthHeaders(FRIEND_B)).expect(200)
+    const manualApply = await request(app)
+      .post('/api/referrals/apply')
+      .set(devAuthHeaders(FRIEND_B))
+      .send({ code: promoterCode.toLowerCase() })
+      .expect(200)
+    expect(manualApply.body.referredBy.referralCode).toBe(promoterCode)
+
+    // 5. Qualification check for Friend A:
+    // Currently has Home Screen ONLY -> NOT qualified yet
+    await request(app)
+      .post('/api/pets')
+      .set(devAuthHeaders(FRIEND_A))
+      .send({ name: 'Teddy', species: 'Dog', breed: 'Poodle' })
+      .expect(201)
+
+    // Text-only post (no photo) must NOT qualify Friend A
+    await request(app)
+      .post('/api/posts')
+      .set(devAuthHeaders(FRIEND_A))
+      .send({ content: 'Hello everyone!' })
+      .expect(201)
+
+    const beforePhotoStats = await request(app)
+      .get(`/api/admin/referrals/${promoterId}/users`)
+      .set(adminHeaders())
+      .expect(200)
+    const friendABefore = beforePhotoStats.body.users.find(
+      (u: { displayName: string }) => u.displayName === 'Daniel Lim',
+    )
+    expect(friendABefore.addedToHomeScreen).toBe(true)
+    expect(friendABefore.createdPet).toBe(true)
+    expect(friendABefore.postedPhotoWithCaption).toBe(false)
+    expect(friendABefore.isQualified).toBe(false)
+
+    // Now Friend A posts a pet photo + caption -> becomes QUALIFIED (even without push notifications!)
+    const photoPost = await request(app)
+      .post('/api/posts')
+      .set(devAuthHeaders(FRIEND_A))
+      .send({
+        content: 'Say hi to Teddy! 🐾',
+        images: [{ objectKey: `${MARKER}/teddy.jpg`, url: 'https://cdn.example.invalid/teddy.jpg' }],
+      })
+      .expect(201)
+    const photoPostId: string = photoPost.body.post.id
+
+    // Admin overview reflects 2 signups, 1 Home Screen, 1 Qualified
+    const adminOverview = await request(app)
+      .get(`/api/admin/referrals?q=${encodeURIComponent(promoterCode)}`)
+      .set(adminHeaders())
+      .expect(200)
+    expect(adminOverview.body.items).toHaveLength(1)
+    const row = adminOverview.body.items[0]
+    expect(row.referralCode).toBe(promoterCode)
+    expect(row.signupsCount).toBe(2)
+    expect(row.addedToHomeScreenCount).toBe(1)
+    expect(row.createdPetCount).toBe(1)
+    expect(row.postedPhotoWithCaptionCount).toBe(1)
+    expect(row.notificationsOnCount).toBe(0)
+    expect(row.qualifiedCount).toBe(1)
+
+    // CSV export succeeds for admin & rejects non-admin
+    await request(app)
+      .get('/api/admin/referrals/export.csv')
+      .set(devAuthHeaders(PROMOTER))
+      .expect(403)
+
+    const csvRes = await request(app)
+      .get(`/api/admin/referrals/export.csv?q=${encodeURIComponent(promoterCode)}`)
+      .set(adminHeaders())
+      .expect(200)
+    expect(csvRes.headers['content-type']).toContain('text/csv')
+    expect(csvRes.text).toContain(promoterCode)
+
+    // Soft-deleting the photo post dynamically disqualifies Friend A (prevents post-and-delete gaming)
+    await request(app)
+      .delete(`/api/posts/${photoPostId}`)
+      .set(devAuthHeaders(FRIEND_A))
+      .expect(200)
+
+    const afterDeleteStats = await request(app)
+      .get(`/api/admin/referrals/${promoterId}/users`)
+      .set(adminHeaders())
+      .expect(200)
+    const friendAAfterDelete = afterDeleteStats.body.users.find(
+      (u: { displayName: string }) => u.displayName === 'Daniel Lim',
+    )
+    expect(friendAAfterDelete.postedPhotoWithCaption).toBe(false)
+    expect(friendAAfterDelete.isQualified).toBe(false)
+  })
+})

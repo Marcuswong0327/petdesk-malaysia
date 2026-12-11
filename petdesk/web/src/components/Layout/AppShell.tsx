@@ -3,6 +3,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import {
   Bell,
   CalendarDays,
+  Gift,
   Images,
   Megaphone,
   MessageSquareHeart,
@@ -165,27 +166,42 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             </button>
 
             {user?.isAdmin && (
-              <NavLink
-                to="/admin/broadcasts"
-                className={({ isActive }) =>
-                  `${NAV_LINK_BASE} ${
-                    isActive
-                      ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                      : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
-                  }`
-                }
-              >
-                {({ isActive }) => (
-                  <>
-                    {isActive ? (
-                      <MegaphoneColorIcon key="admin-active" className="motion-pop h-5 w-5 shrink-0" />
-                    ) : (
-                      <Megaphone className="h-5 w-5 shrink-0" />
-                    )}
-                    Broadcast Studio
-                  </>
-                )}
-              </NavLink>
+              <>
+                <NavLink
+                  to="/admin/broadcasts"
+                  className={({ isActive }) =>
+                    `${NAV_LINK_BASE} ${
+                      isActive
+                        ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                    }`
+                  }
+                >
+                  {({ isActive }) => (
+                    <>
+                      {isActive ? (
+                        <MegaphoneColorIcon key="admin-active" className="motion-pop h-5 w-5 shrink-0" />
+                      ) : (
+                        <Megaphone className="h-5 w-5 shrink-0" />
+                      )}
+                      Broadcast Studio
+                    </>
+                  )}
+                </NavLink>
+                <NavLink
+                  to="/admin/referrals"
+                  className={({ isActive }) =>
+                    `${NAV_LINK_BASE} ${
+                      isActive
+                        ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                    }`
+                  }
+                >
+                  <Gift className="h-5 w-5 shrink-0" />
+                  Referrals
+                </NavLink>
+              </>
             )}
           </nav>
 

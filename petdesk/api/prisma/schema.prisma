@@ -24,9 +24,18 @@ model User {
   notifyReminders  Boolean   @default(true) @map("notify_reminders")
   notifyPromotions Boolean   @default(true) @map("notify_promotions")
   lastActiveAt     DateTime? @map("last_active_at")
+  referralCode     String?   @unique @map("referral_code")
+  referredById     String?   @map("referred_by_id")
+  referredAt       DateTime? @map("referred_at")
+  pwaInstalledAt   DateTime? @map("pwa_installed_at")
+  pushEnabledAt    DateTime? @map("push_enabled_at")
+  pushPermission   String?   @map("push_permission")
+  lastClientEnv    String?   @map("last_client_env")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
+  referredBy            User?               @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals             User[]              @relation("UserReferrals")
   posts                 Post[]
   comments              Comment[]           @relation("CommentAuthor")
   repliedTo             Comment[]           @relation("CommentReplyToUser")
@@ -46,6 +55,7 @@ model User {
   broadcastCampaigns    BroadcastCampaign[]
 
   @@index([notifyPromotions, lastActiveAt])
+  @@index([referredById, createdAt(sort: Desc)])
   @@map("users")
 }
 

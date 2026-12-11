@@ -15,6 +15,8 @@ import { calendarRouter } from './routes/calendar.js'
 import { galleryRouter } from './routes/gallery.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { adminBroadcastsRouter } from './routes/adminBroadcasts.js'
+import { referralsRouter } from './routes/referrals.js'
+import { adminReferralsRouter } from './routes/adminReferrals.js'
 
 export function createApp() {
   const app = express()
@@ -62,7 +64,9 @@ export function createApp() {
   app.use('/api/calendar', calendarRouter)
   app.use('/api/gallery', galleryRouter)
   app.use('/api/notifications', notificationsRouter)
+  app.use('/api/referrals', referralsRouter)
   app.use('/api/admin', adminBroadcastsRouter)
+  app.use('/api/admin', adminReferralsRouter)
   app.use('/api', commentsRouter)
 
   app.use((_req, res) => {

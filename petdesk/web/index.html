@@ -25,7 +25,22 @@
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="PetDesk" />
-    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="manifest" id="petdesk-manifest-link" href="/manifest.webmanifest" />
+    <script>
+      ;(function () {
+        try {
+          var pathMatch = window.location.pathname.match(/^\/r\/([^/?#]+)/i)
+          var params = new URLSearchParams(window.location.search)
+          var rawRef = (pathMatch && pathMatch[1] ? decodeURIComponent(pathMatch[1]) : params.get('ref')) || ''
+          var cleanRef = rawRef.replace(/\s+/g, '').trim().toUpperCase()
+          if (/^[A-Z0-9]{3,24}$/.test(cleanRef)) {
+            localStorage.setItem('petdesk_pending_ref_v1', cleanRef)
+            var link = document.getElementById('petdesk-manifest-link')
+            if (link) link.setAttribute('href', '/manifest.webmanifest?ref=' + encodeURIComponent(cleanRef))
+          }
+        } catch (e) {}
+      })()
+    </script>
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" sizes="180x180" href="/icons/apple-touch-icon-180.png" />
     <title>PetDesk — Pet Parents Community</title>

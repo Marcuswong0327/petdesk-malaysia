@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, Loader2, LogOut, Megaphone } from 'lucide-react'
+import { Edit3, Gift, Loader2, LogOut, Megaphone } from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
@@ -19,6 +19,7 @@ import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
+import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard'
 
 export function ProfilePage() {
   const { user, signOut } = useAuth()
@@ -110,13 +111,22 @@ export function ProfilePage() {
 
             <div className="flex flex-wrap gap-2">
               {user.isAdmin && (
-                <Link
-                  to="/admin/broadcasts"
-                  className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)]"
-                >
-                  <Megaphone className="h-3.5 w-3.5" />
-                  Broadcast Studio
-                </Link>
+                <>
+                  <Link
+                    to="/admin/broadcasts"
+                    className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)]"
+                  >
+                    <Megaphone className="h-3.5 w-3.5" />
+                    Broadcast Studio
+                  </Link>
+                  <Link
+                    to="/admin/referrals"
+                    className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-secondary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-secondary-hover)]"
+                  >
+                    <Gift className="h-3.5 w-3.5" />
+                    Referrals
+                  </Link>
+                </>
               )}
               <button
                 type="button"
@@ -219,6 +229,9 @@ export function ProfilePage() {
           )}
         </section>
       )}
+
+      {/* Referral Code & Invite Link */}
+      {user && <ReferralSettingsCard />}
 
       {/* Appearance (Light / Dark / System) */}
       {user && <AppearanceSettingsCard />}

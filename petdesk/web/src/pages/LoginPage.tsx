@@ -1,13 +1,42 @@
-import { useState } from 'react'
-import { Navigate } from 'react-router-dom'
-import { Loader2, PawPrint, Sparkles } from 'lucide-react'
+import { useEffect, useState } from 'react'
+import { Navigate, useLocation } from 'react-router-dom'
+import { Gift, Loader2, PawPrint, Sparkles } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { api } from '../lib/api'
+import {
+  capturePendingReferralCode,
+  extractReferralCodeFromUrl,
+  readPendingReferralCode,
+  syncDynamicReferralManifest,
+} from '../lib/referral'
 
 export function LoginPage() {
   const { isAuthenticated, isLoading, authMode, authError, signInWithGoogle, signInDemo } = useAuth()
+  const location = useLocation()
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const displayedError = errorMsg ?? authError
+
+  const urlCode = extractReferralCodeFromUrl(location.pathname, location.search)
+  const activeReferralCode = urlCode ?? readPendingReferralCode()
+
+  // External sync: persist URL referral code & update manifest href for iOS Flow B
+  useEffect(() => {
+    if (urlCode) {
+      capturePendingReferralCode(urlCode)
+    } else if (activeReferralCode) {
+      syncDynamicReferralManifest(activeReferralCode)
+    }
+  }, [urlCode, activeReferralCode])
+
+  const referralLookupQuery = useQuery({
+    queryKey: ['referral', 'lookup', activeReferralCode],
+    queryFn: () => api.lookupReferralCode(activeReferralCode!),
+    enabled: Boolean(activeReferralCode) && !isAuthenticated,
+    retry: false,
+    staleTime: 5 * 60_000,
+  })
 
   if (!isLoading && isAuthenticated) {
     return <Navigate to="/feed" replace />
@@ -62,6 +91,25 @@ export function LoginPage() {
           tips in one click.
         </p>
 
+        {activeReferralCode && (
+          <div className="motion-page-enter mt-5 flex items-center gap-3 rounded-2xl border border-[var(--color-primary)]/25 bg-[var(--color-primary-soft)] px-4 py-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-[var(--color-primary)] text-white shadow-xs">
+              <Gift className="h-4.5 w-4.5" />
+            </span>
+            <div className="min-w-0">
+              <p className="text-xs font-extrabold text-[var(--color-text)]">
+                {referralLookupQuery.data
+                  ? `Invited by ${referralLookupQuery.data.referrerName}`
+                  : 'Referral invite detected'}
+              </p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                Code <span className="font-extrabold text-[var(--color-primary)]">{activeReferralCode}</span> will
+                apply automatically when you sign in.
+              </p>
+            </div>
+          </div>
+        )}
+
         {displayedError && (
           <div className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-600">
             {displayedError}
@@ -73,7 +121,7 @@ export function LoginPage() {
             type="button"
             disabled={submitting || isLoading}
             onClick={() => void handleGoogleClick()}
-            className="petdesk-pill flex h-12 w-full items-center justify-center gap-3 border-2 border-[var(--color-primary)] bg-white px-5 text-sm font-bold text-[var(--color-text)] transition hover:bg-[var(--color-primary-soft)] disabled:opacity-60 cursor-pointer"
+            className="petdesk-pill motion-press flex h-12 w-full items-center justify-center gap-3 border-2 border-[var(--color-primary)] bg-white px-5 text-sm font-bold text-[var(--color-text)] transition hover:bg-[var(--color-primary-soft)] disabled:opacity-60 cursor-pointer"
           >
             {submitting ? (
               <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
@@ -105,7 +153,7 @@ export function LoginPage() {
               type="button"
               disabled={submitting || isLoading}
               onClick={() => void handleDemoClick()}
-              className="petdesk-pill flex h-11 w-full items-center justify-center gap-2 bg-[var(--color-secondary)] px-5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-60 cursor-pointer"
+              className="petdesk-pill motion-press flex h-11 w-full items-center justify-center gap-2 bg-[var(--color-secondary)] px-5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-60 cursor-pointer"
             >
               <Sparkles className="h-4 w-4" />
               <span>Local Dev Preview (Harman &amp; Milo)</span>
