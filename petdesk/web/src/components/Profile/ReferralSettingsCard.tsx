@@ -2,17 +2,54 @@ import { useState, type FormEvent } from 'react'
 import {
   Check,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Copy,
   Gift,
   Link2,
   Loader2,
+  RefreshCw,
   Share2,
   Sparkles,
   Ticket,
+  Users,
+  XCircle,
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { buildReferralLink, normalizeReferralCode } from '../../lib/referral'
+import { Avatar } from '../Common/Avatar'
+
+function ReferredStatusPill({
+  ok,
+  label,
+  optional = false,
+}: {
+  ok: boolean
+  label: string
+  optional?: boolean
+}) {
+  if (ok) {
+    return (
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+        <CheckCircle2 className="h-3 w-3 shrink-0" />
+        {label}
+      </span>
+    )
+  }
+  return (
+    <span
+      className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
+        optional
+          ? 'bg-[var(--color-cream-soft)] text-[var(--color-text-muted)]'
+          : 'bg-red-50 text-red-600'
+      }`}
+    >
+      <XCircle className="h-3 w-3 shrink-0" />
+      {label}
+    </span>
+  )
+}
 
 export function ReferralSettingsCard() {
   const queryClient = useQueryClient()
@@ -20,11 +57,27 @@ export function ReferralSettingsCard() {
   const [applyError, setApplyError] = useState<string | null>(null)
   const [applySuccess, setApplySuccess] = useState<string | null>(null)
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null)
+  const [showReferredUsers, setShowReferredUsers] = useState(true)
 
   const referralQuery = useQuery({
     queryKey: ['referrals', 'me'],
     queryFn: () => api.getMyReferral(),
   })
+
+  const data = referralQuery.data
+  const myCode = data?.referralCode ?? null
+  const myLink = myCode ? buildReferralLink(myCode) : null
+  const canViewReferredUsers = Boolean(myCode || (data?.stats.signupsCount ?? 0) > 0)
+
+  const referredUsersQuery = useQuery({
+    queryKey: ['referrals', 'me', 'users'],
+    queryFn: () => api.getMyReferredUsers(100),
+    enabled: canViewReferredUsers,
+  })
+
+  const handleRefreshReferredUsers = () => {
+    void Promise.all([referralQuery.refetch(), referredUsersQuery.refetch()])
+  }
 
   const generateMutation = useMutation({
     mutationFn: () => api.generateReferralCode(),
@@ -53,9 +106,8 @@ export function ReferralSettingsCard() {
     },
   })
 
-  const data = referralQuery.data
-  const myCode = data?.referralCode ?? null
-  const myLink = myCode ? buildReferralLink(myCode) : null
+  const referredUsers = referredUsersQuery.data?.users ?? []
+  const isRefreshingTracker = referralQuery.isRefetching || referredUsersQuery.isRefetching
 
   const handleCopy = async (text: string, target: 'code' | 'link') => {
     try {
@@ -214,7 +266,7 @@ export function ReferralSettingsCard() {
 
                 {/* Quick Personal Referral Stats */}
                 {data && (
-                  <div className="grid grid-cols-3 gap-2 pt-0.5 text-center">
+                  <div className="grid grid-cols-2 gap-2 pt-0.5 text-center sm:grid-cols-4">
                     <div className="rounded-xl bg-white/75 px-2 py-2">
                       <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
                         {data.stats.signupsCount}
@@ -229,6 +281,14 @@ export function ReferralSettingsCard() {
                       </p>
                       <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
                         Home Screen
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/75 px-2 py-2">
+                      <p className="font-heading text-sm font-extrabold text-[var(--color-accent-dark)]">
+                        {data.stats.notificationsOnCount}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        Notifications
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/75 px-2 py-2">
@@ -252,6 +312,131 @@ export function ReferralSettingsCard() {
               </p>
             )}
           </div>
+
+          {/* Section 1.5: My Referred Users (Private Self-Tracker) */}
+          {canViewReferredUsers && (
+            <div className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5">
+              <div className="flex items-center justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowReferredUsers((prev) => !prev)}
+                  className="motion-press flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
+                >
+                  <Users className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                  <span className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
+                    My Referred Users
+                  </span>
+                  <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-primary)]">
+                    {data?.stats.signupsCount ?? referredUsers.length}
+                  </span>
+                  {showReferredUsers ? (
+                    <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+                  ) : (
+                    <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={handleRefreshReferredUsers}
+                  disabled={isRefreshingTracker}
+                  aria-label="Refresh referred users progress"
+                  className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
+                >
+                  <RefreshCw
+                    className={`h-3 w-3 ${isRefreshingTracker ? 'animate-spin' : ''}`}
+                  />
+                  Refresh
+                </button>
+              </div>
+
+              {showReferredUsers && (
+                <div className="motion-dropdown-enter mt-3">
+                  {referredUsersQuery.isLoading ? (
+                    <div className="flex justify-center py-6">
+                      <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
+                    </div>
+                  ) : referredUsersQuery.isError ? (
+                    <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+                      {referredUsersQuery.error instanceof Error
+                        ? referredUsersQuery.error.message
+                        : 'Could not load your referred users.'}
+                    </p>
+                  ) : referredUsers.length === 0 ? (
+                    <div className="rounded-xl bg-white/80 px-4 py-5 text-center">
+                      <p className="text-xs font-bold text-[var(--color-text)]">
+                        No referred users yet
+                      </p>
+                      <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
+                        Share your referral code or link above. People who sign up with it will
+                        appear here so you can check their progress anytime.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="max-h-[420px] space-y-2.5 overflow-y-auto pr-0.5">
+                      {referredUsers.map((referredUser) => (
+                        <div
+                          key={referredUser.id}
+                          className="rounded-xl border border-[var(--color-divider)] bg-white p-3"
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2.5">
+                              <Avatar
+                                name={referredUser.displayName}
+                                src={referredUser.avatarUrl}
+                                size="sm"
+                              />
+                              <div className="min-w-0">
+                                <p className="truncate text-xs font-extrabold text-[var(--color-text)]">
+                                  {referredUser.displayName}
+                                </p>
+                                <p className="text-[11px] text-[var(--color-text-muted)]">
+                                  Signed up{' '}
+                                  {new Date(
+                                    referredUser.referredAt ?? referredUser.createdAt,
+                                  ).toLocaleDateString()}
+                                </p>
+                              </div>
+                            </div>
+                            <span
+                              className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-extrabold ${
+                                referredUser.isQualified
+                                  ? 'bg-[var(--color-primary)] text-white'
+                                  : 'bg-[var(--color-cream-soft)] text-[var(--color-text-soft)]'
+                              }`}
+                            >
+                              {referredUser.isQualified ? 'Qualified ✓' : 'In Progress'}
+                            </span>
+                          </div>
+
+                          <div className="mt-2 flex flex-wrap gap-1.5">
+                            <ReferredStatusPill ok label="Signed Up" />
+                            <ReferredStatusPill
+                              ok={referredUser.addedToHomeScreen}
+                              label="Home Screen"
+                            />
+                            <ReferredStatusPill
+                              ok={referredUser.notificationsOn}
+                              label="Notifications"
+                              optional
+                            />
+                            <ReferredStatusPill
+                              ok={referredUser.createdPet}
+                              label="Created Pet"
+                            />
+                            <ReferredStatusPill
+                              ok={referredUser.postedPhotoWithCaption}
+                              label="Photo + Caption"
+                            />
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              )}
+            </div>
+          )}
 
           {/* Section 2: Enter Someone Else's Referral Code */}
           <div className="border-t border-[var(--color-divider)] pt-4">
