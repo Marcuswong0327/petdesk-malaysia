@@ -6,6 +6,7 @@ import { useAuth } from '../contexts/AuthContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
 import { api } from '../lib/api'
+import { shouldAutoPollFeed } from '../lib/pullToRefresh'
 import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
@@ -45,6 +46,19 @@ export function FeedPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     refetchOnMount: tab === 'following' ? 'always' : true,
+    refetchInterval: (query) => {
+      const pages = query.state.data?.pages ?? []
+      const hasOptimisticItems = pages.some((page) =>
+        page.items.some((item) => Boolean(item._optimistic)),
+      )
+      return shouldAutoPollFeed({
+        pageCount: pages.length,
+        hasOptimisticItems,
+        isSearchActive: Boolean(submittedQuery),
+      })
+        ? 20_000
+        : false
+    },
   })
 
   const posts = feedQuery.data?.pages.flatMap((page) => page.items) ?? []

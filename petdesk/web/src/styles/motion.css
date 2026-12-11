@@ -184,6 +184,11 @@
   transform: scale(0.965);
 }
 
+.ptr-pill {
+  opacity: 0;
+  transform: translate3d(0, -64px, 0) scale(0.92);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-backdrop-enter,
   .motion-backdrop-exit,
