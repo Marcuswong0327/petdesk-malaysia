@@ -12,6 +12,14 @@ import {
 import { buildNewFollowerNotification } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 import { runPostResponseTask } from '../lib/backgroundTasks.js'
+import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRules.js'
+import { recordUserClientStatus } from '../services/referralService.js'
+
+const clientStatusSchema = z.object({
+  isStandalone: z.boolean().optional(),
+  clientEnv: z.enum(CLIENT_ENVIRONMENTS).optional(),
+  pushPermission: z.enum(PUSH_PERMISSION_STATES).optional(),
+})
 
 const patchMeSchema = z.object({
   displayName: z.string().trim().min(1).max(60).optional(),
@@ -73,6 +81,19 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     ])
 
     res.json({ user: { ...updated, isAdmin: req.user!.isAdmin, savedCount } })
+  } catch (err) {
+    next(err)
+  }
+})
+
+usersRouter.post('/me/client-status', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = clientStatusSchema.safeParse(req.body)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid client status payload', 'VALIDATION_ERROR')
+    }
+    const status = await recordUserClientStatus(req.user!.id, parsed.data)
+    res.json({ status })
   } catch (err) {
     next(err)
   }

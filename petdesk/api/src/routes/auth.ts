@@ -1,6 +1,21 @@
 import { Router } from 'express'
-import { extractVerifiedIdentity, upsertUserFromIdentity } from '../middleware/auth.js'
+import { z } from 'zod'
+import { extractVerifiedIdentity, upsertUserFromIdentity, USER_SELECT } from '../middleware/auth.js'
 import { prisma } from '../lib/prisma.js'
+import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRules.js'
+import {
+  recordUserClientStatus,
+  tryAutoApplyPendingReferral,
+} from '../services/referralService.js'
+
+const syncBodySchema = z
+  .object({
+    isStandalone: z.boolean().optional(),
+    clientEnv: z.enum(CLIENT_ENVIRONMENTS).optional(),
+    pushPermission: z.enum(PUSH_PERMISSION_STATES).optional(),
+    pendingReferralCode: z.string().trim().max(24).nullable().optional(),
+  })
+  .optional()
 
 export const authRouter = Router()
 
@@ -8,10 +23,30 @@ authRouter.post('/sync', async (req, res, next) => {
   try {
     const identity = await extractVerifiedIdentity(req)
     const { user, isNewUser } = await upsertUserFromIdentity(identity, req)
-    const savedCount = await prisma.postStar.count({
-      where: { userId: user.id, post: { deletedAt: null } },
-    })
-    res.json({ user: { ...user, savedCount }, isNewUser })
+
+    const parsedBody = syncBodySchema.safeParse(req.body)
+    let referralApplied = false
+    if (parsedBody.success && parsedBody.data) {
+      const { isStandalone, clientEnv, pushPermission, pendingReferralCode } = parsedBody.data
+      if (isStandalone !== undefined || clientEnv !== undefined || pushPermission !== undefined) {
+        await recordUserClientStatus(user.id, { isStandalone, clientEnv, pushPermission })
+      }
+      if (pendingReferralCode) {
+        referralApplied = await tryAutoApplyPendingReferral(user.id, pendingReferralCode)
+      }
+    }
+
+    const [freshUser, savedCount] = await Promise.all([
+      referralApplied
+        ? prisma.user.findUnique({ where: { id: user.id }, select: USER_SELECT })
+        : Promise.resolve(null),
+      prisma.postStar.count({
+        where: { userId: user.id, post: { deletedAt: null } },
+      }),
+    ])
+
+    const finalUser = freshUser ? { ...freshUser, isAdmin: user.isAdmin } : user
+    res.json({ user: { ...finalUser, savedCount }, isNewUser, referralApplied })
   } catch (err) {
     next(err)
   }

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { ImagePlus, X } from 'lucide-react'
+import { ImagePlus, Sparkles, X } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
@@ -18,6 +18,14 @@ interface PendingPhoto {
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_PHOTOS = 6
+
+const CAPTION_PROMPTS = [
+  'Say hi to my furbaby! 🐾',
+  "Today's cutest moment ✨",
+  'Favorite treat time 🍖',
+  'Weekend walk vibes 🌿',
+  'Guess their breed & age!',
+] as const
 
 export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   const { user } = useAuth()
@@ -165,6 +173,29 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
             placeholder="Ask a pet-care question, share a milestone, or post a cute update..."
             className="w-full resize-none rounded-xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
           />
+
+          {/* Quick-tap caption ideas */}
+          <div className="space-y-1.5">
+            <p className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
+              <Sparkles className="h-3 w-3 text-[var(--color-primary)]" />
+              Need a caption idea? Tap one:
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {CAPTION_PROMPTS.map((prompt) => (
+                <button
+                  key={prompt}
+                  type="button"
+                  onClick={() => {
+                    setContent((prev) => (prev.trim() ? `${prev.trim()} ${prompt}` : prompt))
+                    textareaRef.current?.focus()
+                  }}
+                  className="motion-press petdesk-pill border border-[var(--color-divider)] bg-[var(--color-cream-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                >
+                  {prompt}
+                </button>
+              ))}
+            </div>
+          </div>
 
           {photos.length > 0 && (
             <div className="grid grid-cols-3 gap-2">

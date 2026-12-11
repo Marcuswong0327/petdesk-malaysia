@@ -9,7 +9,16 @@ import {
   signOutFirebase,
 } from '../lib/firebase'
 import { api, setAuthHeaderProvider, type UserProfile } from '../lib/api'
-import { clearStoredPushToken, readStoredPushToken } from '../lib/pushNotifications'
+import {
+  clearStoredPushToken,
+  getBrowserNotificationPermission,
+  readStoredPushToken,
+} from '../lib/pushNotifications'
+import { probeCurrentBrowserEnvironment } from '../lib/pushPlatform'
+import {
+  clearPendingReferralCode,
+  readPendingReferralCode,
+} from '../lib/referral'
 
 const DEV_STORAGE_KEY = 'petdesk_dev_session_v2'
 
@@ -91,13 +100,46 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const profileQuery = useQuery({
     queryKey: ['auth', 'me', sessionKey],
     queryFn: async () => {
-      const res = await api.syncAuth()
+      const clientEnv = probeCurrentBrowserEnvironment()
+      const isStandalone = clientEnv === 'ios-pwa' || clientEnv === 'android-pwa'
+      const pushPermission = getBrowserNotificationPermission()
+      const pendingReferralCode = readPendingReferralCode()
+
+      const res = await api.syncAuth({
+        isStandalone,
+        clientEnv,
+        pushPermission,
+        ...(pendingReferralCode ? { pendingReferralCode } : {}),
+      })
+      if (pendingReferralCode) {
+        clearPendingReferralCode()
+      }
       return res.user
     },
     enabled: Boolean(sessionKey) && firebaseReady,
     staleTime: 60_000,
     retry: 1,
   })
+
+  // External browser PWA install event sync (AGENTS.md Section 4.6)
+  useEffect(() => {
+    if (typeof window === 'undefined' || !sessionKey) return
+    const handleAppInstalled = () => {
+      const env = probeCurrentBrowserEnvironment()
+      const nextEnv = env === 'android-browser' ? 'android-pwa' : env
+      void api
+        .reportClientStatus({
+          isStandalone: true,
+          clientEnv: nextEnv,
+          pushPermission: getBrowserNotificationPermission(),
+        })
+        .catch(() => {})
+    }
+    window.addEventListener('appinstalled', handleAppInstalled)
+    return () => {
+      window.removeEventListener('appinstalled', handleAppInstalled)
+    }
+  }, [sessionKey])
 
   const signInWithGoogle = async () => {
     setRedirectError(null)

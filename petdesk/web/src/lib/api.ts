@@ -11,8 +11,78 @@ export interface UserProfile {
   followersCount: number
   followingCount: number
   plan?: string
+  referralCode?: string | null
+  referredById?: string | null
   isAdmin?: boolean
   savedCount?: number
+}
+
+export interface ReferrerSummary {
+  id: string
+  displayName: string
+  referralCode: string
+}
+
+export interface MyReferralSummary {
+  referralCode: string | null
+  referredBy: ReferrerSummary | null
+  referredAt: string | null
+  stats: {
+    signupsCount: number
+    addedToHomeScreenCount: number
+    notificationsOnCount: number
+    qualifiedCount: number
+  }
+}
+
+export interface AdminReferrerRow {
+  referrerId: string
+  displayName: string
+  email: string | null
+  referralCode: string | null
+  createdAt: string
+  signupsCount: number
+  addedToHomeScreenCount: number
+  createdPetCount: number
+  postedPhotoWithCaptionCount: number
+  notificationsOnCount: number
+  qualifiedCount: number
+}
+
+export interface AdminReferralOverview {
+  totals: {
+    totalReferrers: number
+    totalReferredSignups: number
+    totalAddedToHomeScreen: number
+    totalNotificationsOn: number
+    totalQualified: number
+  }
+  items: AdminReferrerRow[]
+  totalCount: number
+}
+
+export interface AdminReferredUserDetail {
+  id: string
+  displayName: string
+  email: string | null
+  createdAt: string
+  referredAt: string | null
+  pwaInstalledAt: string | null
+  pushEnabledAt: string | null
+  pushPermission: string | null
+  lastClientEnv: string | null
+  addedToHomeScreen: boolean
+  createdPet: boolean
+  postedPhotoWithCaption: boolean
+  notificationsOn: boolean
+  isQualified: boolean
+}
+
+export interface ClientStatusPayload {
+  isStandalone?: boolean
+  clientEnv?: 'ios-safari-browser' | 'ios-pwa' | 'android-browser' | 'android-pwa' | 'desktop' | 'unsupported'
+  pushPermission?: 'default' | 'granted' | 'denied' | 'unsupported'
+  pendingReferralCode?: string | null
 }
 
 export type NotificationType =
@@ -289,7 +359,26 @@ async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> 
 }
 
 export const api = {
-  syncAuth: () => requestJson<{ user: UserProfile }>('/api/auth/sync', { method: 'POST' }),
+  syncAuth: (payload?: ClientStatusPayload) =>
+    requestJson<{ user: UserProfile; isNewUser?: boolean; referralApplied?: boolean }>(
+      '/api/auth/sync',
+      {
+        method: 'POST',
+        ...(payload ? { body: JSON.stringify(payload) } : {}),
+      },
+    ),
+  reportClientStatus: (payload: Omit<ClientStatusPayload, 'pendingReferralCode'>) =>
+    requestJson<{
+      status: {
+        pwaInstalledAt: string | null
+        pushEnabledAt: string | null
+        pushPermission: string | null
+        lastClientEnv: string | null
+      }
+    }>('/api/users/me/client-status', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   getMe: () => requestJson<{ user: UserProfile }>('/api/users/me'),
   patchMe: (payload: { displayName?: string; bio?: string | null }) =>
     requestJson<{ user: UserProfile }>('/api/users/me', {
@@ -583,6 +672,67 @@ export const api = {
       pushAttemptedCount: number
       pushSentCount: number
     }>('/api/admin/reminders/dispatch', { method: 'POST' }),
+
+  lookupReferralCode: (code: string) =>
+    requestJson<{ code: string; referrerName: string }>(
+      `/api/referrals/lookup/${encodeURIComponent(code)}`,
+    ),
+  getMyReferral: () => requestJson<MyReferralSummary>('/api/referrals/me'),
+  generateReferralCode: () =>
+    requestJson<{ referralCode: string; created: boolean }>('/api/referrals/generate', {
+      method: 'POST',
+    }),
+  applyReferralCode: (code: string) =>
+    requestJson<{ referredBy: ReferrerSummary; referredAt: string }>('/api/referrals/apply', {
+      method: 'POST',
+      body: JSON.stringify({ code }),
+    }),
+  getAdminReferrals: (params?: {
+    q?: string
+    onlyWithReferrals?: boolean
+    limit?: number
+    offset?: number
+  }) => {
+    const qs = new URLSearchParams()
+    if (params?.q?.trim()) qs.set('q', params.q.trim())
+    if (params?.onlyWithReferrals) qs.set('onlyWithReferrals', 'true')
+    if (params?.limit) qs.set('limit', String(params.limit))
+    if (params?.offset) qs.set('offset', String(params.offset))
+    const query = qs.toString()
+    return requestJson<AdminReferralOverview>(`/api/admin/referrals${query ? `?${query}` : ''}`)
+  },
+  getAdminReferrerUsers: (referrerId: string) =>
+    requestJson<{
+      referrer: {
+        id: string
+        displayName: string
+        email: string | null
+        referralCode: string | null
+      }
+      users: AdminReferredUserDetail[]
+    }>(`/api/admin/referrals/${encodeURIComponent(referrerId)}/users`),
+  downloadAdminReferralsCsv: async (params?: { q?: string; onlyWithReferrals?: boolean }) => {
+    const qs = new URLSearchParams()
+    if (params?.q?.trim()) qs.set('q', params.q.trim())
+    if (params?.onlyWithReferrals) qs.set('onlyWithReferrals', 'true')
+    const query = qs.toString()
+    const authHeaders = await authHeaderProvider()
+    const res = await fetch(`${API_BASE}/api/admin/referrals/export.csv${query ? `?${query}` : ''}`, {
+      headers: authHeaders,
+    })
+    if (!res.ok) {
+      throw new Error(`Failed to export CSV (${res.status})`)
+    }
+    const blob = await res.blob()
+    const objectUrl = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = objectUrl
+    link.download = `petdesk-referrals-${new Date().toISOString().slice(0, 10)}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(objectUrl)
+  },
 }
 
 export interface UploadedPhotoResult {

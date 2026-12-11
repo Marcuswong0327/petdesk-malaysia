@@ -1,0 +1,313 @@
+import { useState, type FormEvent } from 'react'
+import {
+  Check,
+  CheckCircle2,
+  Copy,
+  Gift,
+  Link2,
+  Loader2,
+  Share2,
+  Sparkles,
+  Ticket,
+} from 'lucide-react'
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
+import { api } from '../../lib/api'
+import { buildReferralLink, normalizeReferralCode } from '../../lib/referral'
+
+export function ReferralSettingsCard() {
+  const queryClient = useQueryClient()
+  const [inputCode, setInputCode] = useState('')
+  const [applyError, setApplyError] = useState<string | null>(null)
+  const [applySuccess, setApplySuccess] = useState<string | null>(null)
+  const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null)
+
+  const referralQuery = useQuery({
+    queryKey: ['referrals', 'me'],
+    queryFn: () => api.getMyReferral(),
+  })
+
+  const generateMutation = useMutation({
+    mutationFn: () => api.generateReferralCode(),
+    onSuccess: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['referrals', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ])
+    },
+  })
+
+  const applyMutation = useMutation({
+    mutationFn: (code: string) => api.applyReferralCode(code),
+    onSuccess: async (res) => {
+      setApplyError(null)
+      setApplySuccess(`Linked! You were referred by ${res.referredBy.displayName}.`)
+      setInputCode('')
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['referrals', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['auth', 'me'] }),
+      ])
+    },
+    onError: (err) => {
+      setApplySuccess(null)
+      setApplyError(err instanceof Error ? err.message : 'Could not apply referral code.')
+    },
+  })
+
+  const data = referralQuery.data
+  const myCode = data?.referralCode ?? null
+  const myLink = myCode ? buildReferralLink(myCode) : null
+
+  const handleCopy = async (text: string, target: 'code' | 'link') => {
+    try {
+      await navigator.clipboard.writeText(text)
+      setCopiedTarget(target)
+      window.setTimeout(() => {
+        setCopiedTarget((prev) => (prev === target ? null : prev))
+      }, 2000)
+    } catch {
+      // Clipboard fallback ignored if blocked
+    }
+  }
+
+  const handleNativeShare = async () => {
+    if (!myCode || !myLink || typeof navigator.share !== 'function') return
+    try {
+      await navigator.share({
+        title: 'Join me on PetDesk!',
+        text: `Track pet care reminders & share pet moments with me on PetDesk. Use my referral code ${myCode}:`,
+        url: myLink,
+      })
+    } catch {
+      // User dismissed share sheet
+    }
+  }
+
+  const handleApplySubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setApplyError(null)
+    setApplySuccess(null)
+    const clean = normalizeReferralCode(inputCode)
+    if (clean.length < 3) {
+      setApplyError('Please enter a valid referral code.')
+      return
+    }
+    applyMutation.mutate(clean)
+  }
+
+  const canShare = typeof navigator !== 'undefined' && typeof navigator.share === 'function'
+
+  return (
+    <section className="petdesk-card mt-4 p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-2.5">
+          <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+            <Gift className="h-4.5 w-4.5" />
+          </span>
+          <div>
+            <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+              Referral Code &amp; Invite Link
+            </h2>
+            <p className="text-xs text-[var(--color-text-muted)]">
+              Share your unique code or short link to invite fellow pet parents
+            </p>
+          </div>
+        </div>
+      </div>
+
+      {referralQuery.isLoading ? (
+        <div className="flex justify-center py-6">
+          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
+        </div>
+      ) : (
+        <div className="mt-4 space-y-4">
+          {/* Section 1: Generate & Share Own Code + Link */}
+          <div className="rounded-2xl bg-[var(--color-cream-soft)] p-4">
+            {!myCode ? (
+              <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                <div>
+                  <p className="text-sm font-bold text-[var(--color-text)]">
+                    Create your unique referral code
+                  </p>
+                  <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
+                    Generates both your personal code and a short invite link you can share anywhere.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  disabled={generateMutation.isPending}
+                  onClick={() => generateMutation.mutate()}
+                  className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+                >
+                  {generateMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Sparkles className="h-3.5 w-3.5" />
+                  )}
+                  {generateMutation.isPending ? 'Generating...' : 'Generate Referral Code'}
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {/* Box 1: Referral Code */}
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-divider)] bg-white px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                      <Ticket className="h-3 w-3 text-[var(--color-primary)]" />
+                      Your Referral Code
+                    </p>
+                    <p className="truncate font-heading text-base font-extrabold tracking-wider text-[var(--color-text)]">
+                      {myCode}
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => void handleCopy(myCode, 'code')}
+                    className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                  >
+                    {copiedTarget === 'code' ? (
+                      <Check className="motion-pop h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                    ) : (
+                      <Copy className="h-3.5 w-3.5" />
+                    )}
+                    {copiedTarget === 'code' ? 'Copied' : 'Copy'}
+                  </button>
+                </div>
+
+                {/* Box 2: Shortform Referral Link */}
+                {myLink && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-divider)] bg-white px-3.5 py-2.5">
+                    <div className="min-w-0">
+                      <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                        <Link2 className="h-3 w-3 text-[var(--color-secondary-hover)]" />
+                        Your Referral Link
+                      </p>
+                      <p className="truncate text-xs font-semibold text-[var(--color-text-soft)]">
+                        {myLink}
+                      </p>
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => void handleCopy(myLink, 'link')}
+                        className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                      >
+                        {copiedTarget === 'link' ? (
+                          <Check className="motion-pop h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                        ) : (
+                          <Copy className="h-3.5 w-3.5" />
+                        )}
+                        {copiedTarget === 'link' ? 'Copied' : 'Copy'}
+                      </button>
+                      {canShare && (
+                        <button
+                          type="button"
+                          onClick={() => void handleNativeShare()}
+                          aria-label="Share referral link"
+                          className="petdesk-pill motion-press inline-flex items-center justify-center bg-[var(--color-primary)] p-2 text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
+                        >
+                          <Share2 className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* Quick Personal Referral Stats */}
+                {data && (
+                  <div className="grid grid-cols-3 gap-2 pt-0.5 text-center">
+                    <div className="rounded-xl bg-white/75 px-2 py-2">
+                      <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
+                        {data.stats.signupsCount}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        Signups
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/75 px-2 py-2">
+                      <p className="font-heading text-sm font-extrabold text-[var(--color-secondary-hover)]">
+                        {data.stats.addedToHomeScreenCount}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        Home Screen
+                      </p>
+                    </div>
+                    <div className="rounded-xl bg-white/75 px-2 py-2">
+                      <p className="font-heading text-sm font-extrabold text-[var(--color-primary)]">
+                        {data.stats.qualifiedCount}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        Qualified
+                      </p>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {generateMutation.isError && (
+              <p className="mt-2 text-xs font-semibold text-red-600">
+                {generateMutation.error instanceof Error
+                  ? generateMutation.error.message
+                  : 'Failed to generate referral code.'}
+              </p>
+            )}
+          </div>
+
+          {/* Section 2: Enter Someone Else's Referral Code */}
+          <div className="border-t border-[var(--color-divider)] pt-4">
+            {data?.referredBy ? (
+              <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+                <CheckCircle2 className="h-4 w-4 shrink-0" />
+                <span>
+                  Referred by{' '}
+                  <strong className="font-extrabold">{data.referredBy.displayName}</strong> (
+                  <span className="font-extrabold">{data.referredBy.referralCode}</span>)
+                </span>
+              </div>
+            ) : (
+              <form onSubmit={handleApplySubmit} className="space-y-2">
+                <label
+                  htmlFor="referral-code-input"
+                  className="block text-xs font-bold text-[var(--color-text)]"
+                >
+                  Have a referral code?
+                </label>
+                <div className="flex gap-2">
+                  <input
+                    id="referral-code-input"
+                    type="text"
+                    maxLength={24}
+                    value={inputCode}
+                    onChange={(e) => {
+                      setInputCode(e.target.value.toUpperCase())
+                      if (applyError) setApplyError(null)
+                    }}
+                    placeholder="Enter code (e.g. SARAH100)"
+                    className="petdesk-pill min-w-0 flex-1 border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                  />
+                  <button
+                    type="submit"
+                    disabled={applyMutation.isPending || inputCode.trim().length < 3}
+                    className="petdesk-pill motion-press shrink-0 bg-[var(--color-secondary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-secondary-hover)] disabled:opacity-50 cursor-pointer"
+                  >
+                    {applyMutation.isPending ? 'Applying...' : 'Apply'}
+                  </button>
+                </div>
+                {applyError && (
+                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+                    {applyError}
+                  </p>
+                )}
+                {applySuccess && (
+                  <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                    {applySuccess}
+                  </p>
+                )}
+              </form>
+            )}
+          </div>
+        </div>
+      )}
+    </section>
+  )
+}

@@ -240,29 +240,43 @@ notificationsRouter.post('/devices', requireAuth, async (req: AuthedRequest, res
     const userId = req.user!.id
     const now = new Date()
 
-    const device = await prisma.pushDevice.upsert({
-      where: { token: parsed.data.token },
-      update: {
-        userId,
-        platform: parsed.data.platform,
-        userAgent: parsed.data.userAgent ?? null,
-        lastSeenAt: now,
-      },
-      create: {
-        userId,
-        token: parsed.data.token,
-        platform: parsed.data.platform,
-        userAgent: parsed.data.userAgent ?? null,
-        lastSeenAt: now,
-      },
-      select: {
-        id: true,
-        platform: true,
-        lastSeenAt: true,
-      },
-    })
+    const { device, registeredDeviceCount } = await prisma.$transaction(async (tx) => {
+      const upserted = await tx.pushDevice.upsert({
+        where: { token: parsed.data.token },
+        update: {
+          userId,
+          platform: parsed.data.platform,
+          userAgent: parsed.data.userAgent ?? null,
+          lastSeenAt: now,
+        },
+        create: {
+          userId,
+          token: parsed.data.token,
+          platform: parsed.data.platform,
+          userAgent: parsed.data.userAgent ?? null,
+          lastSeenAt: now,
+        },
+        select: {
+          id: true,
+          platform: true,
+          lastSeenAt: true,
+        },
+      })
 
-    const registeredDeviceCount = await prisma.pushDevice.count({ where: { userId } })
+      await tx.user.updateMany({
+        where: { id: userId, pushEnabledAt: null },
+        data: { pushEnabledAt: now },
+      })
+
+      await tx.user.update({
+        where: { id: userId },
+        data: { pushPermission: 'granted' },
+        select: { id: true },
+      })
+
+      const count = await tx.pushDevice.count({ where: { userId } })
+      return { device: upserted, registeredDeviceCount: count }
+    })
     res.status(201).json({
       device: {
         id: device.id,
