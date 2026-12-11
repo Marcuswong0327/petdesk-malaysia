@@ -4,6 +4,7 @@ import { HttpError } from '../lib/errors.js'
 import {
   deriveReferralPrefix,
   formatReferralCode,
+  isReferredUserQualified,
   isValidReferralCodeFormat,
   normalizeReferralCode,
   type ClientEnvironment,
@@ -26,6 +27,19 @@ export interface MyReferralSummary {
     notificationsOnCount: number
     qualifiedCount: number
   }
+}
+
+export interface MyReferredUserItem {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+  createdAt: string
+  referredAt: string | null
+  addedToHomeScreen: boolean
+  createdPet: boolean
+  postedPhotoWithCaption: boolean
+  notificationsOn: boolean
+  isQualified: boolean
 }
 
 export interface AdminReferrerRow {
@@ -366,6 +380,72 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
       notificationsOnCount: stats.notifications_on_count,
       qualifiedCount: stats.qualified_count,
     },
+  }
+}
+
+/**
+ * Returns only the authenticated promoter's own referred users and their live milestone progress.
+ * Scoped strictly to `referred_by_id = userId` and omits sensitive PII like email addresses.
+ */
+export async function getMyReferredUsers(
+  userId: string,
+  limit = 100,
+): Promise<{ users: MyReferredUserItem[] }> {
+  const safeLimit = Math.min(Math.max(Math.floor(limit), 1), 200)
+
+  const rows = await prisma.$queryRaw<
+    Array<{
+      id: string
+      display_name: string
+      avatar_url: string | null
+      created_at: Date
+      referred_at: Date | null
+      added_to_home_screen: boolean
+      created_pet: boolean
+      posted_photo_with_caption: boolean
+      notifications_on: boolean
+    }>
+  >`
+    SELECT
+      u.id,
+      u.display_name,
+      u.avatar_url,
+      u.created_at,
+      u.referred_at,
+      (u.pwa_installed_at IS NOT NULL) AS added_to_home_screen,
+      EXISTS (SELECT 1 FROM "pets" pt WHERE pt.user_id = u.id) AS created_pet,
+      EXISTS (
+        SELECT 1
+        FROM "posts" p
+        WHERE p.author_id = u.id
+          AND p.deleted_at IS NULL
+          AND length(btrim(p.content)) > 0
+          AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
+      ) AS posted_photo_with_caption,
+      EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id) AS notifications_on
+    FROM "users" u
+    WHERE u.referred_by_id = ${userId}
+    ORDER BY u.created_at DESC, u.id DESC
+    LIMIT ${safeLimit}
+  `
+
+  return {
+    users: rows.map((row) => ({
+      id: row.id,
+      displayName: row.display_name,
+      avatarUrl: row.avatar_url,
+      createdAt: row.created_at.toISOString(),
+      referredAt: row.referred_at ? row.referred_at.toISOString() : null,
+      addedToHomeScreen: row.added_to_home_screen,
+      createdPet: row.created_pet,
+      postedPhotoWithCaption: row.posted_photo_with_caption,
+      notificationsOn: row.notifications_on,
+      isQualified: isReferredUserQualified({
+        addedToHomeScreen: row.added_to_home_screen,
+        createdPet: row.created_pet,
+        postedPhotoWithCaption: row.posted_photo_with_caption,
+      }),
+    })),
   }
 }
 

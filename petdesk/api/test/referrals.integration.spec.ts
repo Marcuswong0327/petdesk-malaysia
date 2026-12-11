@@ -196,6 +196,57 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     expect(csvRes.headers['content-type']).toContain('text/csv')
     expect(csvRes.text).toContain(promoterCode)
 
+    // Promoter's private "My Referred Users" tracker shows only their own referred users (no emails exposed)
+    const myUsersBeforePush = await request(app)
+      .get('/api/referrals/me/users')
+      .set(devAuthHeaders(PROMOTER))
+      .expect(200)
+    expect(myUsersBeforePush.body.users).toHaveLength(2)
+    const myFriendA = myUsersBeforePush.body.users.find(
+      (u: { displayName: string }) => u.displayName === 'Daniel Lim',
+    )
+    const myFriendB = myUsersBeforePush.body.users.find(
+      (u: { displayName: string }) => u.displayName === 'Aina Malik',
+    )
+    expect(myFriendA).toBeDefined()
+    expect(myFriendA.email).toBeUndefined()
+    expect(myFriendA.addedToHomeScreen).toBe(true)
+    expect(myFriendA.createdPet).toBe(true)
+    expect(myFriendA.postedPhotoWithCaption).toBe(true)
+    expect(myFriendA.notificationsOn).toBe(false)
+    expect(myFriendA.isQualified).toBe(true)
+    expect(myFriendB).toBeDefined()
+    expect(myFriendB.addedToHomeScreen).toBe(false)
+    expect(myFriendB.notificationsOn).toBe(false)
+    expect(myFriendB.isQualified).toBe(false)
+
+    // Strict isolation: another user cannot see Promoter's referred users
+    const friendAOwnReferrals = await request(app)
+      .get('/api/referrals/me/users')
+      .set(devAuthHeaders(FRIEND_A))
+      .expect(200)
+    expect(friendAOwnReferrals.body.users).toEqual([])
+
+    // Registering a push device for Friend A flips notificationsOn -> true in Promoter's self-tracker
+    await request(app)
+      .post('/api/notifications/devices')
+      .set(devAuthHeaders(FRIEND_A))
+      .send({
+        token: `${MARKER}-fcm-token-friend-a-1234567890`,
+        platform: 'web-ios',
+      })
+      .expect(201)
+
+    const [mySummaryAfterPush, myUsersAfterPush] = await Promise.all([
+      request(app).get('/api/referrals/me').set(devAuthHeaders(PROMOTER)).expect(200),
+      request(app).get('/api/referrals/me/users').set(devAuthHeaders(PROMOTER)).expect(200),
+    ])
+    expect(mySummaryAfterPush.body.stats.notificationsOnCount).toBe(1)
+    const myFriendAAfterPush = myUsersAfterPush.body.users.find(
+      (u: { displayName: string }) => u.displayName === 'Daniel Lim',
+    )
+    expect(myFriendAAfterPush.notificationsOn).toBe(true)
+
     // Soft-deleting the photo post dynamically disqualifies Friend A (prevents post-and-delete gaming)
     await request(app)
       .delete(`/api/posts/${photoPostId}`)

@@ -5,12 +5,17 @@ import { HttpError } from '../lib/errors.js'
 import {
   applyReferralCode,
   generateUserReferralCode,
+  getMyReferredUsers,
   getMyReferralSummary,
   lookupReferralCodePublic,
 } from '../services/referralService.js'
 
 const applySchema = z.object({
   code: z.string().trim().min(3, 'Please enter a valid referral code.').max(24),
+})
+
+const myUsersQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(100),
 })
 
 export const referralsRouter = Router()
@@ -32,6 +37,19 @@ referralsRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) =>
   try {
     const summary = await getMyReferralSummary(req.user!.id)
     res.json(summary)
+  } catch (err) {
+    next(err)
+  }
+})
+
+referralsRouter.get('/me/users', requireAuth, async (req: AuthedRequest, res, next) => {
+  try {
+    const parsed = myUsersQuerySchema.safeParse(req.query)
+    if (!parsed.success) {
+      throw new HttpError(400, 'Invalid query parameters', 'VALIDATION_ERROR')
+    }
+    const result = await getMyReferredUsers(req.user!.id, parsed.data.limit)
+    res.json(result)
   } catch (err) {
     next(err)
   }

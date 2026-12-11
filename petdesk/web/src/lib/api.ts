@@ -35,6 +35,19 @@ export interface MyReferralSummary {
   }
 }
 
+export interface MyReferredUserItem {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+  createdAt: string
+  referredAt: string | null
+  addedToHomeScreen: boolean
+  createdPet: boolean
+  postedPhotoWithCaption: boolean
+  notificationsOn: boolean
+  isQualified: boolean
+}
+
 export interface AdminReferrerRow {
   referrerId: string
   displayName: string
@@ -678,6 +691,10 @@ export const api = {
       `/api/referrals/lookup/${encodeURIComponent(code)}`,
     ),
   getMyReferral: () => requestJson<MyReferralSummary>('/api/referrals/me'),
+  getMyReferredUsers: (limit = 100) =>
+    requestJson<{ users: MyReferredUserItem[] }>(
+      `/api/referrals/me/users?limit=${encodeURIComponent(String(limit))}`,
+    ),
   generateReferralCode: () =>
     requestJson<{ referralCode: string; created: boolean }>('/api/referrals/generate', {
       method: 'POST',
