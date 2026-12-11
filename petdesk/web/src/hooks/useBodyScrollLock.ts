@@ -3,6 +3,10 @@ import { useEffect } from 'react'
 let activeLocks = 0
 let savedBodyOverflow = ''
 
+export function isBodyScrollLocked(): boolean {
+  return activeLocks > 0
+}
+
 /**
  * Locks background document scrolling while an overlay/sheet/modal is open.
  * Reference-counted so overlapping dialogs never prematurely unlock scroll.

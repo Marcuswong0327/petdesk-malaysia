@@ -59,6 +59,7 @@ export function PostDetailPage() {
     queryKey: ['post', postId],
     queryFn: () => api.getPost(postId),
     enabled: Boolean(postId),
+    refetchInterval: 25_000,
   })
 
   const commentsQuery = useInfiniteQuery({
@@ -67,6 +68,14 @@ export function PostDetailPage() {
     initialPageParam: null as string | null,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
     enabled: Boolean(postId),
+    refetchInterval: (query) => {
+      const pages = query.state.data?.pages ?? []
+      if (pages.length > 1) return false
+      const hasOptimistic = pages.some((page) =>
+        page.items.some((item) => item.id.startsWith('optimistic-')),
+      )
+      return hasOptimistic ? false : 25_000
+    },
   })
 
   const createCommentMutation = useMutation<

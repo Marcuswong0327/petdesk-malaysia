@@ -1,5 +1,6 @@
-import type { ReactNode } from 'react'
+import { useCallback, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
   CalendarDays,
@@ -25,6 +26,7 @@ import { useNotifications } from '../../contexts/NotificationContext'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
 import { NotificationDrawer } from '../Notifications/NotificationDrawer'
 import { PushOnboardingSheet } from '../Notifications/PushOnboardingSheet'
+import { PullToRefresh } from './PullToRefresh'
 
 interface AppShellProps {
   children: ReactNode
@@ -40,6 +42,19 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { unreadCount, openDrawer, foregroundToast, dismissForegroundToast } = useNotifications()
   const location = useLocation()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
+
+  const handlePullRefresh = useCallback(async (): Promise<boolean> => {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return false
+    }
+    try {
+      await queryClient.refetchQueries({ type: 'active' }, { throwOnError: true })
+      return true
+    } catch {
+      return false
+    }
+  }, [queryClient])
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
@@ -220,15 +235,17 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
         </p>
       </aside>
 
-      {/* Main Content Area with smooth page-change entrance animation */}
-      <main className={`md:pl-64 ${hideMobileNav ? '' : 'pb-24 md:pb-8'}`}>
-        <div
-          key={location.pathname}
-          className="motion-page-enter mx-auto max-w-3xl px-3 py-4 sm:px-6"
-        >
-          {children}
-        </div>
-      </main>
+      {/* Main Content Area with smooth page-change entrance animation & mobile pull-to-refresh */}
+      <PullToRefresh onRefresh={handlePullRefresh}>
+        <main className={`md:pl-64 ${hideMobileNav ? '' : 'pb-24 md:pb-8'}`}>
+          <div
+            key={location.pathname}
+            className="motion-page-enter mx-auto max-w-3xl px-3 py-4 sm:px-6"
+          >
+            {children}
+          </div>
+        </main>
+      </PullToRefresh>
 
       {/* Mobile 5-Slot Bottom Nav (< 768px) */}
       {!hideMobileNav && (
