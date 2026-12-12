@@ -4,7 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getFirebaseAuth,
   isFirebaseConfigured,
-  resolveFirebaseRedirectError,
+  resolveFirebaseRedirectResult,
   signInWithGoogleOneClick,
   signOutFirebase,
 } from '../lib/firebase'
@@ -65,12 +65,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const auth = getFirebaseAuth()
     if (!auth) return
     let active = true
-    void resolveFirebaseRedirectError().then((msg) => {
-      if (active && msg) setRedirectError(msg)
+    let authStateSettled = false
+    let redirectSettled = false
+
+    const markReadyIfSettled = () => {
+      if (active && authStateSettled && redirectSettled) {
+        setFirebaseReady(true)
+      }
+    }
+
+    void resolveFirebaseRedirectResult().then(({ user: redirectUser, error }) => {
+      if (!active) return
+      if (redirectUser) {
+        setFirebaseUser(redirectUser)
+      }
+      if (error) {
+        setRedirectError(error)
+      }
+      redirectSettled = true
+      markReadyIfSettled()
     })
+
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
+      if (!active) return
       setFirebaseUser(fbUser)
-      setFirebaseReady(true)
+      authStateSettled = true
+      markReadyIfSettled()
     })
     return () => {
       active = false

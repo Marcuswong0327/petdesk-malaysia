@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { Gift, Loader2, PawPrint, Sparkles } from 'lucide-react'
+import { ExternalLink, Gift, Loader2, PawPrint, Sparkles } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { api } from '../lib/api'
+import { isEmbeddedInAppBrowser } from '../lib/authFlow'
 import {
   capturePendingReferralCode,
   extractReferralCodeFromUrl,
@@ -20,6 +21,8 @@ export function LoginPage() {
 
   const urlCode = extractReferralCodeFromUrl(location.pathname, location.search)
   const activeReferralCode = urlCode ?? readPendingReferralCode()
+  const isInAppWebView =
+    typeof navigator !== 'undefined' && isEmbeddedInAppBrowser(navigator.userAgent || '')
 
   // External sync: persist URL referral code & update manifest href for iOS Flow B
   useEffect(() => {
@@ -110,8 +113,18 @@ export function LoginPage() {
           </div>
         )}
 
+        {isInAppWebView && (
+          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+            <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            <p className="leading-relaxed">
+              Google Sign-In can be blocked inside in-app browsers. Tap the menu (<strong>⋮</strong>{' '}
+              or <strong>Share</strong>) and choose <strong>Open in Chrome / Safari</strong>.
+            </p>
+          </div>
+        )}
+
         {displayedError && (
-          <div className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-600">
+          <div className="mt-5 rounded-xl bg-red-50 px-4 py-3 text-xs font-semibold text-red-600 dark:bg-red-500/15 dark:text-red-300">
             {displayedError}
           </div>
         )}
