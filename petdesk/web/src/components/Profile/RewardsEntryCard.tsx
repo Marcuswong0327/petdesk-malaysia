@@ -16,7 +16,6 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
 
   const overview = overviewQuery.data
   const points = overview?.pointsBalance ?? user.pointsBalance ?? 0
-  const rmText = overview?.rmFormatted ?? `RM ${((points / 100) * 1.5).toFixed(2)}`
   const streak = overview?.streak.currentStreak ?? user.currentStreak ?? 0
   const starterDone = overview?.starterKit.completedCount ?? 0
   const starterTotal = overview?.starterKit.totalCount ?? 5
@@ -45,8 +44,8 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                Complete quests, daily habits &amp; referrals for FREE Shopee pet gifts &amp; RM 15
-                TnG e-Vouchers
+                Complete quests, daily habits &amp; referrals for FREE Shopee pet gifts &amp; TnG
+                e-Vouchers
               </p>
             </div>
           </div>
@@ -59,10 +58,10 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
           <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
             <p className="font-heading text-sm font-extrabold text-[var(--color-primary)]">
-              {points} pts
+              {points.toLocaleString()} pts
             </p>
             <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-              ≈ {rmText}
+              Points Balance
             </p>
           </div>
           <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
