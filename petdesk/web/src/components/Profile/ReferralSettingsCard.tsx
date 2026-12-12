@@ -374,7 +374,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                         : 'Could not load your referred users.'}
                     </p>
                   ) : referredUsers.length === 0 ? (
-                    <div className="rounded-xl bg-white/80 px-4 py-5 text-center">
+                    <div className="rounded-xl bg-[var(--color-surface)] px-4 py-5 text-center">
                       <p className="text-xs font-bold text-[var(--color-text)]">
                         No referred users yet
                       </p>

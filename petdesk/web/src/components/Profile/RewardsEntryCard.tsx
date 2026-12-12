@@ -39,8 +39,8 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
                 <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
                   PetDesk Rewards &amp; Quests
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
-                  <Flame className="h-3 w-3 text-amber-600" />
+                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                  <Flame className="h-3 w-3 text-amber-600 dark:text-amber-400" />
                   {streak}d streak
                 </span>
               </div>
@@ -57,7 +57,7 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
         </div>
 
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
-          <div className="rounded-xl bg-white/80 px-2 py-2">
+          <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
             <p className="font-heading text-sm font-extrabold text-[var(--color-primary)]">
               {points} pts
             </p>
@@ -65,7 +65,7 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
               ≈ {rmText}
             </p>
           </div>
-          <div className="rounded-xl bg-white/80 px-2 py-2">
+          <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
             <p className="font-heading text-sm font-extrabold text-[var(--color-secondary-hover)]">
               {starterDone}/{starterTotal}
             </p>
@@ -73,8 +73,8 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
               Starter Kit
             </p>
           </div>
-          <div className="rounded-xl bg-white/80 px-2 py-2">
-            <p className="font-heading text-sm font-extrabold text-amber-600">
+          <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
+            <p className="font-heading text-sm font-extrabold text-amber-600 dark:text-amber-400">
               {dailyDone}/{dailyTotal}
             </p>
             <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">

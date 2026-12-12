@@ -52,7 +52,7 @@ export function StarterQuestsBanner() {
 
   return (
     <>
-      <section className="petdesk-card mb-4 overflow-hidden border border-orange-200/80 bg-gradient-to-br from-[#FFF9F2] via-white to-[#F2FBF9] p-4">
+      <section className="petdesk-card mb-4 overflow-hidden border border-orange-200/80 bg-gradient-to-br from-[#FFF9F2] via-[#FFFFFF] to-[#F2FBF9] p-4 dark:border-[var(--color-border)] dark:from-[#261E19] dark:via-[#201B18] dark:to-[#1A2524]">
         <div className="flex items-start justify-between gap-2">
           <div className="flex items-start gap-2.5 min-w-0">
             <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-xs">
@@ -81,7 +81,7 @@ export function StarterQuestsBanner() {
             type="button"
             onClick={handleDismiss}
             aria-label="Dismiss rewards tip"
-            className="motion-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] cursor-pointer"
+            className="motion-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="h-4 w-4" />
           </button>
@@ -96,7 +96,7 @@ export function StarterQuestsBanner() {
               </span>
               <span className="text-[var(--color-primary)]">+25 pts bonus at 5/5</span>
             </div>
-            <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100">
+            <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-white/10">
               <div
                 className="h-full rounded-full bg-gradient-to-r from-[#FFA84C] to-[#F26B21] transition-all duration-300"
                 style={{ width: `${Math.max(pct, 6)}%` }}
@@ -108,8 +108,8 @@ export function StarterQuestsBanner() {
                   key={task.key}
                   className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
                     task.completed
-                      ? 'bg-emerald-50 text-emerald-700'
-                      : 'bg-white text-[var(--color-text-muted)] ring-1 ring-[var(--color-divider)]'
+                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                      : 'bg-[var(--color-surface)] text-[var(--color-text-muted)] ring-1 ring-[var(--color-divider)]'
                   }`}
                 >
                   {task.completed && <CheckCircle2 className="h-2.5 w-2.5" />}

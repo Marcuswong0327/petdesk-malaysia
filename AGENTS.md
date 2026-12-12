@@ -178,3 +178,18 @@ Every screen transition, bottom sheet, modal, dropdown, and tap interaction must
 4. **Delightful State Micro-Pops:** Toggling binary social/care states (Heart Like, Star Collection, Reminder Done ✓) SHOULD trigger `.motion-pop` on activation.
 5. **GPU-Only & Accessible:** Animate only `transform` and `opacity` (never layout properties like `height`/`top`/`width`), keep durations snappy (`120–360ms`), and always honor `@media (prefers-reduced-motion: reduce)`.
 
+---
+
+## 6. Appearance & Theme Rules (Light / Dark / System)
+
+**Applies to:** `petdesk/web/src/**/*.tsx`, `petdesk/web/src/**/*.css`
+
+Every UI screen, card, modal, sheet, banner, badge, and interactive control MUST fully support all three appearance modes (**Light**, **Dark**, and **System**) controlled by the `html.dark` class and Tailwind `@custom-variant dark (&:where(.dark, .dark *));` in `petdesk/web/src/index.css` and `petdesk/web/src/styles/tokens.css`.
+
+1. **Prefer Semantic Theme Tokens Over Hardcoded Light Colors:** Use CSS variables (`bg-[var(--color-surface)]`, `bg-[var(--color-bg)]`, `bg-[var(--color-cream-soft)]`, `text-[var(--color-text)]`, `text-[var(--color-text-soft)]`, `text-[var(--color-text-muted)]`, `border-[var(--color-border)]`, `border-[var(--color-divider)]`, `.petdesk-card`) for base surfaces, text, and borders so Light, Dark, and System modes stay consistent automatically.
+2. **Always Pair Tinted Tailwind Colors & Gradients With `dark:` Variants:** Never write light-only tinted classes (`bg-emerald-50/50`, `bg-emerald-100`, `bg-amber-50`, `bg-orange-50/40`, `bg-red-100`, `bg-teal-50`, `bg-sky-50`, `bg-purple-50`, `bg-pink-50`, `from-[#FFF...]`, `text-emerald-950`, `text-amber-900`, `border-orange-200`) without matching `dark:` background, border, and text classes (e.g., `dark:bg-emerald-500/15 dark:border-emerald-500/30 dark:text-emerald-300`). Do NOT rely on `index.css` global overrides for opacity-suffixed utilities like `bg-white/80` or `bg-emerald-50/50` — they bypass exact class overrides and wash out in Dark mode.
+3. **Avoid Un-Overridden `bg-white/*` Surfaces:** For nested tiles/cards inside `.petdesk-card` or `bg-[var(--color-cream-soft)]`, use `bg-[var(--color-surface)]` (or `bg-[var(--color-surface-elevated)]`) rather than `bg-white/80`, which renders as a harsh white box in Dark mode.
+4. **Protect Intentional Pure-White Elements on Brand Gradients & Product Photos:** Remember that `html.dark .bg-white` remaps `.bg-white` to dark espresso (`--color-surface`). Whenever an element MUST stay pure white in Dark mode (e.g., progress bar fill or CTA pill on a vibrant orange gradient, or a studio white frame behind white-background product photos), use explicit `bg-[#ffffff]` instead of `bg-white`.
+5. **Audit Dark-Mode Contrast Before Finishing:** Before completing any frontend change, audit every new or modified component for unreadable light-on-light or dark-on-dark combinations (especially banners, completed/selected rows, status pills, modals, and admin badges) across Light and Dark modes.
+
+

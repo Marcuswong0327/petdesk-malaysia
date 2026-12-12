@@ -98,24 +98,33 @@ function formatLedgerLabel(entry: PointLedgerItem): string {
 function categoryBadgeStyle(category: RewardCategory): { bg: string; label: string } {
   switch (category) {
     case 'CAT':
-      return { bg: 'bg-purple-50 text-purple-700', label: 'Cat' }
+      return {
+        bg: 'bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300',
+        label: 'Cat',
+      }
     case 'DOG':
-      return { bg: 'bg-sky-50 text-sky-700', label: 'Dog' }
+      return {
+        bg: 'bg-sky-50 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
+        label: 'Dog',
+      }
     default:
-      return { bg: 'bg-teal-50 text-teal-700', label: 'Dogs & Cats' }
+      return {
+        bg: 'bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300',
+        label: 'Dogs & Cats',
+      }
   }
 }
 
 function redemptionStatusBadge(status: string): string {
   switch (status) {
     case 'SHIPPED':
-      return 'bg-emerald-50 text-emerald-700'
+      return 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
     case 'APPROVED':
-      return 'bg-sky-50 text-sky-700'
+      return 'bg-sky-50 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300'
     case 'REJECTED':
-      return 'bg-red-50 text-red-600'
+      return 'bg-red-50 text-red-600 dark:bg-red-500/20 dark:text-red-300'
     default:
-      return 'bg-amber-50 text-amber-800'
+      return 'bg-amber-50 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
   }
 }
 
@@ -243,7 +252,7 @@ export function RewardsPage() {
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full bg-white/25">
                 <div
-                  className="h-full rounded-full bg-white transition-all duration-300"
+                  className="h-full rounded-full bg-[#ffffff] transition-all duration-300"
                   style={{ width: `${Math.max(progressToGiftPct, 4)}%` }}
                 />
               </div>
@@ -252,7 +261,7 @@ export function RewardsPage() {
                 <button
                   type="button"
                   onClick={() => setTab('gifts')}
-                  className="motion-press inline-flex items-center gap-1 rounded-full bg-white px-3 py-1 text-[11px] font-extrabold text-[var(--color-primary)] cursor-pointer"
+                  className="motion-press inline-flex items-center gap-1 rounded-full bg-[#ffffff] px-3 py-1 text-[11px] font-extrabold text-[#E65C1A] shadow-2xs cursor-pointer"
                 >
                   Browse Gifts
                   <ChevronRight className="h-3.5 w-3.5" />
@@ -308,7 +317,7 @@ export function RewardsPage() {
               <section className="petdesk-card p-5">
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="flex items-center gap-2.5">
-                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600">
+                    <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-500/20 dark:text-amber-400">
                       <Flame className="h-4.5 w-4.5" />
                     </span>
                     <div>
@@ -324,8 +333,8 @@ export function RewardsPage() {
                   <span
                     className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
                       data.streak.activeToday
-                        ? 'bg-emerald-50 text-emerald-700'
-                        : 'bg-amber-50 text-amber-800'
+                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                        : 'bg-amber-50 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
                     }`}
                   >
                     {data.streak.activeToday
@@ -352,18 +361,18 @@ export function RewardsPage() {
                         key={dayNumber}
                         className={`rounded-2xl border px-1 py-2.5 transition ${
                           isCompleted
-                            ? 'border-amber-300 bg-amber-50 text-amber-900'
+                            ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200'
                             : isNextTarget
-                              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]/60 text-[var(--color-primary)]'
+                              ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                               : isJackpot
-                                ? 'border-orange-200 bg-orange-50/40 text-[var(--color-text)]'
+                                ? 'border-orange-200 bg-orange-50/40 text-[var(--color-text)] dark:border-orange-500/35 dark:bg-orange-500/10'
                                 : 'border-[var(--color-divider)] bg-[var(--color-cream-soft)]/50 text-[var(--color-text-muted)]'
                         }`}
                       >
                         <p className="text-[10px] font-bold">D{dayNumber}</p>
                         <div className="my-1 flex justify-center">
                           {isCompleted ? (
-                            <CheckCircle2 className="motion-pop h-4 w-4 text-amber-600" />
+                            <CheckCircle2 className="motion-pop h-4 w-4 text-amber-600 dark:text-amber-400" />
                           ) : isJackpot ? (
                             <Trophy className="h-4 w-4 text-[var(--color-primary)]" />
                           ) : (
@@ -410,13 +419,13 @@ export function RewardsPage() {
                         key={habit.key}
                         className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
                           habit.completedToday
-                            ? 'border-emerald-200 bg-emerald-50/50'
-                            : 'border-[var(--color-divider)] bg-white'
+                            ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-500/30 dark:bg-emerald-500/12'
+                            : 'border-[var(--color-divider)] bg-[var(--color-surface)]'
                         }`}
                       >
                         <div className="flex min-w-0 items-start gap-2.5">
                           {habit.completedToday ? (
-                            <CheckCircle2 className="motion-pop mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                            <CheckCircle2 className="motion-pop mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[var(--color-border)] text-[10px] font-bold text-[var(--color-text-muted)]">
                               •
@@ -427,7 +436,7 @@ export function RewardsPage() {
                               <p className="text-xs font-extrabold text-[var(--color-text)]">
                                 {habit.title}
                               </p>
-                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800">
+                              <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                                 +{habit.points} pts
                               </span>
                             </div>
@@ -438,7 +447,7 @@ export function RewardsPage() {
                         </div>
 
                         {habit.completedToday ? (
-                          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700">
+                          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                             Done ✓
                           </span>
                         ) : (
@@ -503,13 +512,13 @@ export function RewardsPage() {
                         key={task.key}
                         className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
                           task.completed
-                            ? 'border-emerald-200 bg-emerald-50/50'
-                            : 'border-[var(--color-divider)] bg-white'
+                            ? 'border-emerald-200 bg-emerald-50/50 dark:border-emerald-500/30 dark:bg-emerald-500/12'
+                            : 'border-[var(--color-divider)] bg-[var(--color-surface)]'
                         }`}
                       >
                         <div className="flex min-w-0 items-start gap-2.5">
                           {task.completed ? (
-                            <CheckCircle2 className="motion-pop mt-0.5 h-5 w-5 shrink-0 text-emerald-600" />
+                            <CheckCircle2 className="motion-pop mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           ) : (
                             <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[var(--color-border)] text-[10px] font-bold text-[var(--color-text-muted)]">
                               •
@@ -531,7 +540,7 @@ export function RewardsPage() {
                         </div>
 
                         {task.completed ? (
-                          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700">
+                          <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
                             Earned ✓
                           </span>
                         ) : (
@@ -551,15 +560,15 @@ export function RewardsPage() {
                   <div
                     className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
                       data.starterKit.bonusAwarded
-                        ? 'border-emerald-300 bg-emerald-50'
-                        : 'border-dashed border-orange-300 bg-orange-50/40'
+                        ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/35 dark:bg-emerald-500/15'
+                        : 'border-dashed border-orange-300 bg-orange-50/40 dark:border-orange-500/40 dark:bg-orange-500/10'
                     }`}
                   >
                     <div className="flex items-center gap-2.5">
                       <Award
                         className={`h-5 w-5 shrink-0 ${
                           data.starterKit.bonusAwarded
-                            ? 'text-emerald-600'
+                            ? 'text-emerald-600 dark:text-emerald-400'
                             : 'text-[var(--color-primary)]'
                         }`}
                       />
@@ -596,7 +605,7 @@ export function RewardsPage() {
               <section className="petdesk-card p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-700">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
                       <Users className="h-3 w-3" />
                       Fastest Way to Free Gifts
                     </span>
@@ -643,7 +652,7 @@ export function RewardsPage() {
                         key={m.target}
                         className={`rounded-2xl border p-3 text-center ${
                           m.achieved
-                            ? 'border-emerald-300 bg-emerald-50'
+                            ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/35 dark:bg-emerald-500/15'
                             : 'border-[var(--color-divider)] bg-[var(--color-cream-soft)]/50'
                         }`}
                       >
@@ -652,7 +661,9 @@ export function RewardsPage() {
                         </p>
                         <p
                           className={`mt-0.5 font-heading text-sm font-extrabold ${
-                            m.achieved ? 'text-emerald-700' : 'text-[var(--color-primary)]'
+                            m.achieved
+                              ? 'text-emerald-700 dark:text-emerald-300'
+                              : 'text-[var(--color-primary)]'
                           }`}
                         >
                           +{m.bonusPoints} pts
@@ -684,32 +695,38 @@ export function RewardsPage() {
           {activeTab === 'gifts' && (
             <div key="tab-gifts" className="motion-step-forward space-y-4">
               {/* Clear 3-Step Shopee & TnG Redemption Guidance Banner */}
-              <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-white p-4">
+              <section className="rounded-3xl border border-emerald-200 bg-gradient-to-br from-emerald-50/90 to-[#FFFFFF] p-4 dark:border-emerald-500/30 dark:from-[#162722] dark:to-[#201B18]">
                 <div className="flex items-center justify-between gap-2">
-                  <h2 className="flex items-center gap-1.5 font-heading text-sm font-extrabold text-emerald-950">
-                    <MessageCircle className="h-4 w-4 text-emerald-600" />
+                  <h2 className="flex items-center gap-1.5 font-heading text-sm font-extrabold text-emerald-950 dark:text-emerald-200">
+                    <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     How Shopee Gift &amp; Touch &apos;n Go Redemption Works
                   </h2>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800">
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
                     100 pts = RM 1.50
                   </span>
                 </div>
                 <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
-                  <div className="rounded-2xl bg-white/90 p-2.5 text-[11px] text-emerald-950 shadow-2xs">
-                    <p className="font-extrabold text-emerald-700">1. Pick &amp; Confirm</p>
+                  <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
+                    <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
+                      1. Pick &amp; Confirm
+                    </p>
                     <p className="mt-0.5 text-[var(--color-text-soft)]">
                       Tap Redeem on any gift in stock. Points deduct automatically upon confirmation.
                     </p>
                   </div>
-                  <div className="rounded-2xl bg-white/90 p-2.5 text-[11px] text-emerald-950 shadow-2xs">
-                    <p className="font-extrabold text-emerald-700">2. Send WhatsApp Code</p>
+                  <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
+                    <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
+                      2. Send WhatsApp Code
+                    </p>
                     <p className="mt-0.5 text-[var(--color-text-soft)]">
                       WhatsApp opens pre-filled with your gift &amp; code (e.g. PD-4K9A2) to our
                       team.
                     </p>
                   </div>
-                  <div className="rounded-2xl bg-white/90 p-2.5 text-[11px] text-emerald-950 shadow-2xs">
-                    <p className="font-extrabold text-emerald-700">3. Shopee Delivery / TnG</p>
+                  <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
+                    <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
+                      3. Shopee Delivery / TnG
+                    </p>
                     <p className="mt-0.5 text-[var(--color-text-soft)]">
                       We verify &amp; order straight from Shopee Malaysia to your address (or send
                       your TnG e-Voucher)!
@@ -863,7 +880,7 @@ export function RewardsPage() {
                         </div>
 
                         {r.trackingNumber && (
-                          <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800">
+                          <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
                             Tracking / Reference: {r.trackingNumber}
                           </p>
                         )}
@@ -924,7 +941,9 @@ export function RewardsPage() {
                         </div>
                         <span
                           className={`shrink-0 font-heading text-xs font-extrabold ${
-                            entry.delta >= 0 ? 'text-emerald-700' : 'text-red-600'
+                            entry.delta >= 0
+                              ? 'text-emerald-700 dark:text-emerald-400'
+                              : 'text-red-600 dark:text-red-400'
                           }`}
                         >
                           {entry.delta >= 0 ? `+${entry.delta}` : entry.delta} pts
