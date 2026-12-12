@@ -38,7 +38,7 @@ export function RewardItemVisual({
   if (resolvedSrc) {
     return (
       <div
-        className={`relative flex items-center justify-center overflow-hidden border border-[var(--color-divider)] bg-white ${containerClass}`}
+        className={`relative flex items-center justify-center overflow-hidden border border-[var(--color-divider)] bg-[#ffffff] dark:border-[var(--color-border)] ${containerClass}`}
       >
         <img
           src={resolvedSrc}

@@ -37,12 +37,12 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <Link
           to="/rewards"
           aria-label="Open PetDesk Rewards"
-          className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 border border-orange-200 bg-gradient-to-r from-[#FFF6EB] to-[#FFEDD8] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] shadow-2xs hover:border-[var(--color-primary)]"
+          className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 border border-orange-200 bg-gradient-to-r from-[#FFF6EB] to-[#FFEDD8] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] shadow-2xs hover:border-[var(--color-primary)] dark:border-orange-500/35 dark:from-[#33241B] dark:to-[#2B1F18]"
         >
           <Gift className="h-3.5 w-3.5 shrink-0" />
           <span>{points} pts</span>
-          <span className="text-orange-300">·</span>
-          <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <span className="text-orange-300 dark:text-orange-500/50">·</span>
+          <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
           <span>{streak}d</span>
         </Link>
       </div>

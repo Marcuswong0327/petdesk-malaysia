@@ -109,12 +109,12 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
         <div className="space-y-4 p-5">
           {completedRedemption ? (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center">
-                <CheckCircle2 className="motion-pop mx-auto h-10 w-10 text-emerald-600" />
-                <p className="mt-2 font-heading text-base font-extrabold text-emerald-950">
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50 p-4 text-center dark:border-emerald-500/30 dark:bg-emerald-500/15">
+                <CheckCircle2 className="motion-pop mx-auto h-10 w-10 text-emerald-600 dark:text-emerald-400" />
+                <p className="mt-2 font-heading text-base font-extrabold text-emerald-950 dark:text-emerald-200">
                   Redemption Code: {completedRedemption.redemption.code}
                 </p>
-                <p className="mt-1 text-xs text-emerald-800">
+                <p className="mt-1 text-xs text-emerald-800 dark:text-emerald-100/90">
                   <strong>{completedRedemption.redemption.pointsSpent} pts</strong> deducted! Tap
                   below to send your pre-filled PetDesk message on WhatsApp so we can arrange your
                   Shopee delivery or Touch &apos;n Go e-Voucher.
@@ -174,15 +174,15 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
                   <p className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">
                     After
                   </p>
-                  <p className="font-heading text-sm font-extrabold text-emerald-700">
+                  <p className="font-heading text-sm font-extrabold text-emerald-700 dark:text-emerald-400">
                     {remainingPoints} pts
                   </p>
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 text-xs text-emerald-900">
-                <p className="flex items-center gap-1.5 font-extrabold text-emerald-950">
-                  <MessageCircle className="h-4 w-4 text-emerald-600" />
+              <div className="rounded-2xl border border-emerald-200 bg-emerald-50/75 p-3.5 text-xs text-emerald-900 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-100/90">
+                <p className="flex items-center gap-1.5 font-extrabold text-emerald-950 dark:text-emerald-200">
+                  <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                   How WhatsApp Exchange Works
                 </p>
                 <p className="mt-1 leading-relaxed">

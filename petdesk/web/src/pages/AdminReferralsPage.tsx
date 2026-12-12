@@ -178,12 +178,14 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
                   </div>
 
                   {u.fraudFlags.length > 0 && (
-                    <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 px-2.5 py-1.5">
-                      <span className="text-[10px] font-extrabold text-red-700">Red Flags:</span>
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 px-2.5 py-1.5 dark:bg-red-500/15">
+                      <span className="text-[10px] font-extrabold text-red-700 dark:text-red-300">
+                        Red Flags:
+                      </span>
                       {u.fraudFlags.map((flag) => (
                         <span
                           key={flag}
-                          className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700"
+                          className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700 dark:bg-red-500/25 dark:text-red-200"
                         >
                           {flag === 'SHARED_PUSH_DEVICE' ? (
                             <>
@@ -426,7 +428,7 @@ export function AdminReferralsPage() {
                     {(row.fraudFlags.length > 0 || row.flaggedReferredCount > 0) && (
                       <span
                         title="Soft anti-fraud red flag detected (shared push device or disposable email)"
-                        className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700"
+                        className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700 dark:bg-red-500/20 dark:text-red-300"
                       >
                         <ShieldAlert className="h-3 w-3" />
                         {row.flaggedReferredCount > 0
@@ -475,7 +477,7 @@ export function AdminReferralsPage() {
                   </span>
                   <span
                     title="Liked a Community Post"
-                    className="inline-flex items-center gap-1 rounded-lg bg-pink-50 px-2 py-1 text-pink-700"
+                    className="inline-flex items-center gap-1 rounded-lg bg-pink-50 px-2 py-1 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300"
                   >
                     <Heart className="h-3 w-3" />
                     {row.likedPostCount}
