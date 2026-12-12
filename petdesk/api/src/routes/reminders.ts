@@ -10,6 +10,7 @@ import {
   REPEAT_INTERVALS,
   type RepeatInterval,
 } from '../lib/careRules.js'
+import { recordDailyHabitAndStreak } from '../services/rewardsService.js'
 
 const createReminderSchema = z
   .object({
@@ -106,7 +107,12 @@ remindersRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => 
       select: REMINDER_SELECT,
     })
 
-    res.status(201).json({ reminder: serializeReminder(created) })
+    const rewardEarned = await recordDailyHabitAndStreak(userId, 'REMINDER')
+
+    res.status(201).json({
+      reminder: serializeReminder(created),
+      rewardEarned: rewardEarned.pointsAwarded > 0 ? rewardEarned : null,
+    })
   } catch (err) {
     next(err)
   }
@@ -172,12 +178,17 @@ remindersRouter.patch('/:id/toggle', requireAuth, async (req: AuthedRequest, res
         }
       }
 
-      return { updated, nextOccurrence }
+      return { updated, nextOccurrence, markingDone }
     })
+
+    const rewardEarned = result.markingDone
+      ? await recordDailyHabitAndStreak(userId, 'REMINDER')
+      : null
 
     res.json({
       reminder: serializeReminder(result.updated),
       nextReminder: result.nextOccurrence ? serializeReminder(result.nextOccurrence) : null,
+      rewardEarned: rewardEarned && rewardEarned.pointsAwarded > 0 ? rewardEarned : null,
     })
   } catch (err) {
     next(err)

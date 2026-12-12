@@ -28,36 +28,64 @@ describe('referralRules', () => {
     expect(isValidReferralCodeFormat('BAD!CODE')).toBe(false)
   })
 
-  it('requires all 3 actions for commission qualification while keeping push optional', () => {
+  it('requires all 5 actions for referral qualification (including push notifications and post like)', () => {
     expect(
       isReferredUserQualified({
         addedToHomeScreen: true,
+        notificationsOn: true,
         createdPet: true,
         postedPhotoWithCaption: true,
+        likedPost: true,
       }),
     ).toBe(true)
 
     expect(
       isReferredUserQualified({
         addedToHomeScreen: false,
+        notificationsOn: true,
         createdPet: true,
         postedPhotoWithCaption: true,
+        likedPost: true,
       }),
     ).toBe(false)
 
     expect(
       isReferredUserQualified({
         addedToHomeScreen: true,
+        notificationsOn: false,
+        createdPet: true,
+        postedPhotoWithCaption: true,
+        likedPost: true,
+      }),
+    ).toBe(false)
+
+    expect(
+      isReferredUserQualified({
+        addedToHomeScreen: true,
+        notificationsOn: true,
         createdPet: false,
         postedPhotoWithCaption: true,
+        likedPost: true,
       }),
     ).toBe(false)
 
     expect(
       isReferredUserQualified({
         addedToHomeScreen: true,
+        notificationsOn: true,
         createdPet: true,
         postedPhotoWithCaption: false,
+        likedPost: true,
+      }),
+    ).toBe(false)
+
+    expect(
+      isReferredUserQualified({
+        addedToHomeScreen: true,
+        notificationsOn: true,
+        createdPet: true,
+        postedPhotoWithCaption: true,
+        likedPost: false,
       }),
     ).toBe(false)
   })

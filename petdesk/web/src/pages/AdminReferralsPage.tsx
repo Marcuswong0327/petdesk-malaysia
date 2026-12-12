@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Link } from 'react-router-dom'
 import {
+  AlertTriangle,
   ArrowLeft,
   Bell,
   Camera,
@@ -9,9 +10,11 @@ import {
   ChevronRight,
   Download,
   Gift,
+  Heart,
   Loader2,
   PawPrint,
   Search,
+  ShieldAlert,
   Smartphone,
   Users,
   X,
@@ -168,10 +171,38 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
 
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     <StatusPill ok={u.addedToHomeScreen} label="Home Screen" />
+                    <StatusPill ok={u.notificationsOn} label="Push Notifications" />
                     <StatusPill ok={u.createdPet} label="Created Pet" />
                     <StatusPill ok={u.postedPhotoWithCaption} label="Photo + Caption Post" />
-                    <StatusPill ok={u.notificationsOn} label="Push (Optional)" optional />
+                    <StatusPill ok={u.likedPost} label="Liked Post" />
                   </div>
+
+                  {u.fraudFlags.length > 0 && (
+                    <div className="mt-2 flex flex-wrap items-center gap-1.5 rounded-xl bg-red-50 px-2.5 py-1.5">
+                      <span className="text-[10px] font-extrabold text-red-700">Red Flags:</span>
+                      {u.fraudFlags.map((flag) => (
+                        <span
+                          key={flag}
+                          className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700"
+                        >
+                          {flag === 'SHARED_PUSH_DEVICE' ? (
+                            <>
+                              <ShieldAlert className="h-3 w-3" />
+                              Shared Push Device
+                              {u.sharedDeviceUserNames.length > 0
+                                ? ` (${u.sharedDeviceUserNames.join(', ')})`
+                                : ''}
+                            </>
+                          ) : (
+                            <>
+                              <AlertTriangle className="h-3 w-3" />
+                              Disposable Email
+                            </>
+                          )}
+                        </span>
+                      ))}
+                    </div>
+                  )}
                 </div>
               ))}
             </div>
@@ -259,7 +290,7 @@ export function AdminReferralsPage() {
               Referrals &amp; Commission Tracker
             </h1>
             <p className="text-xs text-[var(--color-text-muted)]">
-              Qualified = Home Screen + Created Pet + Photo &amp; Caption Post (Push optional)
+              Qualified = All 5 steps (Home Screen + Push + Pet + Photo Post + Liked Post)
             </p>
           </div>
         </div>
@@ -308,7 +339,7 @@ export function AdminReferralsPage() {
         <div className="petdesk-card p-4">
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
             <Bell className="h-3.5 w-3.5 text-[var(--color-accent-dark)]" />
-            Push On (Opt.)
+            Push Enabled
           </div>
           <p className="mt-1 font-heading text-2xl font-extrabold text-[var(--color-accent-dark)]">
             {totals?.totalNotificationsOn ?? 0}
@@ -392,6 +423,17 @@ export function AdminReferralsPage() {
                         {row.referralCode}
                       </span>
                     )}
+                    {(row.fraudFlags.length > 0 || row.flaggedReferredCount > 0) && (
+                      <span
+                        title="Soft anti-fraud red flag detected (shared push device or disposable email)"
+                        className="inline-flex items-center gap-1 rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-extrabold text-red-700"
+                      >
+                        <ShieldAlert className="h-3 w-3" />
+                        {row.flaggedReferredCount > 0
+                          ? `${row.flaggedReferredCount} Flagged`
+                          : 'Flagged'}
+                      </span>
+                    )}
                   </div>
                   {row.email && (
                     <p className="truncate text-xs text-[var(--color-text-muted)]">{row.email}</p>
@@ -425,14 +467,21 @@ export function AdminReferralsPage() {
                     {row.postedPhotoWithCaptionCount}
                   </span>
                   <span
-                    title="Notifications On (Optional)"
+                    title="Notifications Enabled"
                     className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-accent-soft)] px-2 py-1 text-[var(--color-accent-dark)]"
                   >
                     <Bell className="h-3 w-3" />
                     {row.notificationsOnCount}
                   </span>
                   <span
-                    title="Qualified for Commission (All 3 Required)"
+                    title="Liked a Community Post"
+                    className="inline-flex items-center gap-1 rounded-lg bg-pink-50 px-2 py-1 text-pink-700"
+                  >
+                    <Heart className="h-3 w-3" />
+                    {row.likedPostCount}
+                  </span>
+                  <span
+                    title="Qualified for Rewards (All 5 Required)"
                     className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-primary)] px-2.5 py-1 text-white"
                   >
                     <CheckCircle2 className="h-3 w-3" />

@@ -1,8 +1,10 @@
 import { useState, type FormEvent } from 'react'
+import { Link } from 'react-router-dom'
 import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronRight,
   ChevronUp,
   Copy,
   Gift,
@@ -51,7 +53,7 @@ function ReferredStatusPill({
   )
 }
 
-export function ReferralSettingsCard() {
+export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsLink?: boolean }) {
   const queryClient = useQueryClient()
   const [inputCode, setInputCode] = useState('')
   const [applyError, setApplyError] = useState<string | null>(null)
@@ -164,6 +166,15 @@ export function ReferralSettingsCard() {
             </p>
           </div>
         </div>
+        {!hideRewardsLink && (
+          <Link
+            to="/rewards?tab=referrals"
+            className="petdesk-pill motion-press inline-flex items-center gap-1 bg-[var(--color-primary-soft)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
+          >
+            Milestones
+            <ChevronRight className="h-3.5 w-3.5" />
+          </Link>
+        )}
       </div>
 
       {referralQuery.isLoading ? (
@@ -418,7 +429,6 @@ export function ReferralSettingsCard() {
                             <ReferredStatusPill
                               ok={referredUser.notificationsOn}
                               label="Notifications"
-                              optional
                             />
                             <ReferredStatusPill
                               ok={referredUser.createdPet}
@@ -427,6 +437,10 @@ export function ReferralSettingsCard() {
                             <ReferredStatusPill
                               ok={referredUser.postedPhotoWithCaption}
                               label="Photo + Caption"
+                            />
+                            <ReferredStatusPill
+                              ok={referredUser.likedPost}
+                              label="Liked Post"
                             />
                           </div>
                         </div>

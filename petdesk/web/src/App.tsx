@@ -14,9 +14,11 @@ import { PostDetailPage } from './pages/PostDetailPage'
 import { CalendarPage } from './pages/CalendarPage'
 import { GalleryPage } from './pages/GalleryPage'
 import { ProfilePage } from './pages/ProfilePage'
+import { RewardsPage } from './pages/RewardsPage'
 import { UserProfilePage } from './pages/UserProfilePage'
 import { AdminBroadcastPage } from './pages/AdminBroadcastPage'
 import { AdminReferralsPage } from './pages/AdminReferralsPage'
+import { AdminRewardsPage } from './pages/AdminRewardsPage'
 
 function ReferralCaptureRoute() {
   const { code } = useParams<{ code: string }>()
@@ -117,6 +119,14 @@ export default function App() {
         }
       />
       <Route
+        path="/rewards"
+        element={
+          <ProtectedRoute>
+            <RewardsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
         path="/profile"
         element={
           <ProtectedRoute>
@@ -145,6 +155,14 @@ export default function App() {
         element={
           <ProtectedRoute>
             <AdminReferralsPage />
+          </ProtectedRoute>
+        }
+      />
+      <Route
+        path="/admin/rewards"
+        element={
+          <ProtectedRoute>
+            <AdminRewardsPage />
           </ProtectedRoute>
         }
       />

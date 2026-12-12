@@ -8,6 +8,7 @@ import {
   type PostItem,
 } from '../lib/api'
 import { preloadImageUrl } from '../lib/imageCompression'
+import { notifyRewardEarned } from '../lib/rewardToast'
 import { toMonthKeyFromDateInput } from '../lib/galleryUtils'
 import {
   insertGalleryPhotosOptimistically,
@@ -92,7 +93,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       try {
         const uploadedImages =
           input.files.length > 0 ? await uploadPhotoFiles(input.files, 'posts') : []
-        const { post } = await api.createPost({
+        const { post, rewardEarned, starterPointsAwarded } = await api.createPost({
           content: input.content,
           images: uploadedImages,
         })
@@ -107,6 +108,13 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         replacePostAcrossCaches(queryClient, tempId, post)
         revokeAll(input.previewUrls)
         jobsRef.current.delete(tempId)
+
+        notifyRewardEarned({
+          reward: rewardEarned,
+          starterPointsAwarded,
+          showToast,
+          queryClient,
+        })
 
         // Mark secondary feed tabs stale without forcing an immediate refetch flash
         void queryClient.invalidateQueries({
@@ -198,7 +206,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       const { tempId, input } = job
       try {
         const uploaded = input.file ? await uploadPhotoFiles([input.file], 'logs') : []
-        const { log } = await api.createCareLog({
+        const { log, rewardEarned } = await api.createCareLog({
           categoryKey: input.categoryKey,
           customTypeId: input.customTypeId,
           petId: input.petId,
@@ -216,6 +224,12 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         upsertCareLogInCalendarCaches(queryClient, log, tempId)
         revokeAll([input.previewUrl])
         jobsRef.current.delete(tempId)
+
+        notifyRewardEarned({
+          reward: rewardEarned,
+          showToast,
+          queryClient,
+        })
       } catch (err) {
         if (!jobsRef.current.has(tempId)) {
           revokeAll([input.previewUrl])

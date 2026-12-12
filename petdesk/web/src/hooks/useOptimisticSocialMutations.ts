@@ -1,6 +1,7 @@
 import { useCallback } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type PostItem } from '../lib/api'
+import { notifyRewardEarned } from '../lib/rewardToast'
 import { sharedToggleQueue } from '../lib/latestIntentQueue'
 import {
   patchAuthMe,
@@ -51,6 +52,13 @@ export function useOptimisticSocialMutations() {
               isLiked: res.isLiked,
               likeCount: res.likeCount,
             }))
+            if ('starterPointsAwarded' in res && typeof res.starterPointsAwarded === 'number') {
+              notifyRewardEarned({
+                starterPointsAwarded: res.starterPointsAwarded,
+                showToast,
+                queryClient,
+              })
+            }
           },
           onError: (_err, _failedState, snap) => {
             restoreQueryCaches(queryClient, snap)

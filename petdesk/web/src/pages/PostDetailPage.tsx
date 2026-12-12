@@ -16,6 +16,7 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tansta
 import { useAuth } from '../contexts/AuthContext'
 import { useToast } from '../contexts/ToastContext'
 import { api, type CommentItem as CommentDto } from '../lib/api'
+import { notifyRewardEarned } from '../lib/rewardToast'
 import { sharedToggleQueue } from '../lib/latestIntentQueue'
 import {
   insertCommentIntoCaches,
@@ -79,7 +80,7 @@ export function PostDetailPage() {
   })
 
   const createCommentMutation = useMutation<
-    { comment: CommentDto },
+    { comment: CommentDto; rewardEarned?: import('../lib/api').RewardEarnedSummary | null },
     Error,
     { content: string; target: ReplyTarget | null },
     { snapshot: QuerySnapshot; tempId: string; prevText: string; prevTarget: ReplyTarget | null }
@@ -138,10 +139,15 @@ export function PostDetailPage() {
 
       return { snapshot, tempId, prevText, prevTarget }
     },
-    onSuccess: ({ comment }, _vars, ctx) => {
+    onSuccess: ({ comment, rewardEarned }, _vars, ctx) => {
       if (ctx) {
         replaceCommentInCaches(queryClient, postId, ctx.tempId, comment)
       }
+      notifyRewardEarned({
+        reward: rewardEarned,
+        showToast,
+        queryClient,
+      })
     },
     onError: (err, _vars, ctx) => {
       if (ctx) {

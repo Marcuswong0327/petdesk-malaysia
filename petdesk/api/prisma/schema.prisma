@@ -31,28 +31,35 @@ model User {
   pushEnabledAt    DateTime? @map("push_enabled_at")
   pushPermission   String?   @map("push_permission")
   lastClientEnv    String?   @map("last_client_env")
+  pointsBalance    Int       @default(0) @map("points_balance")
+  currentStreak    Int       @default(0) @map("current_streak")
+  longestStreak    Int       @default(0) @map("longest_streak")
+  lastStreakDate   String?   @map("last_streak_date")
   createdAt        DateTime  @default(now()) @map("created_at")
   updatedAt        DateTime  @updatedAt @map("updated_at")
 
-  referredBy            User?               @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
-  referrals             User[]              @relation("UserReferrals")
+  referredBy            User?                @relation("UserReferrals", fields: [referredById], references: [id], onDelete: SetNull)
+  referrals             User[]               @relation("UserReferrals")
   posts                 Post[]
-  comments              Comment[]           @relation("CommentAuthor")
-  repliedTo             Comment[]           @relation("CommentReplyToUser")
+  comments              Comment[]            @relation("CommentAuthor")
+  repliedTo             Comment[]            @relation("CommentReplyToUser")
   postLikes             PostLike[]
   postStars             PostStar[]
   commentLikes          CommentLike[]
-  following             Follow[]            @relation("UserFollowing")
-  followers             Follow[]            @relation("UserFollowers")
+  following             Follow[]             @relation("UserFollowing")
+  followers             Follow[]             @relation("UserFollowers")
   pets                  Pet[]
   customLogTypes        CustomLogType[]
   careLogs              CareLog[]
   reminders             Reminder[]
   galleryPhotos         GalleryPhoto[]
-  notificationsReceived Notification[]      @relation("NotificationRecipient")
-  notificationsActed    Notification[]      @relation("NotificationActor")
+  notificationsReceived Notification[]       @relation("NotificationRecipient")
+  notificationsActed    Notification[]       @relation("NotificationActor")
   pushDevices           PushDevice[]
+  pushDeviceSightings   PushDeviceSighting[]
   broadcastCampaigns    BroadcastCampaign[]
+  pointLedger           PointLedger[]
+  rewardRedemptions     RewardRedemption[]
 
   @@index([notifyPromotions, lastActiveAt])
   @@index([referredById, createdAt(sort: Desc)])
@@ -344,4 +351,78 @@ model BroadcastCampaign {
 
   @@index([createdAt(sort: Desc), id(sort: Desc)])
   @@map("broadcast_campaigns")
+}
+
+model PointLedger {
+  id             String   @id @default(cuid())
+  userId         String   @map("user_id")
+  delta          Int
+  type           String
+  idempotencyKey String   @unique @map("idempotency_key")
+  metadata       Json?
+  createdAt      DateTime @default(now()) @map("created_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("point_ledger")
+}
+
+model PushDeviceSighting {
+  id          String   @id @default(cuid())
+  token       String
+  userId      String   @map("user_id")
+  platform    String   @default("web")
+  firstSeenAt DateTime @default(now()) @map("first_seen_at")
+  lastSeenAt  DateTime @default(now()) @map("last_seen_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([token, userId])
+  @@index([token])
+  @@index([userId])
+  @@map("push_device_sightings")
+}
+
+model RewardItem {
+  id                 String   @id @default(cuid())
+  slug               String   @unique
+  title              String
+  description        String
+  category           String   @default("UNIVERSAL")
+  imageUrl           String?  @map("image_url")
+  pointsCost         Int      @map("points_cost")
+  monthlyCap         Int      @default(5) @map("monthly_cap")
+  stockRemaining     Int      @default(5) @map("stock_remaining")
+  isActive           Boolean  @default(true) @map("is_active")
+  sortOrder          Int      @default(0) @map("sort_order")
+  shopeeReferenceUrl String?  @map("shopee_reference_url")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  redemptions RewardRedemption[]
+
+  @@index([isActive, sortOrder])
+  @@map("reward_items")
+}
+
+model RewardRedemption {
+  id             String    @id @default(cuid())
+  code           String    @unique
+  userId         String    @map("user_id")
+  rewardItemId   String    @map("reward_item_id")
+  pointsSpent    Int       @map("points_spent")
+  status         String    @default("PENDING")
+  trackingNumber String?   @map("tracking_number")
+  adminNote      String?   @map("admin_note")
+  reviewedAt     DateTime? @map("reviewed_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  rewardItem RewardItem @relation(fields: [rewardItemId], references: [id], onDelete: Restrict)
+
+  @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
+  @@map("reward_redemptions")
 }

@@ -18,6 +18,10 @@ export interface AuthedUser {
   plan: string
   referralCode: string | null
   referredById: string | null
+  pointsBalance: number
+  currentStreak: number
+  longestStreak: number
+  lastStreakDate: string | null
   isAdmin: boolean
 }
 
@@ -40,6 +44,10 @@ export const USER_SELECT = {
   plan: true,
   referralCode: true,
   referredById: true,
+  pointsBalance: true,
+  currentStreak: true,
+  longestStreak: true,
+  lastStreakDate: true,
 } as const
 
 // Throttle lastActiveAt updates in-memory (at most once per 5 mins per user)

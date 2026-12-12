@@ -6,6 +6,7 @@ import { decodeCursor, encodeCursor } from '../lib/cursor.js'
 import { HttpError } from '../lib/errors.js'
 import { PUSH_PLATFORMS } from '../lib/notificationRules.js'
 import { AUTHOR_PUBLIC_SELECT } from '../services/postHydration.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const listQuerySchema = z.object({
   cursor: z.string().optional(),
@@ -263,6 +264,27 @@ notificationsRouter.post('/devices', requireAuth, async (req: AuthedRequest, res
         },
       })
 
+      await tx.pushDeviceSighting.upsert({
+        where: {
+          token_userId: {
+            token: parsed.data.token,
+            userId,
+          },
+        },
+        update: {
+          platform: parsed.data.platform,
+          lastSeenAt: now,
+        },
+        create: {
+          token: parsed.data.token,
+          userId,
+          platform: parsed.data.platform,
+          firstSeenAt: now,
+          lastSeenAt: now,
+        },
+        select: { id: true },
+      })
+
       await tx.user.updateMany({
         where: { id: userId, pushEnabledAt: null },
         data: { pushEnabledAt: now },
@@ -277,6 +299,9 @@ notificationsRouter.post('/devices', requireAuth, async (req: AuthedRequest, res
       const count = await tx.pushDevice.count({ where: { userId } })
       return { device: upserted, registeredDeviceCount: count }
     })
+
+    const rewards = await syncUserStarterAndReferralRewards(userId)
+
     res.status(201).json({
       device: {
         id: device.id,
@@ -284,6 +309,7 @@ notificationsRouter.post('/devices', requireAuth, async (req: AuthedRequest, res
         lastSeenAt: device.lastSeenAt.toISOString(),
       },
       registeredDeviceCount,
+      starterPointsAwarded: rewards.starterPointsAwarded,
     })
   } catch (err) {
     next(err)

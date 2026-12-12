@@ -7,6 +7,7 @@ import {
   recordUserClientStatus,
   tryAutoApplyPendingReferral,
 } from '../services/referralService.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const syncBodySchema = z
   .object({
@@ -36,8 +37,10 @@ authRouter.post('/sync', async (req, res, next) => {
       }
     }
 
+    const syncResult = await syncUserStarterAndReferralRewards(user.id)
+
     const [freshUser, savedCount] = await Promise.all([
-      referralApplied
+      referralApplied || syncResult.starterPointsAwarded > 0
         ? prisma.user.findUnique({ where: { id: user.id }, select: USER_SELECT })
         : Promise.resolve(null),
       prisma.postStar.count({
@@ -46,7 +49,12 @@ authRouter.post('/sync', async (req, res, next) => {
     ])
 
     const finalUser = freshUser ? { ...freshUser, isAdmin: user.isAdmin } : user
-    res.json({ user: { ...finalUser, savedCount }, isNewUser, referralApplied })
+    res.json({
+      user: { ...finalUser, savedCount },
+      isNewUser,
+      referralApplied,
+      starterPointsAwarded: syncResult.starterPointsAwarded,
+    })
   } catch (err) {
     next(err)
   }

@@ -42,6 +42,7 @@ import {
   upsertReminderInCalendarCaches,
 } from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { notifyRewardEarned } from '../../lib/rewardToast'
 
 type InternalStep =
   | 'quick-logs'
@@ -195,6 +196,11 @@ function QuickActionSheetInner({
       setErrorMsg(null)
       setStepDir('back')
       setStep(returnStepAfterPet)
+      notifyRewardEarned({
+        starterPointsAwarded: res.starterPointsAwarded,
+        showToast,
+        queryClient,
+      })
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : 'Could not add pet')
@@ -314,8 +320,13 @@ function QuickActionSheetInner({
         repeatInterval: reminderSchedule === 'REPEATING' ? reminderInterval : null,
         dueAt: iso,
       })
-      .then(({ reminder }) => {
+      .then(({ reminder, rewardEarned }) => {
         upsertReminderInCalendarCaches(queryClient, reminder, tempId)
+        notifyRewardEarned({
+          reward: rewardEarned,
+          showToast,
+          queryClient,
+        })
       })
       .catch((err) => {
         removeReminderFromCalendarCaches(queryClient, tempId)

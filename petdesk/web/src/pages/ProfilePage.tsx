@@ -20,6 +20,7 @@ import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
 import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard'
+import { RewardsEntryCard } from '../components/Profile/RewardsEntryCard'
 
 export function ProfilePage() {
   const { user, signOut } = useAuth()
@@ -126,6 +127,13 @@ export function ProfilePage() {
                     <Gift className="h-3.5 w-3.5" />
                     Referrals
                   </Link>
+                  <Link
+                    to="/admin/rewards"
+                    className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-amber-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-amber-700"
+                  >
+                    <Gift className="h-3.5 w-3.5" />
+                    Rewards Admin
+                  </Link>
                 </>
               )}
               <button
@@ -229,6 +237,9 @@ export function ProfilePage() {
           )}
         </section>
       )}
+
+      {/* Rewards Hub, Streak & Gift Shop Entry Card */}
+      {user && <RewardsEntryCard user={user} />}
 
       {/* Referral Code & Invite Link */}
       {user && <ReferralSettingsCard />}

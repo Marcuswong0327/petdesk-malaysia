@@ -13,8 +13,180 @@ export interface UserProfile {
   plan?: string
   referralCode?: string | null
   referredById?: string | null
+  pointsBalance?: number
+  currentStreak?: number
+  longestStreak?: number
+  lastStreakDate?: string | null
   isAdmin?: boolean
   savedCount?: number
+}
+
+export type FraudFlagCode = 'SHARED_PUSH_DEVICE' | 'DISPOSABLE_EMAIL'
+
+export interface RewardEarnedSummary {
+  pointsAwarded: number
+  habitKey?: 'CARE_LOG' | 'REMINDER' | 'COMMENT' | 'PHOTO_POST'
+  habitPoints: number
+  streakPoints: number
+  starterPoints: number
+  currentStreak: number
+  cycleDay: number
+  pointsBalance: number
+}
+
+export interface StarterTaskItem {
+  key: 'ADD_HOMESCREEN' | 'ENABLE_NOTIFICATIONS' | 'CREATE_PET' | 'FIRST_PHOTO_POST' | 'FIRST_LIKE'
+  title: string
+  description: string
+  points: number
+  completed: boolean
+}
+
+export interface DailyHabitItem {
+  key: 'CARE_LOG' | 'REMINDER' | 'COMMENT' | 'PHOTO_POST'
+  title: string
+  description: string
+  points: number
+  completedToday: boolean
+}
+
+export interface ReferralMilestoneItem {
+  target: number
+  bonusPoints: number
+  label: string
+  achieved: boolean
+}
+
+export type RewardCategory = 'CAT' | 'DOG' | 'UNIVERSAL'
+export type RedemptionStatus = 'PENDING' | 'APPROVED' | 'SHIPPED' | 'REJECTED'
+
+export interface RewardCatalogItem {
+  id: string
+  slug: string
+  title: string
+  description: string
+  category: RewardCategory
+  imageUrl: string | null
+  pointsCost: number
+  rmValue: number
+  rmFormatted: string
+  monthlyCap: number
+  stockRemaining: number
+  sortOrder: number
+}
+
+export interface UserRedemptionItem {
+  id: string
+  code: string
+  pointsSpent: number
+  status: RedemptionStatus
+  trackingNumber: string | null
+  adminNote: string | null
+  createdAt: string
+  reviewedAt: string | null
+  item: {
+    id: string
+    slug: string
+    title: string
+    category: RewardCategory
+  }
+  whatsappUrl: string
+}
+
+export interface PointLedgerItem {
+  id: string
+  delta: number
+  type: string
+  metadata: Record<string, unknown> | null
+  createdAt: string
+}
+
+export interface RewardsOverviewResponse {
+  pointsBalance: number
+  rmValue: number
+  rmFormatted: string
+  conversionRate: { points: number; rm: number }
+  todayDateKey: string
+  streak: {
+    currentStreak: number
+    longestStreak: number
+    activeToday: boolean
+    cycleDay: number
+    cycleRewards: number[]
+  }
+  starterKit: {
+    tasks: StarterTaskItem[]
+    completedCount: number
+    totalCount: number
+    bonusPoints: number
+    bonusAwarded: boolean
+    totalPossiblePoints: number
+  }
+  dailyHabits: {
+    dateKey: string
+    items: DailyHabitItem[]
+    completedCount: number
+    totalCount: number
+    maxDailyPoints: number
+  }
+  referralProgress: {
+    referralCode: string | null
+    qualifiedCount: number
+    pointsPerQualified: number
+    milestones: ReferralMilestoneItem[]
+  }
+  catalog: RewardCatalogItem[]
+  redemptions: UserRedemptionItem[]
+  recentLedger: PointLedgerItem[]
+}
+
+export interface AdminRewardCatalogItem extends Omit<RewardCatalogItem, 'rmFormatted'> {
+  isActive: boolean
+  shopeeReferenceUrl: string | null
+  createdAt: string
+  updatedAt: string
+}
+
+export interface AdminRewardsOverview {
+  totals: {
+    totalPointsIssued: number
+    activeRedeemedPoints: number
+    activeRedeemedRm: number
+    pendingCount: number
+    approvedCount: number
+    shippedCount: number
+    rejectedCount: number
+  }
+  items: AdminRewardCatalogItem[]
+}
+
+export interface AdminRedemptionRow {
+  id: string
+  code: string
+  pointsSpent: number
+  rmValue: number
+  status: RedemptionStatus
+  trackingNumber: string | null
+  adminNote: string | null
+  createdAt: string
+  reviewedAt: string | null
+  user: {
+    id: string
+    displayName: string
+    email: string | null
+    referralCode: string | null
+    pointsBalance: number
+    currentStreak: number
+    fraudFlags: FraudFlagCode[]
+    sharedDeviceUserNames: string[]
+  }
+  item: {
+    id: string
+    slug: string
+    title: string
+    category: RewardCategory
+    shopeeReferenceUrl: string | null
+  }
 }
 
 export interface ReferrerSummary {
@@ -45,6 +217,7 @@ export interface MyReferredUserItem {
   createdPet: boolean
   postedPhotoWithCaption: boolean
   notificationsOn: boolean
+  likedPost: boolean
   isQualified: boolean
 }
 
@@ -59,7 +232,10 @@ export interface AdminReferrerRow {
   createdPetCount: number
   postedPhotoWithCaptionCount: number
   notificationsOnCount: number
+  likedPostCount: number
   qualifiedCount: number
+  fraudFlags: FraudFlagCode[]
+  flaggedReferredCount: number
 }
 
 export interface AdminReferralOverview {
@@ -88,7 +264,10 @@ export interface AdminReferredUserDetail {
   createdPet: boolean
   postedPhotoWithCaption: boolean
   notificationsOn: boolean
+  likedPost: boolean
   isQualified: boolean
+  fraudFlags: FraudFlagCode[]
+  sharedDeviceUserNames: string[]
 }
 
 export interface ClientStatusPayload {
@@ -433,16 +612,23 @@ export const api = {
     content: string
     images: Array<{ objectKey: string; url: string; width?: number; height?: number }>
   }) =>
-    requestJson<{ post: PostItem }>('/api/posts', {
+    requestJson<{
+      post: PostItem
+      starterPointsAwarded?: number
+      rewardEarned?: RewardEarnedSummary | null
+    }>('/api/posts', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   deletePost: (postId: string) =>
     requestJson<{ ok: boolean }>(`/api/posts/${postId}`, { method: 'DELETE' }),
   likePost: (postId: string) =>
-    requestJson<{ likeCount: number; isLiked: boolean }>(`/api/posts/${postId}/like`, {
-      method: 'POST',
-    }),
+    requestJson<{ likeCount: number; isLiked: boolean; starterPointsAwarded?: number }>(
+      `/api/posts/${postId}/like`,
+      {
+        method: 'POST',
+      },
+    ),
   unlikePost: (postId: string) =>
     requestJson<{ likeCount: number; isLiked: boolean }>(`/api/posts/${postId}/like`, {
       method: 'DELETE',
@@ -468,7 +654,7 @@ export const api = {
     postId: string,
     payload: { content: string; parentId?: string; replyToUserId?: string },
   ) =>
-    requestJson<{ comment: CommentItem }>(`/api/posts/${postId}/comments`, {
+    requestJson<{ comment: CommentItem; rewardEarned?: RewardEarnedSummary | null }>(`/api/posts/${postId}/comments`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -508,7 +694,7 @@ export const api = {
     breed?: string | null
     birthdate?: string | null
   }) =>
-    requestJson<{ pet: PetItem }>('/api/pets', {
+    requestJson<{ pet: PetItem; starterPointsAwarded?: number }>('/api/pets', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -572,7 +758,7 @@ export const api = {
     note?: string | null
     images?: Array<{ objectKey: string; url: string }>
   }) =>
-    requestJson<{ log: CareLogItem }>('/api/care-logs', {
+    requestJson<{ log: CareLogItem; rewardEarned?: RewardEarnedSummary | null }>('/api/care-logs', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -588,15 +774,16 @@ export const api = {
     repeatInterval?: RepeatInterval | null
     dueAt: string
   }) =>
-    requestJson<{ reminder: ReminderItem }>('/api/reminders', {
+    requestJson<{ reminder: ReminderItem; rewardEarned?: RewardEarnedSummary | null }>('/api/reminders', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
   toggleReminder: (id: string) =>
-    requestJson<{ reminder: ReminderItem; nextReminder: ReminderItem | null }>(
-      `/api/reminders/${id}/toggle`,
-      { method: 'PATCH' },
-    ),
+    requestJson<{
+      reminder: ReminderItem
+      nextReminder: ReminderItem | null
+      rewardEarned?: RewardEarnedSummary | null
+    }>(`/api/reminders/${id}/toggle`, { method: 'PATCH' }),
   deleteReminder: (id: string) =>
     requestJson<{ ok: boolean }>(`/api/reminders/${id}`, { method: 'DELETE' }),
 
@@ -751,6 +938,97 @@ export const api = {
     link.remove()
     URL.revokeObjectURL(objectUrl)
   },
+
+  getRewardsOverview: () => requestJson<RewardsOverviewResponse>('/api/rewards/overview'),
+  getRewardsLedger: (cursor?: string, limit = 25) => {
+    const qs = new URLSearchParams({ limit: String(limit) })
+    if (cursor) qs.set('cursor', cursor)
+    return requestJson<{ items: PointLedgerItem[]; nextCursor: string | null }>(
+      `/api/rewards/ledger?${qs.toString()}`,
+    )
+  },
+  redeemReward: (rewardItemId: string) =>
+    requestJson<{
+      redemption: UserRedemptionItem
+      whatsappUrl: string
+      pointsBalance: number
+      stockRemaining: number
+    }>('/api/rewards/redeem', {
+      method: 'POST',
+      body: JSON.stringify({ rewardItemId }),
+    }),
+
+  getAdminRewardsOverview: () => requestJson<AdminRewardsOverview>('/api/admin/rewards/overview'),
+  createAdminRewardItem: (payload: {
+    slug: string
+    title: string
+    description: string
+    category: RewardCategory
+    imageUrl?: string | null
+    pointsCost: number
+    monthlyCap: number
+    stockRemaining?: number
+    isActive?: boolean
+    sortOrder?: number
+    shopeeReferenceUrl?: string | null
+  }) =>
+    requestJson<{ item: AdminRewardCatalogItem }>('/api/admin/rewards/items', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updateAdminRewardItem: (
+    itemId: string,
+    payload: {
+      title?: string
+      description?: string
+      category?: RewardCategory
+      imageUrl?: string | null
+      pointsCost?: number
+      monthlyCap?: number
+      stockRemaining?: number
+      isActive?: boolean
+      sortOrder?: number
+      shopeeReferenceUrl?: string | null
+    },
+  ) =>
+    requestJson<{ item: AdminRewardCatalogItem }>(
+      `/api/admin/rewards/items/${encodeURIComponent(itemId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
+  resetAdminMonthlyRewardStock: () =>
+    requestJson<{ updatedCount: number }>('/api/admin/rewards/items/reset-monthly-stock', {
+      method: 'POST',
+    }),
+  getAdminRedemptions: (status: 'ALL' | RedemptionStatus = 'ALL', limit = 100) => {
+    const qs = new URLSearchParams({ status, limit: String(limit) })
+    return requestJson<{ items: AdminRedemptionRow[] }>(
+      `/api/admin/rewards/redemptions?${qs.toString()}`,
+    )
+  },
+  reviewAdminRedemption: (
+    redemptionId: string,
+    payload: {
+      status: Exclude<RedemptionStatus, 'PENDING'>
+      trackingNumber?: string | null
+      adminNote?: string | null
+    },
+  ) =>
+    requestJson<{
+      redemption: {
+        id: string
+        code: string
+        status: RedemptionStatus
+        trackingNumber: string | null
+        adminNote: string | null
+        refunded: boolean
+      }
+    }>(`/api/admin/rewards/redemptions/${encodeURIComponent(redemptionId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 }
 
 export interface UploadedPhotoResult {

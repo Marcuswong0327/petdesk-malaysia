@@ -9,6 +9,7 @@ import {
   BUILT_IN_LOG_TYPES,
   PRO_LOG_IMAGE_LIMIT,
 } from '../lib/careRules.js'
+import { recordDailyHabitAndStreak } from '../services/rewardsService.js'
 
 const createCustomTypeSchema = z.object({
   name: z.string().trim().min(1, 'Type name is required').max(40),
@@ -216,12 +217,15 @@ careLogsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
       select: CARE_LOG_SELECT,
     })
 
+    const rewardEarned = await recordDailyHabitAndStreak(userId, 'CARE_LOG')
+
     res.status(201).json({
       log: {
         ...created,
         loggedAt: created.loggedAt.toISOString(),
         createdAt: created.createdAt.toISOString(),
       },
+      rewardEarned: rewardEarned.pointsAwarded > 0 ? rewardEarned : null,
     })
   } catch (err) {
     next(err)

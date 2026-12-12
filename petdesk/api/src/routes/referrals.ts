@@ -9,6 +9,7 @@ import {
   getMyReferralSummary,
   lookupReferralCodePublic,
 } from '../services/referralService.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const applySchema = z.object({
   code: z.string().trim().min(3, 'Please enter a valid referral code.').max(24),
@@ -76,6 +77,7 @@ referralsRouter.post('/apply', requireAuth, async (req: AuthedRequest, res, next
     }
 
     const result = await applyReferralCode(req.user!.id, parsed.data.code)
+    await syncUserStarterAndReferralRewards(req.user!.id)
     res.json(result)
   } catch (err) {
     next(err)

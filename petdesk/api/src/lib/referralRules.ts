@@ -57,19 +57,28 @@ export function formatReferralCode(prefix: string, sequenceNumber: number): stri
 
 export interface ReferralQualificationFlags {
   addedToHomeScreen: boolean
+  notificationsOn: boolean
   createdPet: boolean
   postedPhotoWithCaption: boolean
+  likedPost: boolean
 }
 
 /**
- * Commission qualification requires all three actions:
+ * Referral qualification requires all five actions:
  * 1) Added to Home Screen (PWA standalone)
- * 2) Created at least one pet
- * 3) Posted at least one non-deleted community photo post with a non-empty caption
- * Notifications are tracked separately as an optional signal.
+ * 2) Notifications enabled (push permission granted / device registered)
+ * 3) Created at least one pet
+ * 4) Posted at least one non-deleted community photo post with a non-empty caption
+ * 5) Liked at least one community post
  */
 export function isReferredUserQualified(flags: ReferralQualificationFlags): boolean {
-  return Boolean(flags.addedToHomeScreen && flags.createdPet && flags.postedPhotoWithCaption)
+  return Boolean(
+    flags.addedToHomeScreen &&
+      flags.notificationsOn &&
+      flags.createdPet &&
+      flags.postedPhotoWithCaption &&
+      flags.likedPost,
+  )
 }
 
 /**
