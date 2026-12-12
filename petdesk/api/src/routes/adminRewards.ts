@@ -12,6 +12,15 @@ import {
   updateAdminRewardItem,
 } from '../services/rewardsService.js'
 
+const imageUrlSchema = z
+  .string()
+  .trim()
+  .max(500)
+  .refine(
+    (val) => val.startsWith('/') || /^https?:\/\//i.test(val),
+    'Image URL must be an http(s) URL or relative path starting with /',
+  )
+
 const createItemSchema = z.object({
   slug: z
     .string()
@@ -22,7 +31,7 @@ const createItemSchema = z.object({
   title: z.string().trim().min(2).max(120),
   description: z.string().trim().min(2).max(400),
   category: z.enum(REWARD_CATEGORIES).default('UNIVERSAL'),
-  imageUrl: z.string().trim().url().max(500).nullable().optional(),
+  imageUrl: imageUrlSchema.nullable().optional(),
   pointsCost: z.coerce.number().int().min(50).max(100_000),
   monthlyCap: z.coerce.number().int().min(0).max(1000).default(5),
   stockRemaining: z.coerce.number().int().min(0).max(1000).optional(),
@@ -35,7 +44,7 @@ const updateItemSchema = z.object({
   title: z.string().trim().min(2).max(120).optional(),
   description: z.string().trim().min(2).max(400).optional(),
   category: z.enum(REWARD_CATEGORIES).optional(),
-  imageUrl: z.string().trim().url().max(500).nullable().optional(),
+  imageUrl: imageUrlSchema.nullable().optional(),
   pointsCost: z.coerce.number().int().min(50).max(100_000).optional(),
   monthlyCap: z.coerce.number().int().min(0).max(1000).optional(),
   stockRemaining: z.coerce.number().int().min(0).max(1000).optional(),

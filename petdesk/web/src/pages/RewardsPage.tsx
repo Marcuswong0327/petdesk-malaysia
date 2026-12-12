@@ -31,6 +31,7 @@ import { AppShell } from '../components/Layout/AppShell'
 import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard'
 import { RewardsGuideSheet } from '../components/Rewards/RewardsGuideSheet'
 import { RedeemConfirmSheet } from '../components/Rewards/RedeemConfirmSheet'
+import { RewardItemVisual } from '../components/Rewards/RewardItemVisual'
 
 type RewardsTab = 'quests' | 'referrals' | 'gifts'
 
@@ -755,7 +756,14 @@ export function RewardsPage() {
                       className="petdesk-card flex flex-col justify-between p-4"
                     >
                       <div>
-                        <div className="flex items-center justify-between gap-2">
+                        <RewardItemVisual
+                          slug={item.slug}
+                          title={item.title}
+                          imageUrl={item.imageUrl}
+                          size="card"
+                        />
+
+                        <div className="mt-3 flex items-center justify-between gap-2">
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${badge.bg}`}
                           >
