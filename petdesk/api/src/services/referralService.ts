@@ -6,7 +6,9 @@ import {
   formatReferralCode,
   isReferredUserQualified,
   isValidReferralCodeFormat,
+  isWithinReferralApplyWindow,
   normalizeReferralCode,
+  REFERRAL_APPLY_WINDOW_HOURS,
   type ClientEnvironment,
   type PushPermissionState,
 } from '../lib/referralRules.js'
@@ -23,6 +25,7 @@ export interface MyReferralSummary {
   referralCode: string | null
   referredBy: ReferrerSummary | null
   referredAt: string | null
+  canApplyReferral: boolean
   stats: {
     signupsCount: number
     addedToHomeScreenCount: number
@@ -166,9 +169,9 @@ export async function applyReferralCode(
 
   return prisma.$transaction(async (tx) => {
     const callerRows = await tx.$queryRaw<
-      Array<{ id: string; referred_by_id: string | null }>
+      Array<{ id: string; referred_by_id: string | null; created_at: Date }>
     >`
-      SELECT id, referred_by_id
+      SELECT id, referred_by_id, created_at
       FROM "users"
       WHERE id = ${userId}
       FOR UPDATE
@@ -185,6 +188,15 @@ export async function applyReferralCode(
       )
     }
 
+    const now = new Date()
+    if (!isWithinReferralApplyWindow(caller.created_at, now)) {
+      throw new HttpError(
+        403,
+        `Referral codes can only be applied to new accounts within ${REFERRAL_APPLY_WINDOW_HOURS} hours of sign-up.`,
+        'REFERRAL_WINDOW_EXPIRED',
+      )
+    }
+
     const referrer = await tx.user.findUnique({
       where: { referralCode: code },
       select: { id: true, displayName: true, referralCode: true },
@@ -196,7 +208,6 @@ export async function applyReferralCode(
       throw new HttpError(400, 'You cannot apply your own referral code.', 'SELF_REFERRAL')
     }
 
-    const now = new Date()
     await tx.user.update({
       where: { id: userId },
       data: {
@@ -234,6 +245,7 @@ export async function tryAutoApplyPendingReferral(
     if (
       err instanceof HttpError &&
       (err.code === 'REFERRAL_ALREADY_SET' ||
+        err.code === 'REFERRAL_WINDOW_EXPIRED' ||
         err.code === 'REFERRAL_CODE_NOT_FOUND' ||
         err.code === 'SELF_REFERRAL' ||
         err.code === 'INVALID_REFERRAL_CODE')
@@ -315,7 +327,9 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
       where: { id: userId },
       select: {
         referralCode: true,
+        referredById: true,
         referredAt: true,
+        createdAt: true,
         referredBy: {
           select: {
             id: true,
@@ -384,6 +398,8 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
           }
         : null,
     referredAt: userRow.referredAt ? userRow.referredAt.toISOString() : null,
+    canApplyReferral:
+      !userRow.referredById && isWithinReferralApplyWindow(userRow.createdAt),
     stats: {
       signupsCount: stats.signups_count,
       addedToHomeScreenCount: stats.added_to_home_screen_count,

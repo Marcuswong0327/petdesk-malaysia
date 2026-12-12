@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 const mockVerifyIdToken = vi.fn()
+const mockSendEachForMulticast = vi.fn()
 const mockInitializeApp = vi.fn(() => ({ name: '[DEFAULT]' }))
 const mockCert = vi.fn((cfg: unknown) => ({ cert: cfg }))
 const mockGetApps = vi.fn(() => [])
@@ -14,6 +15,12 @@ vi.mock('firebase-admin/app', () => ({
 vi.mock('firebase-admin/auth', () => ({
   getAuth: () => ({
     verifyIdToken: (...args: unknown[]) => mockVerifyIdToken(...args),
+  }),
+}))
+
+vi.mock('firebase-admin/messaging', () => ({
+  getMessaging: () => ({
+    sendEachForMulticast: (...args: unknown[]) => mockSendEachForMulticast(...args),
   }),
 }))
 
@@ -91,5 +98,82 @@ describe('firebaseAdmin', () => {
       displayName: 'bob',
       avatarUrl: null,
     })
+  })
+
+  it('omits webpush.fcmOptions when WEB_ORIGIN is non-HTTPS and sets full HTTPS link when HTTPS', async () => {
+    process.env.FIREBASE_PROJECT_ID = 'petdesk-86cc2'
+    process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk@petdesk-86cc2.iam.gserviceaccount.com'
+    process.env.FIREBASE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\\nREALKEY\\n-----END PRIVATE KEY-----\\n'
+    process.env.WEB_ORIGIN = 'http://localhost:5173'
+
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 1,
+      failureCount: 0,
+      responses: [{ success: true }],
+    })
+
+    const mod = await import('./firebaseAdmin.js')
+    await mod.sendMulticastPush(['token-1'], {
+      title: 'Heartworm Chew - Milo',
+      body: 'Give after dinner - Milo',
+      targetUrl: '/calendar',
+      type: 'REMINDER_DUE',
+      notificationId: 'notif-1',
+    })
+
+    const firstCallArg = mockSendEachForMulticast.mock.calls[0]?.[0] as {
+      data?: Record<string, string>
+      webpush?: { fcmOptions?: { link?: string } }
+    }
+    expect(firstCallArg.data?.url).toBe('/calendar')
+    expect(firstCallArg.webpush?.fcmOptions).toBeUndefined()
+
+    process.env.WEB_ORIGIN = 'https://petdesk.my'
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 1,
+      failureCount: 0,
+      responses: [{ success: true }],
+    })
+
+    await mod.sendMulticastPush(['token-1'], {
+      title: 'Heartworm Chew - Milo',
+      body: 'Give after dinner - Milo',
+      targetUrl: '/calendar',
+      type: 'REMINDER_DUE',
+      notificationId: 'notif-2',
+    })
+
+    const secondCallArg = mockSendEachForMulticast.mock.calls[1]?.[0] as {
+      webpush?: { fcmOptions?: { link?: string } }
+    }
+    expect(secondCallArg.webpush?.fcmOptions?.link).toBe('https://petdesk.my/calendar')
+  })
+
+  it('does not mark tokens as invalid when FCM returns messaging/invalid-argument', async () => {
+    process.env.FIREBASE_PROJECT_ID = 'petdesk-86cc2'
+    process.env.FIREBASE_CLIENT_EMAIL = 'firebase-adminsdk@petdesk-86cc2.iam.gserviceaccount.com'
+    process.env.FIREBASE_PRIVATE_KEY = '-----BEGIN PRIVATE KEY-----\\nREALKEY\\n-----END PRIVATE KEY-----\\n'
+
+    mockSendEachForMulticast.mockResolvedValueOnce({
+      successCount: 0,
+      failureCount: 2,
+      responses: [
+        { success: false, error: { code: 'messaging/invalid-argument', message: 'bad link' } },
+        {
+          success: false,
+          error: { code: 'messaging/registration-token-not-registered', message: 'gone' },
+        },
+      ],
+    })
+
+    const mod = await import('./firebaseAdmin.js')
+    const result = await mod.sendMulticastPush(['valid-token', 'stale-token'], {
+      title: 'Reminder',
+      body: 'Due now',
+      targetUrl: '/calendar',
+      type: 'REMINDER_DUE',
+    })
+
+    expect(result.invalidTokens).toEqual(['stale-token'])
   })
 })

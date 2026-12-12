@@ -8,6 +8,7 @@ import { QuickActionProvider } from './contexts/QuickActionContext'
 import { NotificationProvider } from './contexts/NotificationContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { UploadQueueProvider } from './contexts/UploadQueueContext'
+import { AppErrorBoundary } from './components/Common/AppErrorBoundary'
 import App from './App'
 import './index.css'
 
@@ -31,7 +32,9 @@ createRoot(document.getElementById('root')!).render(
               <UploadQueueProvider>
                 <NotificationProvider>
                   <QuickActionProvider>
-                    <App />
+                    <AppErrorBoundary>
+                      <App />
+                    </AppErrorBoundary>
                   </QuickActionProvider>
                 </NotificationProvider>
               </UploadQueueProvider>

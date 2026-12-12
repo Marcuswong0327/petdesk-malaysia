@@ -13,6 +13,7 @@ import {
   isValidTargetUrl,
   parseAdminEmails,
   resolveCommentNotificationTargets,
+  resolveWebpushLink,
   sanitizeTargetUrl,
   truncateSnippet,
 } from './notificationRules.js'
@@ -141,8 +142,21 @@ describe('notificationRules', () => {
 
     expect(isInvalidFcmErrorCode('messaging/registration-token-not-registered')).toBe(true)
     expect(isInvalidFcmErrorCode('messaging/invalid-registration-token')).toBe(true)
+    expect(isInvalidFcmErrorCode('messaging/invalid-argument')).toBe(false)
     expect(isInvalidFcmErrorCode('messaging/internal-error')).toBe(false)
     expect(isInvalidFcmErrorCode(undefined)).toBe(false)
+  })
+
+  it('resolves webpush fcmOptions.link to a valid HTTPS URL or omits it when non-HTTPS', () => {
+    expect(resolveWebpushLink('/calendar', 'https://petdesk.my')).toBe('https://petdesk.my/calendar')
+    expect(resolveWebpushLink('/posts/p1?ref=push', 'http://localhost:5173, https://petdesk.my/')).toBe(
+      'https://petdesk.my/posts/p1?ref=push',
+    )
+    expect(resolveWebpushLink('/calendar', 'http://localhost:5173')).toBeUndefined()
+    expect(resolveWebpushLink('/calendar', undefined)).toBeUndefined()
+    expect(resolveWebpushLink('https://partner.example/deal', 'http://localhost:5173')).toBe(
+      'https://partner.example/deal',
+    )
   })
 
   it('computes inactive audience cutoffs accurately', () => {

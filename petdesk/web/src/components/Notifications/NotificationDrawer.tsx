@@ -184,7 +184,8 @@ export function NotificationDrawer() {
     if (!item.readAt) {
       markReadMutation.mutate(item.id)
     }
-    requestClose()
+    setClosing(false)
+    closeDrawer()
     if (/^https:\/\//i.test(item.targetUrl)) {
       window.open(item.targetUrl, '_blank', 'noopener,noreferrer')
       return

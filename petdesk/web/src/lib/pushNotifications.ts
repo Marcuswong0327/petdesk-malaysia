@@ -175,6 +175,40 @@ export async function enableWebPushNotifications(): Promise<EnableWebPushResult>
   }
 }
 
+export async function syncExistingPushToken(): Promise<{
+  token: string
+  platform: 'web-ios' | 'web-android' | 'web-desktop' | 'web'
+} | null> {
+  if (getBrowserNotificationPermission() !== 'granted' || !isWebPushConfigReady()) {
+    return null
+  }
+  const env = probeCurrentBrowserEnvironment()
+  if (env === 'ios-safari-browser' || env === 'unsupported') {
+    return null
+  }
+  try {
+    const swReg = await registerPetDeskServiceWorker()
+    if (!swReg) return null
+    const supported = await isSupported()
+    const app = getFirebaseAppInstance()
+    if (!supported || !app) return null
+    const messaging = getMessaging(app)
+    const token = await getToken(messaging, {
+      vapidKey: FIREBASE_VAPID_KEY,
+      serviceWorkerRegistration: swReg,
+    })
+    if (!token) return null
+    try {
+      localStorage.setItem(STORED_FCM_TOKEN_KEY, token)
+    } catch {
+      // Ignore storage errors
+    }
+    return { token, platform: mapEnvironmentToPlatformTag(env) }
+  } catch {
+    return null
+  }
+}
+
 export async function subscribeForegroundPush(
   onReceive: (msg: ForegroundPushMessage) => void,
 ): Promise<() => void> {

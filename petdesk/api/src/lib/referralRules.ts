@@ -14,6 +14,21 @@ export type PushPermissionState = (typeof PUSH_PERMISSION_STATES)[number]
 
 const REFERRAL_CODE_REGEX = /^[A-Z0-9]{3,24}$/
 
+export const REFERRAL_APPLY_WINDOW_HOURS = 24
+export const REFERRAL_APPLY_WINDOW_MS = REFERRAL_APPLY_WINDOW_HOURS * 60 * 60 * 1000
+
+/**
+ * Returns true if the account is still within the new-account grace window
+ * for manually applying a referral code after initial sign-up.
+ */
+export function isWithinReferralApplyWindow(
+  accountCreatedAt: Date,
+  now: Date = new Date(),
+  windowMs: number = REFERRAL_APPLY_WINDOW_MS,
+): boolean {
+  return now.getTime() - accountCreatedAt.getTime() <= windowMs
+}
+
 export function normalizeReferralCode(raw: string | null | undefined): string {
   if (!raw) return ''
   return raw.replace(/\s+/g, '').trim().toUpperCase()

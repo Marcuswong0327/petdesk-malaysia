@@ -8,6 +8,27 @@ self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim())
 })
 
+function sanitizeInternalUrl(rawUrl) {
+  if (typeof rawUrl !== 'string') return '/feed'
+  const trimmed = rawUrl.trim()
+  if (!trimmed) return '/feed'
+  if (trimmed.startsWith('/') && !trimmed.startsWith('//')) {
+    return trimmed
+  }
+  try {
+    const parsed = new URL(trimmed)
+    if (parsed.origin === self.location.origin) {
+      return `${parsed.pathname}${parsed.search}${parsed.hash}` || '/feed'
+    }
+    if (parsed.protocol === 'https:') {
+      return parsed.href
+    }
+  } catch {
+    // Fall back to /feed
+  }
+  return '/feed'
+}
+
 function parsePushPayload(event) {
   if (!event.data) {
     return {
@@ -26,7 +47,7 @@ function parsePushPayload(event) {
     return {
       title: notif.title || data.title || 'PetDesk',
       body: notif.body || data.body || 'Tap to open PetDesk.',
-      url: data.url || fcmLink || '/feed',
+      url: sanitizeInternalUrl(data.url || fcmLink || '/feed'),
       type: data.type || 'NEWS',
       notificationId: data.notificationId || undefined,
       image: notif.image || data.imageUrl || undefined,
@@ -65,7 +86,43 @@ self.addEventListener('push', (event) => {
 
   event.waitUntil(
     (async () => {
-      await self.registration.showNotification(payload.title, options)
+      const clientList = await self.clients.matchAll({
+        type: 'window',
+        includeUncontrolled: true,
+      })
+
+      const sameOriginClients = clientList.filter((client) =>
+        client.url.startsWith(self.location.origin),
+      )
+      const focusedClients = sameOriginClients.filter(
+        (client) => client.visibilityState === 'visible' && client.focused,
+      )
+
+      // Forward push payload to active in-app windows so foreground toast & badge update immediately
+      for (const client of sameOriginClients) {
+        if (client.visibilityState === 'visible') {
+          try {
+            client.postMessage({
+              type: 'PETDESK_PUSH_RECEIVED',
+              payload: {
+                title: payload.title,
+                body: payload.body,
+                url: payload.url,
+                type: payload.type,
+                notificationId: payload.notificationId,
+              },
+            })
+          } catch {
+            // Ignore postMessage failures on closing windows
+          }
+        }
+      }
+
+      // Show OS/lock-screen notification when no PetDesk window is actively focused
+      if (focusedClients.length === 0) {
+        await self.registration.showNotification(payload.title, options)
+      }
+
       if (
         typeof self.navigator !== 'undefined' &&
         typeof self.navigator.setAppBadge === 'function' &&
@@ -84,9 +141,9 @@ self.addEventListener('push', (event) => {
 
 self.addEventListener('notificationclick', (event) => {
   event.notification.close()
-  const rawUrl = (event.notification.data && event.notification.data.url) || '/feed'
-  const isExternal = /^https:\/\//i.test(rawUrl)
-  const targetHref = isExternal ? rawUrl : new URL(rawUrl, self.location.origin).href
+  const safeUrl = sanitizeInternalUrl(event.notification.data && event.notification.data.url)
+  const isExternal = /^https:\/\//i.test(safeUrl)
+  const targetHref = isExternal ? safeUrl : new URL(safeUrl, self.location.origin).href
 
   event.waitUntil(
     (async () => {
@@ -100,16 +157,39 @@ self.addEventListener('notificationclick', (event) => {
         includeUncontrolled: true,
       })
 
-      for (const client of clientList) {
-        if (client.url.startsWith(self.location.origin) && 'focus' in client) {
-          if ('navigate' in client) {
+      const sameOriginClients = clientList.filter(
+        (client) => client.url.startsWith(self.location.origin) && 'focus' in client,
+      )
+
+      if (sameOriginClients.length > 0) {
+        // Prefer an already visible/focused window; focus FIRST before messaging to avoid
+        // iOS/Android standalone PWA WebView black-screen freezes caused by client.navigate()
+        const targetClient =
+          sameOriginClients.find((c) => c.focused) ||
+          sameOriginClients.find((c) => c.visibilityState === 'visible') ||
+          sameOriginClients[0]
+
+        try {
+          await targetClient.focus()
+        } catch {
+          // Ignore focus errors if OS already foregrounded the window
+        }
+
+        try {
+          targetClient.postMessage({
+            type: 'PETDESK_NAVIGATE',
+            url: safeUrl,
+          })
+          return
+        } catch {
+          // Fallback to client.navigate only if postMessage fails and URL actually differs
+          if ('navigate' in targetClient && targetClient.url !== targetHref) {
             try {
-              await client.navigate(targetHref)
+              await targetClient.navigate(targetHref)
             } catch {
-              // Fallback to focus only
+              // Keep focused window alive
             }
           }
-          await client.focus()
           return
         }
       }

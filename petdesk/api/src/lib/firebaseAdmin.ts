@@ -1,7 +1,7 @@
 import { cert, getApps, initializeApp, type App } from 'firebase-admin/app'
 import { getAuth } from 'firebase-admin/auth'
 import { getMessaging } from 'firebase-admin/messaging'
-import { chunkArray, isInvalidFcmErrorCode } from './notificationRules.js'
+import { chunkArray, isInvalidFcmErrorCode, resolveWebpushLink } from './notificationRules.js'
 
 export interface VerifiedIdentity {
   firebaseUid: string
@@ -127,6 +127,8 @@ export async function sendMulticastPush(
     ...(payload.unreadCount !== undefined ? { unreadCount: String(payload.unreadCount) } : {}),
   }
 
+  const webpushLink = resolveWebpushLink(payload.targetUrl, process.env.WEB_ORIGIN)
+
   for (const batch of batches) {
     attempted += batch.length
     try {
@@ -150,9 +152,7 @@ export async function sendMulticastPush(
             ...(payload.imageUrl ? { image: payload.imageUrl } : {}),
             tag: payload.notificationId ?? `petdesk-${payload.type.toLowerCase()}`,
           },
-          fcmOptions: {
-            link: payload.targetUrl,
-          },
+          ...(webpushLink ? { fcmOptions: { link: webpushLink } } : {}),
         },
       })
 
@@ -160,9 +160,17 @@ export async function sendMulticastPush(
       failed += response.failureCount
 
       response.responses.forEach((resItem, idx) => {
-        if (!resItem.success && isInvalidFcmErrorCode(resItem.error?.code)) {
-          const badToken = batch[idx]
-          if (badToken) invalidTokens.push(badToken)
+        if (!resItem.success) {
+          if (isInvalidFcmErrorCode(resItem.error?.code)) {
+            const badToken = batch[idx]
+            if (badToken) invalidTokens.push(badToken)
+          } else if (process.env.NODE_ENV !== 'test') {
+            console.warn(
+              '[petdesk-api] FCM token delivery failed:',
+              resItem.error?.code ?? 'unknown',
+              resItem.error?.message ?? '',
+            )
+          }
         }
       })
     } catch (err) {

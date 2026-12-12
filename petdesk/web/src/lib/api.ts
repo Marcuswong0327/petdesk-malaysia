@@ -199,6 +199,7 @@ export interface MyReferralSummary {
   referralCode: string | null
   referredBy: ReferrerSummary | null
   referredAt: string | null
+  canApplyReferral: boolean
   stats: {
     signupsCount: number
     addedToHomeScreenCount: number

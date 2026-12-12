@@ -455,7 +455,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
           {/* Section 2: Enter Someone Else's Referral Code */}
           <div className="border-t border-[var(--color-divider)] pt-4">
             {data?.referredBy ? (
-              <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800">
+              <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
                   Referred by{' '}
@@ -463,7 +463,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   <span className="font-extrabold">{data.referredBy.referralCode}</span>)
                 </span>
               </div>
-            ) : (
+            ) : data?.canApplyReferral ? (
               <form onSubmit={handleApplySubmit} className="space-y-2">
                 <label
                   htmlFor="referral-code-input"
@@ -493,16 +493,20 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   </button>
                 </div>
                 {applyError && (
-                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
+                  <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600 dark:bg-red-500/15 dark:text-red-300">
                     {applyError}
                   </p>
                 )}
                 {applySuccess && (
-                  <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800">
+                  <p className="rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
                     {applySuccess}
                   </p>
                 )}
               </form>
+            ) : (
+              <p className="rounded-xl bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-text-muted)]">
+                Referral codes can only be applied to new accounts within 24 hours of sign-up.
+              </p>
             )}
           </div>
         </div>

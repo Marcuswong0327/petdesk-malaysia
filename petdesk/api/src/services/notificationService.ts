@@ -469,16 +469,28 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
 
   if (claimedNotifications.created.length > 0) {
     const userIds = Array.from(new Set(claimedNotifications.created.map((n) => n.userId)))
-    const devices = await prisma.pushDevice.findMany({
-      where: { userId: { in: userIds } },
-      select: { userId: true, token: true },
-    })
+    const [devices, unreadGroups] = await Promise.all([
+      prisma.pushDevice.findMany({
+        where: { userId: { in: userIds } },
+        select: { userId: true, token: true },
+      }),
+      prisma.notification.groupBy({
+        by: ['userId'],
+        where: { userId: { in: userIds }, readAt: null },
+        _count: { _all: true },
+      }),
+    ])
 
     const tokensByUser = new Map<string, string[]>()
     for (const d of devices) {
       const list = tokensByUser.get(d.userId) ?? []
       list.push(d.token)
       tokensByUser.set(d.userId, list)
+    }
+
+    const unreadByUser = new Map<string, number>()
+    for (const g of unreadGroups) {
+      unreadByUser.set(g.userId, g._count._all)
     }
 
     for (const notif of claimedNotifications.created) {
@@ -490,6 +502,7 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
         targetUrl: notif.targetUrl,
         type: notif.type,
         notificationId: notif.id,
+        unreadCount: unreadByUser.get(notif.userId),
       })
       pushAttemptedCount += pushRes.attempted
       pushSentCount += pushRes.sent
@@ -530,6 +543,7 @@ export function startReminderScheduler(intervalMs: number): () => void {
     }
   }
 
+  void tick()
   const timer = setInterval(() => {
     void tick()
   }, intervalMs)
