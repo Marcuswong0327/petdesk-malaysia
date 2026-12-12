@@ -95,13 +95,13 @@ describe('Community API Integration (Postgres 16)', () => {
       .post(`/api/posts/${post2Id}/like`)
       .set(devAuthHeaders(USER_B))
       .expect(200)
-    expect(like1.body).toEqual({ likeCount: 1, isLiked: true })
+    expect(like1.body).toEqual({ likeCount: 1, isLiked: true, starterPointsAwarded: 15 })
 
     const likeDuplicate = await request(app)
       .post(`/api/posts/${post2Id}/like`)
       .set(devAuthHeaders(USER_B))
       .expect(200)
-    expect(likeDuplicate.body).toEqual({ likeCount: 1, isLiked: true })
+    expect(likeDuplicate.body).toEqual({ likeCount: 1, isLiked: true, starterPointsAwarded: 0 })
 
     const star1 = await request(app)
       .post(`/api/posts/${post2Id}/star`)

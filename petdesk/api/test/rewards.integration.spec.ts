@@ -214,7 +214,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .post('/api/reminders')
       .set(devAuthHeaders(HOST))
       .send({
-        category: 'VACCINE',
+        category: 'vaccine',
         title: 'Annual booster',
         scheduleType: 'ONE_OFF',
         dueAt: new Date(Date.now() + 86_400_000).toISOString(),
