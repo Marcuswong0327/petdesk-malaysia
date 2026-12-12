@@ -27,6 +27,7 @@ import {
   type RewardCategory,
 } from '../lib/api'
 import { AppShell } from '../components/Layout/AppShell'
+import { RewardItemVisual } from '../components/Rewards/RewardItemVisual'
 
 function FraudBadge({
   flag,
@@ -277,16 +278,26 @@ function CatalogItemEditor({
       className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-4"
     >
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div>
-          <div className="flex items-center gap-2">
-            <h3 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-              {item.title}
-            </h3>
-            <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
-              {item.category}
-            </span>
+        <div className="flex items-start gap-3 min-w-0">
+          <div className="shrink-0">
+            <RewardItemVisual
+              slug={item.slug}
+              title={item.title}
+              imageUrl={item.imageUrl}
+              size="thumb"
+            />
           </div>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{item.description}</p>
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h3 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
+                {item.title}
+              </h3>
+              <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+                {item.category}
+              </span>
+            </div>
+            <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">{item.description}</p>
+          </div>
         </div>
 
         <label className="inline-flex items-center gap-1.5 text-xs font-bold text-[var(--color-text)] cursor-pointer">

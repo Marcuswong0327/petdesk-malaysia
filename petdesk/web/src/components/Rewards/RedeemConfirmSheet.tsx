@@ -12,6 +12,7 @@ import {
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type RewardCatalogItem, type UserRedemptionItem } from '../../lib/api'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { RewardItemVisual } from './RewardItemVisual'
 
 interface RedeemConfirmSheetProps {
   item: RewardCatalogItem | null
@@ -141,6 +142,13 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
             </div>
           ) : (
             <>
+              <RewardItemVisual
+                slug={item.slug}
+                title={item.title}
+                imageUrl={item.imageUrl}
+                size="sheet"
+              />
+
               <p className="text-xs leading-relaxed text-[var(--color-text-soft)]">
                 {item.description}
               </p>
