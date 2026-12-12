@@ -14,6 +14,7 @@ import { createAndPushNotifications } from '../services/notificationService.js'
 import { runPostResponseTask } from '../lib/backgroundTasks.js'
 import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRules.js'
 import { recordUserClientStatus } from '../services/referralService.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const clientStatusSchema = z.object({
   isStandalone: z.boolean().optional(),
@@ -93,7 +94,8 @@ usersRouter.post('/me/client-status', requireAuth, async (req: AuthedRequest, re
       throw new HttpError(400, 'Invalid client status payload', 'VALIDATION_ERROR')
     }
     const status = await recordUserClientStatus(req.user!.id, parsed.data)
-    res.json({ status })
+    const rewards = await syncUserStarterAndReferralRewards(req.user!.id)
+    res.json({ status, starterPointsAwarded: rewards.starterPointsAwarded })
   } catch (err) {
     next(err)
   }

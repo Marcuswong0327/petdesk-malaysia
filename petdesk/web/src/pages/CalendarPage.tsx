@@ -20,6 +20,7 @@ import {
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type CareLogItem, type ReminderItem } from '../lib/api'
+import { notifyRewardEarned } from '../lib/rewardToast'
 import { sharedToggleQueue } from '../lib/latestIntentQueue'
 import {
   removeCareLogFromCalendarCaches,
@@ -105,6 +106,11 @@ export function CalendarPage() {
           if (res.nextReminder) {
             upsertReminderInCalendarCaches(queryClient, res.nextReminder)
           }
+          notifyRewardEarned({
+            reward: res.rewardEarned,
+            showToast,
+            queryClient,
+          })
         },
         onError: (_err, _state, snap) => {
           restoreQueryCaches(queryClient, snap)

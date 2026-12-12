@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom'
-import { BellPlus, PenSquare } from 'lucide-react'
+import { BellPlus, Flame, Gift, PenSquare } from 'lucide-react'
 import type { UserProfile } from '../../lib/api'
 import { getGreeting } from '../../lib/time'
 import { Avatar } from '../Common/Avatar'
@@ -13,10 +13,12 @@ interface DashboardCardProps {
 export function DashboardCard({ user, onOpenCompose, onOpenReminder }: DashboardCardProps) {
   const firstName = user.displayName.split(/\s+/)[0] || user.displayName
   const greeting = getGreeting()
+  const points = user.pointsBalance ?? 0
+  const streak = user.currentStreak ?? 0
 
   return (
     <section className="petdesk-card p-5">
-      <div className="flex items-center justify-between gap-3">
+      <div className="flex items-start justify-between gap-2.5">
         <div className="flex items-center gap-3.5 min-w-0">
           <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
           <div className="min-w-0">
@@ -31,6 +33,18 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
             </p>
           </div>
         </div>
+
+        <Link
+          to="/rewards"
+          aria-label="Open PetDesk Rewards"
+          className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 border border-orange-200 bg-gradient-to-r from-[#FFF6EB] to-[#FFEDD8] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] shadow-2xs hover:border-[var(--color-primary)]"
+        >
+          <Gift className="h-3.5 w-3.5 shrink-0" />
+          <span>{points} pts</span>
+          <span className="text-orange-300">·</span>
+          <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <span>{streak}d</span>
+        </Link>
       </div>
 
       {/* Compact Personal Stats */}

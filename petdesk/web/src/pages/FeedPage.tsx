@@ -10,6 +10,7 @@ import { shouldAutoPollFeed } from '../lib/pullToRefresh'
 import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
+import { StarterQuestsBanner } from '../components/Feed/StarterQuestsBanner'
 import { PostCard } from '../components/Feed/PostCard'
 import { CreatePostModal } from '../components/Post/CreatePostModal'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
@@ -145,6 +146,9 @@ export function FeedPage() {
           />
         </div>
       )}
+
+      {/* Visible Starter Quests & Rewards Guidance Banner */}
+      {user && <StarterQuestsBanner />}
 
       {/* Feed Filter Pills (Brand Mint Teal #66C5BD active pill) */}
       <div className="mb-4 flex items-center gap-2.5">

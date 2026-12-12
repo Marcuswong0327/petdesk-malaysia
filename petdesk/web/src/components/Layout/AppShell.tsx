@@ -143,6 +143,33 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             </NavLink>
 
             <NavLink
+              to="/rewards"
+              className={({ isActive }) =>
+                `${NAV_LINK_BASE} ${
+                  isActive
+                    ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                    : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Gift
+                    className={`h-5 w-5 shrink-0 ${
+                      isActive ? 'motion-pop text-[var(--color-primary)]' : ''
+                    }`}
+                  />
+                  <span className="flex-1">Rewards</span>
+                  {(user?.pointsBalance ?? 0) > 0 && (
+                    <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--color-primary)]">
+                      {user?.pointsBalance} pts
+                    </span>
+                  )}
+                </>
+              )}
+            </NavLink>
+
+            <NavLink
               to="/profile"
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
@@ -215,6 +242,19 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 >
                   <Gift className="h-5 w-5 shrink-0" />
                   Referrals
+                </NavLink>
+                <NavLink
+                  to="/admin/rewards"
+                  className={({ isActive }) =>
+                    `${NAV_LINK_BASE} ${
+                      isActive
+                        ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                    }`
+                  }
+                >
+                  <Gift className="h-5 w-5 shrink-0" />
+                  Rewards Admin
                 </NavLink>
               </>
             )}

@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js'
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
 import { HttpError } from '../lib/errors.js'
 import { parseCalendarDateInput } from '../lib/galleryRules.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const createPetSchema = z.object({
   name: z.string().trim().min(1, 'Pet name is required').max(60),
@@ -92,8 +93,11 @@ petsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
       select: PET_SELECT,
     })
 
+    const rewards = await syncUserStarterAndReferralRewards(req.user!.id)
+
     res.status(201).json({
       pet: serializePet(created),
+      starterPointsAwarded: rewards.starterPointsAwarded,
     })
   } catch (err) {
     next(err)

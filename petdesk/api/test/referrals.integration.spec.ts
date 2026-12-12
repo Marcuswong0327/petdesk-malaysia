@@ -52,7 +52,7 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     await prisma.$disconnect()
   })
 
-  it('mints unique sequential codes, enforces referral guards, computes live 3-action qualification, and serves admin stats & CSV', async () => {
+  it('mints unique sequential codes, enforces referral guards, computes live 5-action qualification, and serves admin stats & CSV', async () => {
     // 1. Sync admin and promoter
     await request(app).post('/api/auth/sync').set(adminHeaders()).expect(200)
     const promoterSync = await request(app)
@@ -157,7 +157,7 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     expect(friendABefore.postedPhotoWithCaption).toBe(false)
     expect(friendABefore.isQualified).toBe(false)
 
-    // Now Friend A posts a pet photo + caption -> becomes QUALIFIED (even without push notifications!)
+    // Now Friend A posts a pet photo + caption -> still needs Notifications ON and Like 1 Post
     const photoPost = await request(app)
       .post('/api/posts')
       .set(devAuthHeaders(FRIEND_A))
@@ -168,35 +168,7 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
       .expect(201)
     const photoPostId: string = photoPost.body.post.id
 
-    // Admin overview reflects 2 signups, 1 Home Screen, 1 Qualified
-    const adminOverview = await request(app)
-      .get(`/api/admin/referrals?q=${encodeURIComponent(promoterCode)}`)
-      .set(adminHeaders())
-      .expect(200)
-    expect(adminOverview.body.items).toHaveLength(1)
-    const row = adminOverview.body.items[0]
-    expect(row.referralCode).toBe(promoterCode)
-    expect(row.signupsCount).toBe(2)
-    expect(row.addedToHomeScreenCount).toBe(1)
-    expect(row.createdPetCount).toBe(1)
-    expect(row.postedPhotoWithCaptionCount).toBe(1)
-    expect(row.notificationsOnCount).toBe(0)
-    expect(row.qualifiedCount).toBe(1)
-
-    // CSV export succeeds for admin & rejects non-admin
-    await request(app)
-      .get('/api/admin/referrals/export.csv')
-      .set(devAuthHeaders(PROMOTER))
-      .expect(403)
-
-    const csvRes = await request(app)
-      .get(`/api/admin/referrals/export.csv?q=${encodeURIComponent(promoterCode)}`)
-      .set(adminHeaders())
-      .expect(200)
-    expect(csvRes.headers['content-type']).toContain('text/csv')
-    expect(csvRes.text).toContain(promoterCode)
-
-    // Promoter's private "My Referred Users" tracker shows only their own referred users (no emails exposed)
+    // Not yet qualified before notifications + post like
     const myUsersBeforePush = await request(app)
       .get('/api/referrals/me/users')
       .set(devAuthHeaders(PROMOTER))
@@ -214,10 +186,12 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     expect(myFriendA.createdPet).toBe(true)
     expect(myFriendA.postedPhotoWithCaption).toBe(true)
     expect(myFriendA.notificationsOn).toBe(false)
-    expect(myFriendA.isQualified).toBe(true)
+    expect(myFriendA.likedPost).toBe(false)
+    expect(myFriendA.isQualified).toBe(false)
     expect(myFriendB).toBeDefined()
     expect(myFriendB.addedToHomeScreen).toBe(false)
     expect(myFriendB.notificationsOn).toBe(false)
+    expect(myFriendB.likedPost).toBe(false)
     expect(myFriendB.isQualified).toBe(false)
 
     // Strict isolation: another user cannot see Promoter's referred users
@@ -227,7 +201,7 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
       .expect(200)
     expect(friendAOwnReferrals.body.users).toEqual([])
 
-    // Registering a push device for Friend A flips notificationsOn -> true in Promoter's self-tracker
+    // Register push device AND like a post for Friend A -> completes all 5 steps and becomes QUALIFIED!
     await request(app)
       .post('/api/notifications/devices')
       .set(devAuthHeaders(FRIEND_A))
@@ -237,15 +211,52 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
       })
       .expect(201)
 
-    const [mySummaryAfterPush, myUsersAfterPush] = await Promise.all([
+    await request(app)
+      .post(`/api/posts/${photoPostId}/like`)
+      .set(devAuthHeaders(FRIEND_A))
+      .expect(200)
+
+    // Admin overview reflects 2 signups, 1 Home Screen, 1 Notifications, 1 Liked Post, 1 Qualified
+    const adminOverview = await request(app)
+      .get(`/api/admin/referrals?q=${encodeURIComponent(promoterCode)}`)
+      .set(adminHeaders())
+      .expect(200)
+    expect(adminOverview.body.items).toHaveLength(1)
+    const row = adminOverview.body.items[0]
+    expect(row.referralCode).toBe(promoterCode)
+    expect(row.signupsCount).toBe(2)
+    expect(row.addedToHomeScreenCount).toBe(1)
+    expect(row.createdPetCount).toBe(1)
+    expect(row.postedPhotoWithCaptionCount).toBe(1)
+    expect(row.notificationsOnCount).toBe(1)
+    expect(row.likedPostCount).toBe(1)
+    expect(row.qualifiedCount).toBe(1)
+
+    // CSV export succeeds for admin & rejects non-admin
+    await request(app)
+      .get('/api/admin/referrals/export.csv')
+      .set(devAuthHeaders(PROMOTER))
+      .expect(403)
+
+    const csvRes = await request(app)
+      .get(`/api/admin/referrals/export.csv?q=${encodeURIComponent(promoterCode)}`)
+      .set(adminHeaders())
+      .expect(200)
+    expect(csvRes.headers['content-type']).toContain('text/csv')
+    expect(csvRes.text).toContain(promoterCode)
+
+    const [mySummaryAfterAll5, myUsersAfterAll5] = await Promise.all([
       request(app).get('/api/referrals/me').set(devAuthHeaders(PROMOTER)).expect(200),
       request(app).get('/api/referrals/me/users').set(devAuthHeaders(PROMOTER)).expect(200),
     ])
-    expect(mySummaryAfterPush.body.stats.notificationsOnCount).toBe(1)
-    const myFriendAAfterPush = myUsersAfterPush.body.users.find(
+    expect(mySummaryAfterAll5.body.stats.notificationsOnCount).toBe(1)
+    expect(mySummaryAfterAll5.body.stats.qualifiedCount).toBe(1)
+    const myFriendAAfterAll5 = myUsersAfterAll5.body.users.find(
       (u: { displayName: string }) => u.displayName === 'Daniel Lim',
     )
-    expect(myFriendAAfterPush.notificationsOn).toBe(true)
+    expect(myFriendAAfterAll5.notificationsOn).toBe(true)
+    expect(myFriendAAfterAll5.likedPost).toBe(true)
+    expect(myFriendAAfterAll5.isQualified).toBe(true)
 
     // Soft-deleting the photo post dynamically disqualifies Friend A (prevents post-and-delete gaming)
     await request(app)
