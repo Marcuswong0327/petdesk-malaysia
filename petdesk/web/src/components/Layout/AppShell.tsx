@@ -394,7 +394,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
       {/* Live foreground FCM toast */}
       {foregroundToast && (
-        <div className="motion-dropdown-enter fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-white p-3.5 shadow-xl sm:left-auto">
+        <div className="motion-dropdown-enter fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 shadow-xl sm:left-auto">
           <div className="flex items-start gap-3">
             <img
               src="/icons/icon-192.png"

@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import {
   AlertCircle,
@@ -42,6 +42,7 @@ import {
 import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
 import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../components/Icons/PetEmoji'
 import { useQuickAction } from '../contexts/QuickActionContext'
+import { useNotifications } from '../contexts/NotificationContext'
 import { useUploadQueue } from '../contexts/UploadQueueContext'
 import { useToast } from '../contexts/ToastContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
@@ -52,6 +53,7 @@ const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 export function CalendarPage() {
   const queryClient = useQueryClient()
   const { pets, selectedPetId, setSelectedPetId, openSheet } = useQuickAction()
+  const { permissionState, openSetupSheet } = useNotifications()
   const { retryUpload, dismissUpload } = useUploadQueue()
   const { showToast } = useToast()
 
@@ -62,10 +64,6 @@ export function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date())
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   useBodyScrollLock(Boolean(lightboxUrl))
-  const [notifPermission, setNotifPermission] = useState<NotificationPermission | 'unsupported'>(
-    () => (typeof window !== 'undefined' && 'Notification' in window ? Notification.permission : 'unsupported'),
-  )
-  const notifiedIdsRef = useRef<Set<string>>(new Set())
 
   const visibleDays =
     viewMode === 'week' ? getWeekDays(selectedDate) : getMonthGridDays(selectedDate)
@@ -182,37 +180,8 @@ export function CalendarPage() {
   const selectedLogs = logsByDay.get(selectedKey) ?? []
   const hasAnythingForDay = selectedReminders.length > 0 || selectedLogs.length > 0
 
-  // Due today (pending) reminders for notification banner & browser Notification API
+  // Due today (pending) reminders for in-page notification banner
   const dueTodayPending = (remindersByDay.get(todayKey) ?? []).filter((r) => !r.completedAt)
-
-  // External browser Notification API sync (AGENTS.md Section 4.6)
-  useEffect(() => {
-    if (notifPermission !== 'granted' || typeof window === 'undefined' || !('Notification' in window)) {
-      return
-    }
-    const nowMs = Date.now()
-    for (const r of dueTodayPending) {
-      if (notifiedIdsRef.current.has(r.id)) continue
-      if (Date.parse(r.dueAt) <= nowMs) {
-        notifiedIdsRef.current.add(r.id)
-        const cleanTitle = r.title.trim()
-        const cleanNote = r.note?.replace(/\s+/g, ' ').trim() || ''
-        const cleanPet = r.pet?.name?.trim() || ''
-        const notifTitle = cleanPet ? `${cleanTitle} - ${cleanPet}` : cleanTitle
-        const bodyLead = cleanNote || cleanTitle
-        const notifBody = cleanPet ? `${bodyLead} - ${cleanPet}` : bodyLead
-        new Notification(notifTitle, {
-          body: notifBody,
-        })
-      }
-    }
-  }, [dueTodayPending, notifPermission])
-
-  const handleEnableNotifications = async () => {
-    if (typeof window === 'undefined' || !('Notification' in window)) return
-    const result = await Notification.requestPermission()
-    setNotifPermission(result)
-  }
 
   const shiftPeriod = (direction: -1 | 1) => {
     const next = new Date(selectedDate)
@@ -237,11 +206,11 @@ export function CalendarPage() {
             </h1>
 
             <div className="flex items-center gap-2">
-              {notifPermission === 'default' && (
+              {permissionState !== 'granted' && permissionState !== 'unsupported' && (
                 <button
                   type="button"
-                  onClick={() => void handleEnableNotifications()}
-                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-white cursor-pointer"
+                  onClick={openSetupSheet}
+                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
                 >
                   <Bell className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                   Alerts

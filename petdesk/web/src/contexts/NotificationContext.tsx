@@ -5,6 +5,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './AuthContext'
 import { api } from '../lib/api'
@@ -13,6 +14,7 @@ import {
   getBrowserNotificationPermission,
   subscribeForegroundPush,
   syncAppBadge,
+  syncExistingPushToken,
   type EnableWebPushResult,
   type ForegroundPushMessage,
 } from '../lib/pushNotifications'
@@ -66,6 +68,7 @@ const NotificationContext = createContext<NotificationContextValue | null>(null)
 export function NotificationProvider({ children }: { children: ReactNode }) {
   const { user, isAuthenticated } = useAuth()
   const queryClient = useQueryClient()
+  const navigate = useNavigate()
 
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [manualSetupOpen, setManualSetupOpen] = useState(false)
@@ -102,7 +105,7 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     }
   }, [])
 
-  // External FCM foreground push listener (AGENTS.md 4.6)
+  // External FCM & Service Worker message listeners (AGENTS.md 4.6)
   useEffect(() => {
     if (!isAuthenticated) return
     let active = true
@@ -112,6 +115,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (!active) return
       setForegroundToast(msg)
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+      if (msg.type === 'REMINDER_DUE') {
+        void queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      }
     }).then((unsub) => {
       if (active) {
         unsubscribe = unsub
@@ -120,11 +126,68 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
     })
 
+    const handleSwMessage = (event: MessageEvent) => {
+      if (!active || !event.data || typeof event.data !== 'object') return
+      const data = event.data as {
+        type?: string
+        url?: string
+        payload?: ForegroundPushMessage
+      }
+
+      if (data.type === 'PETDESK_PUSH_RECEIVED' && data.payload) {
+        setForegroundToast({
+          title: data.payload.title || 'PetDesk',
+          body: data.payload.body || '',
+          url: data.payload.url || '/feed',
+          type: data.payload.type || 'NEWS',
+        })
+        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
+        if (data.payload.type === 'REMINDER_DUE') {
+          void queryClient.invalidateQueries({ queryKey: ['calendar'] })
+        }
+        return
+      }
+
+      if (data.type === 'PETDESK_NAVIGATE' && typeof data.url === 'string') {
+        const target = data.url.trim()
+        setDrawerOpen(false)
+        setManualSetupOpen(false)
+        if (target.startsWith('/') && !target.startsWith('//')) {
+          navigate(target)
+        } else {
+          navigate('/feed')
+        }
+      }
+    }
+
+    const swContainer = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined
+    swContainer?.addEventListener('message', handleSwMessage)
+
     return () => {
       active = false
       unsubscribe()
+      swContainer?.removeEventListener('message', handleSwMessage)
     }
-  }, [isAuthenticated, queryClient])
+  }, [isAuthenticated, navigate, queryClient])
+
+  // External browser PushManager token sync when permission is already granted (AGENTS.md 4.6)
+  useEffect(() => {
+    if (!isAuthenticated || !user?.id || permissionState !== 'granted') return
+    let active = true
+    void syncExistingPushToken().then((res) => {
+      if (!active || !res) return
+      void api
+        .registerPushDevice({
+          token: res.token,
+          platform: res.platform,
+          userAgent: navigator.userAgent.slice(0, 240),
+        })
+        .catch(() => {})
+    })
+    return () => {
+      active = false
+    }
+  }, [isAuthenticated, permissionState, user?.id])
 
   const unreadQuery = useQuery({
     queryKey: ['notifications', 'unread-count', user?.id ?? null],

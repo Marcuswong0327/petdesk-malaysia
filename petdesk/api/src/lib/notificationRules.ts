@@ -36,7 +36,6 @@ export type PushPlatform = (typeof PUSH_PLATFORMS)[number]
 const INVALID_FCM_ERROR_CODES = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
-  'messaging/invalid-argument',
 ])
 
 export function parseAdminEmails(raw: string | undefined): Set<string> {
@@ -89,6 +88,40 @@ export function isValidTargetUrl(raw: string): boolean {
   } catch {
     return false
   }
+}
+
+/**
+ * FCM Webpush fcmOptions.link strictly requires an HTTPS URL.
+ * Passing a relative path like "/calendar" causes FCM HTTP v1 to reject the entire message
+ * with messaging/invalid-argument. Resolve relative paths against an HTTPS WEB_ORIGIN or omit.
+ */
+export function resolveWebpushLink(
+  targetUrl: string | null | undefined,
+  webOrigin?: string | null,
+): string | undefined {
+  const safe = sanitizeTargetUrl(targetUrl)
+  if (/^https:\/\//i.test(safe)) {
+    return safe
+  }
+  if (!webOrigin) return undefined
+
+  const origins = webOrigin
+    .split(',')
+    .map((o) => o.trim())
+    .filter(Boolean)
+
+  for (const origin of origins) {
+    try {
+      const base = new URL(origin)
+      if (base.protocol === 'https:') {
+        return new URL(safe, base.origin).href
+      }
+    } catch {
+      // Ignore malformed origin entries
+    }
+  }
+
+  return undefined
 }
 
 export function truncateSnippet(text: string | null | undefined, maxLen = 84): string {

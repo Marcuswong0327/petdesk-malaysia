@@ -25,7 +25,7 @@ const envSchema = z.object({
     .string()
     .optional()
     .transform((v) => v !== 'false'),
-  REMINDER_POLL_INTERVAL_MS: z.coerce.number().int().min(10_000).default(60_000),
+  REMINDER_POLL_INTERVAL_MS: z.coerce.number().int().min(10_000).default(15_000),
 })
 
 export type AppEnv = z.infer<typeof envSchema>
