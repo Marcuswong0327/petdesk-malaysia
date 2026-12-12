@@ -7,7 +7,13 @@ import {
   signInWithRedirect,
   signOut,
   type Auth,
+  type User as FirebaseUser,
 } from 'firebase/auth'
+import {
+  isMobileAuthDevice,
+  shouldFallbackToRedirectOnPopupError,
+  shouldPreferRedirectAuth,
+} from './authFlow'
 
 const firebaseConfig: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || undefined,
@@ -59,14 +65,26 @@ export function formatFirebaseAuthError(err: unknown): string {
   }
 }
 
-export async function resolveFirebaseRedirectError(): Promise<string | null> {
+function isCurrentWindowStandalone(): boolean {
+  if (typeof window === 'undefined' || typeof navigator === 'undefined') return false
+  const nav = navigator as Navigator & { standalone?: boolean }
+  return (
+    Boolean(nav.standalone) ||
+    Boolean(window.matchMedia?.('(display-mode: standalone)').matches)
+  )
+}
+
+export async function resolveFirebaseRedirectResult(): Promise<{
+  user: FirebaseUser | null
+  error: string | null
+}> {
   const auth = getFirebaseAuth()
-  if (!auth) return null
+  if (!auth) return { user: null, error: null }
   try {
-    await getRedirectResult(auth)
-    return null
+    const credential = await getRedirectResult(auth)
+    return { user: credential?.user ?? null, error: null }
   } catch (err) {
-    return formatFirebaseAuthError(err)
+    return { user: null, error: formatFirebaseAuthError(err) }
   }
 }
 
@@ -78,13 +96,38 @@ export async function signInWithGoogleOneClick(): Promise<void> {
   const provider = new GoogleAuthProvider()
   provider.setCustomParameters({ prompt: 'select_account' })
 
+  const userAgent = typeof navigator !== 'undefined' ? navigator.userAgent || '' : ''
+  const maxTouchPoints = typeof navigator !== 'undefined' ? navigator.maxTouchPoints ?? 0 : 0
+  const isStandalone = isCurrentWindowStandalone()
+  const isMobile = isMobileAuthDevice(userAgent, maxTouchPoints)
+  const hostname = typeof window !== 'undefined' ? window.location.hostname : ''
+
+  if (
+    shouldPreferRedirectAuth({
+      userAgent,
+      maxTouchPoints,
+      isStandalone,
+      hostname,
+      authDomain: firebaseConfig.authDomain,
+    })
+  ) {
+    await signInWithRedirect(auth, provider)
+    return
+  }
+
+  const startedAt = Date.now()
   try {
     await signInWithPopup(auth, provider)
   } catch (err) {
     const code = (err as { code?: string })?.code
+    const elapsedMs = Date.now() - startedAt
     if (
-      code === 'auth/popup-blocked' ||
-      code === 'auth/operation-not-supported-in-this-environment'
+      shouldFallbackToRedirectOnPopupError({
+        code,
+        isStandalone,
+        isMobile,
+        elapsedMs,
+      })
     ) {
       await signInWithRedirect(auth, provider)
       return

@@ -1,9 +1,10 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import Icons from 'unplugin-icons/vite'
+import { resolveFirebaseAuthProxyTarget } from './src/lib/authFlow'
 
 const REFERRAL_CODE_REGEX = /^[A-Z0-9]{3,24}$/
 
@@ -59,30 +60,57 @@ function dynamicReferralManifestPlugin(): Plugin {
   }
 }
 
-export default defineConfig({
-  plugins: [
-    dynamicReferralManifestPlugin(),
-    react(),
-    tailwindcss(),
-    Icons({
-      compiler: 'jsx',
-      jsx: 'react',
-    }),
-  ],
-  preview: {
-    allowedHosts: true,
-  },
-  server: {
-    port: 5173,
-    proxy: {
-      '/api': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
-      },
-      '/uploads': {
-        target: 'http://localhost:3001',
-        changeOrigin: true,
+export default defineConfig(({ mode }) => {
+  const env = loadEnv(mode, __dirname, '')
+  const firebaseProxyTarget = resolveFirebaseAuthProxyTarget(
+    process.env.VITE_FIREBASE_PROJECT_ID || env.VITE_FIREBASE_PROJECT_ID,
+    process.env.VITE_FIREBASE_AUTH_DOMAIN || env.VITE_FIREBASE_AUTH_DOMAIN,
+  )
+
+  const firebaseAuthProxy: Record<string, ProxyOptions> = firebaseProxyTarget
+    ? {
+        '/__/auth': {
+          target: firebaseProxyTarget,
+          changeOrigin: true,
+          secure: true,
+        },
+        '/__/firebase': {
+          target: firebaseProxyTarget,
+          changeOrigin: true,
+          secure: true,
+        },
+      }
+    : {}
+
+  return {
+    plugins: [
+      dynamicReferralManifestPlugin(),
+      react(),
+      tailwindcss(),
+      Icons({
+        compiler: 'jsx',
+        jsx: 'react',
+      }),
+    ],
+    preview: {
+      allowedHosts: true,
+      proxy: {
+        ...firebaseAuthProxy,
       },
     },
-  },
+    server: {
+      port: 5173,
+      proxy: {
+        '/api': {
+          target: 'http://localhost:3001',
+          changeOrigin: true,
+        },
+        '/uploads': {
+          target: 'http://localhost:3001',
+          changeOrigin: true,
+        },
+        ...firebaseAuthProxy,
+      },
+    },
+  }
 })
