@@ -32,7 +32,7 @@ authRouter.post('/sync', async (req, res, next) => {
       if (isStandalone !== undefined || clientEnv !== undefined || pushPermission !== undefined) {
         await recordUserClientStatus(user.id, { isStandalone, clientEnv, pushPermission })
       }
-      if (pendingReferralCode) {
+      if (pendingReferralCode && isNewUser) {
         referralApplied = await tryAutoApplyPendingReferral(user.id, pendingReferralCode)
       }
     }

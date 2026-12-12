@@ -73,14 +73,16 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 
 export default function App() {
   const location = useLocation()
+  const { isAuthenticated, isLoading } = useAuth()
 
-  // External sync: capture ?ref=CODE on any landing URL into localStorage & manifest href
+  // External sync: capture ?ref=CODE on any landing URL for signed-out visitors only
   useEffect(() => {
+    if (isLoading || isAuthenticated) return
     const code = extractReferralCodeFromUrl(location.pathname, location.search)
     if (code) {
       capturePendingReferralCode(code)
     }
-  }, [location.pathname, location.search])
+  }, [isAuthenticated, isLoading, location.pathname, location.search])
 
   return (
     <Routes>

@@ -24,6 +24,11 @@ const FRIEND_B = {
   email: `${MARKER}-friendb@petdesk.example.invalid`,
   name: 'Aina Malik',
 }
+const EXISTING_USER = {
+  uid: `${MARKER}-existing-user`,
+  email: `${MARKER}-existing@petdesk.example.invalid`,
+  name: 'Older Account',
+}
 
 function adminHeaders() {
   return {
@@ -35,7 +40,9 @@ function adminHeaders() {
 async function cleanup() {
   await prisma.user.deleteMany({
     where: {
-      firebaseUid: { in: [ADMIN.uid, PROMOTER.uid, FRIEND_A.uid, FRIEND_B.uid] },
+      firebaseUid: {
+        in: [ADMIN.uid, PROMOTER.uid, FRIEND_A.uid, FRIEND_B.uid, EXISTING_USER.uid],
+      },
     },
   })
 }
@@ -123,12 +130,61 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
 
     // 4. Friend B signs up normally, then manually enters Promoter's code in Profile Settings
     await request(app).post('/api/auth/sync').set(devAuthHeaders(FRIEND_B)).expect(200)
+    const friendBMeBefore = await request(app)
+      .get('/api/referrals/me')
+      .set(devAuthHeaders(FRIEND_B))
+      .expect(200)
+    expect(friendBMeBefore.body.canApplyReferral).toBe(true)
+
     const manualApply = await request(app)
       .post('/api/referrals/apply')
       .set(devAuthHeaders(FRIEND_B))
       .send({ code: promoterCode.toLowerCase() })
       .expect(200)
     expect(manualApply.body.referredBy.referralCode).toBe(promoterCode)
+
+    const friendBMeAfter = await request(app)
+      .get('/api/referrals/me')
+      .set(devAuthHeaders(FRIEND_B))
+      .expect(200)
+    expect(friendBMeAfter.body.canApplyReferral).toBe(false)
+
+    // 4b. Existing user who already logged in before (referred_by_id is still null):
+    // (a) Opening a referral link and signing in again must NOT auto-apply (isNewUser=false)
+    const existingFirstSync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(EXISTING_USER))
+      .expect(200)
+    expect(existingFirstSync.body.isNewUser).toBe(true)
+    const existingUserId: string = existingFirstSync.body.user.id
+
+    const existingSecondSync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(EXISTING_USER))
+      .send({ pendingReferralCode: promoterCode })
+      .expect(200)
+    expect(existingSecondSync.body.isNewUser).toBe(false)
+    expect(existingSecondSync.body.referralApplied).toBe(false)
+    expect(existingSecondSync.body.user.referredById).toBeNull()
+
+    // (b) Existing account older than 24 hours must be rejected from manual apply (403)
+    await prisma.user.update({
+      where: { id: existingUserId },
+      data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
+    })
+
+    const existingMe = await request(app)
+      .get('/api/referrals/me')
+      .set(devAuthHeaders(EXISTING_USER))
+      .expect(200)
+    expect(existingMe.body.canApplyReferral).toBe(false)
+
+    const expiredApply = await request(app)
+      .post('/api/referrals/apply')
+      .set(devAuthHeaders(EXISTING_USER))
+      .send({ code: promoterCode })
+      .expect(403)
+    expect(expiredApply.body.code).toBe('REFERRAL_WINDOW_EXPIRED')
 
     // 5. Qualification check for Friend A:
     // Currently has Home Screen ONLY -> NOT qualified yet
