@@ -1,8 +1,22 @@
+import { useState } from 'react'
 import { Link } from 'react-router-dom'
-import { BellPlus, Flame, Gift, PenSquare } from 'lucide-react'
-import type { UserProfile } from '../../lib/api'
+import { BellPlus, Flame, Gift, PenSquare, Plus, Sparkles } from 'lucide-react'
+import type { PetItem, UserProfile } from '../../lib/api'
 import { getGreeting } from '../../lib/time'
+import { hasCustomPetAvatar, type MochiAvatarConfig } from '../../lib/mochiAvatar'
+import { useQuickAction } from '../../contexts/QuickActionContext'
 import { Avatar } from '../Common/Avatar'
+import { MochiAvatarSvg, PetAvatar } from '../Pets/PetAvatar'
+import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
+
+const PROMPT_SAMPLE_MOCHI: MochiAvatarConfig = {
+  ears: 'cat',
+  coat: 'oyen',
+  pattern: 'tabby',
+  face: 'happy',
+  accessory: 'bell',
+  bg: 'tangerine',
+}
 
 interface DashboardCardProps {
   user: UserProfile
@@ -11,14 +25,34 @@ interface DashboardCardProps {
 }
 
 export function DashboardCard({ user, onOpenCompose, onOpenReminder }: DashboardCardProps) {
+  const { pets, petsLoading, setSelectedPetId } = useQuickAction()
+  const [editorState, setEditorState] = useState<{
+    open: boolean
+    pet: PetItem | null
+    section: 'avatar' | 'details'
+  }>({
+    open: false,
+    pet: null,
+    section: 'avatar',
+  })
+
   const firstName = user.displayName.split(/\s+/)[0] || user.displayName
   const greeting = getGreeting()
   const points = user.pointsBalance ?? 0
   const streak = user.currentStreak ?? 0
+  const hasAnyCreatedAvatar = pets.some((pet) => hasCustomPetAvatar(pet.avatarUrl))
+
+  const openCreatePet = () => {
+    setEditorState({ open: true, pet: null, section: 'details' })
+  }
+
+  const openStylePet = (pet: PetItem) => {
+    setEditorState({ open: true, pet, section: 'avatar' })
+  }
 
   return (
     <section className="petdesk-card p-5">
-      <div className="flex items-start justify-between gap-2.5">
+      <div className="flex items-center justify-between gap-2.5">
         <div className="flex items-center gap-3.5 min-w-0">
           <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
           <div className="min-w-0">
@@ -28,9 +62,6 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
             <h2 className="truncate font-heading text-xl font-bold text-[var(--color-text)]">
               Hey, <span className="text-[var(--color-primary)]">{firstName}</span>
             </h2>
-            <p className="truncate text-xs text-[var(--color-text-soft)]">
-              Share milestones &amp; ask fellow pet parents today!
-            </p>
           </div>
         </div>
 
@@ -46,6 +77,105 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
           <span>{streak}d</span>
         </Link>
       </div>
+
+      {/* Pet Profile Avatars under User Profile */}
+      {!petsLoading && (
+        <div className="mt-3.5">
+          {pets.length === 0 ? (
+            <button
+              type="button"
+              onClick={openCreatePet}
+              className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] shadow-xs dark:border-[var(--color-border)]">
+                  <MochiAvatarSvg config={PROMPT_SAMPLE_MOCHI} />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
+                    Create your pet profile avatar
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                    Design a cute Mochi avatar for your furry friend
+                  </p>
+                </div>
+              </div>
+              <span className="petdesk-pill inline-flex shrink-0 items-center gap-1 bg-[var(--color-primary)] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs">
+                <Sparkles className="h-3 w-3" />
+                Create
+              </span>
+            </button>
+          ) : !hasAnyCreatedAvatar ? (
+            <button
+              type="button"
+              onClick={() => openStylePet(pets[0])}
+              className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
+            >
+              <div className="flex items-center gap-3 min-w-0">
+                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] shadow-xs dark:border-[var(--color-border)]">
+                  <MochiAvatarSvg config={PROMPT_SAMPLE_MOCHI} />
+                </span>
+                <div className="min-w-0">
+                  <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
+                    Create {pets[0].name}&apos;s pet profile avatar
+                  </p>
+                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
+                    Customize a Mochi avatar for your pet
+                  </p>
+                </div>
+              </div>
+              <span className="petdesk-pill inline-flex shrink-0 items-center gap-1 bg-[var(--color-primary)] px-3 py-1.5 text-[11px] font-bold text-white shadow-2xs">
+                <Sparkles className="h-3 w-3" />
+                Create
+              </span>
+            </button>
+          ) : (
+            <div className="flex items-center gap-2.5 overflow-x-auto pb-0.5 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+              {pets.map((pet) => {
+                const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
+                return (
+                  <button
+                    key={pet.id}
+                    type="button"
+                    onClick={() => openStylePet(pet)}
+                    className="motion-press inline-flex shrink-0 items-center gap-2.5 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] py-1.5 pl-1.5 pr-3 text-left hover:border-[var(--color-primary)] cursor-pointer"
+                  >
+                    <span className="relative shrink-0">
+                      <PetAvatar pet={pet} size="md" shape="squircle" fallback="emoji" ring={hasCustom} />
+                      {!hasCustom && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-0.5 -right-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-[var(--color-primary)] text-white ring-2 ring-[var(--color-cream-soft)]"
+                        >
+                          <Sparkles className="h-2.5 w-2.5" />
+                        </span>
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <p className="max-w-[96px] truncate font-heading text-xs font-extrabold text-[var(--color-text)]">
+                        {pet.name}
+                      </p>
+                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        {hasCustom ? pet.species : 'Create avatar'}
+                      </p>
+                    </div>
+                  </button>
+                )
+              })}
+
+              <button
+                type="button"
+                onClick={openCreatePet}
+                aria-label="Add another pet"
+                className="motion-press inline-flex h-[52px] shrink-0 items-center gap-1 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add</span>
+              </button>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* Compact Personal Stats */}
       <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
@@ -91,12 +221,20 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <button
           type="button"
           onClick={onOpenReminder}
-          className="petdesk-pill flex flex-1 items-center justify-center gap-2 border-2 border-[var(--color-secondary)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-secondary-soft)] cursor-pointer"
+          className="motion-press petdesk-pill flex flex-1 items-center justify-center gap-2 border-2 border-[var(--color-secondary)] bg-white px-4 py-2.5 text-sm font-semibold text-[var(--color-text)] transition hover:bg-[var(--color-secondary-soft)] cursor-pointer"
         >
           <BellPlus className="h-4 w-4 text-[var(--color-secondary-hover)]" />
-          Schedule Care
+          Create Reminders
         </button>
       </div>
+
+      <PetAvatarEditorSheet
+        open={editorState.open}
+        pet={editorState.pet}
+        initialSection={editorState.section}
+        onClose={() => setEditorState((prev) => ({ ...prev, open: false }))}
+        onSaved={(savedPet) => setSelectedPetId(savedPet.id)}
+      />
     </section>
   )
 }

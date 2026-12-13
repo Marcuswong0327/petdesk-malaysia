@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from 'react'
-import { createPortal } from 'react-dom'
 import {
   AlertCircle,
   Camera,
@@ -8,6 +7,7 @@ import {
   ImagePlus,
   Loader2,
   Lock,
+  Palette,
   Plus,
   PlusCircle,
   RotateCw,
@@ -15,8 +15,8 @@ import {
   X,
 } from 'lucide-react'
 import { BirthdayCakeColorIcon } from '../components/Icons/PetColorIcons'
-import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../components/Icons/PetEmoji'
-import { useInfiniteQuery, useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
+import { useInfiniteQuery, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { api, type GalleryResponse, type PetItem } from '../lib/api'
 import {
   defaultDateForMonthKey,
@@ -33,10 +33,12 @@ import {
   restoreQueryCaches,
   snapshotQueryCaches,
 } from '../lib/optimisticCache'
-import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
 import { GalleryUploadSheet } from '../components/Gallery/GalleryUploadSheet'
 import { GalleryLightbox } from '../components/Gallery/GalleryLightbox'
+import { PetAvatar } from '../components/Pets/PetAvatar'
+import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
+import { hasCustomPetAvatar } from '../lib/mochiAvatar'
 
 interface BirthdayPopoverProps {
   petId: string
@@ -149,179 +151,6 @@ function BirthdayPopover({ petId, initialBirthdate, onClose }: BirthdayPopoverPr
   )
 }
 
-interface AddPetSheetProps {
-  open: boolean
-  onClose: () => void
-  onCreated: (petId: string) => void
-}
-
-function AddPetSheet({ open, onClose, onCreated }: AddPetSheetProps) {
-  const queryClient = useQueryClient()
-  const [name, setName] = useState('')
-  const [species, setSpecies] = useState<'Dog' | 'Cat' | 'Rabbit' | 'Bird' | 'Other'>('Dog')
-  const [breed, setBreed] = useState('')
-  const [birthdate, setBirthdate] = useState('')
-  const [errorMsg, setErrorMsg] = useState<string | null>(null)
-  const [closing, setClosing] = useState(false)
-
-  const createMutation = useMutation({
-    mutationFn: () =>
-      api.createPet({
-        name: name.trim(),
-        species,
-        breed: breed.trim() || null,
-        birthdate: birthdate.trim() || null,
-      }),
-    onSuccess: (res) => {
-      queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
-        old ? { items: [...old.items, res.pet] } : { items: [res.pet] },
-      )
-      setName('')
-      setBreed('')
-      setBirthdate('')
-      setErrorMsg(null)
-      onCreated(res.pet.id)
-      setClosing(true)
-    },
-    onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not add pet')
-    },
-  })
-
-  useBodyScrollLock(open)
-
-  if (!open) return null
-
-  const requestClose = () => setClosing(true)
-
-  return createPortal(
-    <div
-      role="dialog"
-      aria-modal="true"
-      aria-label="Add New Pet"
-      className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:p-4 ${
-        closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
-      }`}
-      onClick={requestClose}
-    >
-      <div
-        className={`flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl ${
-          closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
-        }`}
-        onAnimationEnd={(e) => {
-          if (closing && e.target === e.currentTarget) {
-            setClosing(false)
-            onClose()
-          }
-        }}
-        onClick={(e) => e.stopPropagation()}
-      >
-        <div className="shrink-0 bg-[var(--color-accent)] px-5 py-3.5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-heading text-base font-bold text-[var(--color-text)]">
-              Add New Pet
-            </h2>
-            <button
-              type="button"
-              onClick={requestClose}
-              aria-label="Close add pet modal"
-              className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] hover:bg-white cursor-pointer"
-            >
-              <X className="h-4 w-4" />
-            </button>
-          </div>
-        </div>
-
-        <form
-          onSubmit={(e: FormEvent<HTMLFormElement>) => {
-            e.preventDefault()
-            setErrorMsg(null)
-            createMutation.mutate()
-          }}
-          className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pt-5 pb-[calc(1.25rem+env(safe-area-inset-bottom))] sm:p-5"
-        >
-          {errorMsg && (
-            <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
-              {errorMsg}
-            </p>
-          )}
-
-          <div>
-            <label className="block text-xs font-bold text-[var(--color-text-soft)]">Pet Name</label>
-            <input
-              type="text"
-              required
-              maxLength={60}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              placeholder="e.g., Mochi, Chocolate, Oyen"
-              className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[var(--color-text-soft)]">Species</label>
-            <div className="mt-2 flex flex-wrap gap-2">
-              {(['Dog', 'Cat', 'Rabbit', 'Bird', 'Other'] as const).map((sp) => (
-                <button
-                  key={sp}
-                  type="button"
-                  onClick={() => setSpecies(sp)}
-                  className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
-                    species === sp
-                      ? 'bg-[var(--color-secondary)] text-white'
-                      : 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
-                  }`}
-                >
-                  <PetSpeciesEmoji species={sp} className="h-4 w-4" />
-                  <span>{sp}</span>
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-              Breed (optional)
-            </label>
-            <input
-              type="text"
-              maxLength={80}
-              value={breed}
-              onChange={(e) => setBreed(e.target.value)}
-              placeholder="e.g., Toy Poodle, British Shorthair"
-              className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-            />
-          </div>
-
-          <div>
-            <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-              Birthday / Adoption Date (optional)
-            </label>
-            <input
-              type="date"
-              max={toLocalDateInputValue(new Date())}
-              value={birthdate}
-              onChange={(e) => setBirthdate(e.target.value)}
-              className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-            />
-          </div>
-
-          <button
-            type="submit"
-            disabled={createMutation.isPending}
-            className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
-          >
-            {createMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            Add Pet
-          </button>
-        </form>
-      </div>
-    </div>,
-    document.body
-  )
-}
-
 export function GalleryPage() {
   const { pets, petsLoading, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
   const { retryUpload, dismissUpload } = useUploadQueue()
@@ -329,6 +158,7 @@ export function GalleryPage() {
   const [petMenuOpen, setPetMenuOpen] = useState(false)
   const [birthdayMenuOpen, setBirthdayMenuOpen] = useState(false)
   const [addPetOpen, setAddPetOpen] = useState(false)
+  const [customizePetOpen, setCustomizePetOpen] = useState(false)
   const [uploadSheetOpen, setUploadSheetOpen] = useState(false)
   const [uploadSessionKey, setUploadSessionKey] = useState(0)
   const [uploadInitialDate, setUploadInitialDate] = useState(() =>
@@ -407,11 +237,19 @@ export function GalleryPage() {
                     setPetMenuOpen((prev) => !prev)
                     setBirthdayMenuOpen(false)
                   }}
-                  className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
+                  className={`motion-press petdesk-pill inline-flex items-center bg-white text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer ${
+                    hasCustomPetAvatar(selectedPet.avatarUrl)
+                      ? 'gap-2 py-1 pl-1.5 pr-3.5'
+                      : 'gap-2 px-3.5 py-1.5'
+                  }`}
                 >
-                  <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
-                    <PetSpeciesEmoji species={selectedPet.species} className="h-4 w-4" />
-                  </span>
+                  <PetAvatar
+                    pet={selectedPet}
+                    size={hasCustomPetAvatar(selectedPet.avatarUrl) ? 'sm' : 'xs'}
+                    shape="rounded"
+                    fallback="emoji"
+                    ring={hasCustomPetAvatar(selectedPet.avatarUrl)}
+                  />
                   <span>{selectedPet.name}</span>
                   <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
                     {selectedPet.species}
@@ -424,12 +262,13 @@ export function GalleryPage() {
                 </button>
 
                 {petMenuOpen && (
-                  <div className="motion-dropdown-enter absolute left-0 top-10 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
-                    <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-64 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-white p-2 shadow-xl">
+                    <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                       Switch Pet
                     </p>
                     {pets.map((pet) => {
                       const active = pet.id === selectedPetId
+                      const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
                       return (
                         <button
                           key={pet.id}
@@ -439,22 +278,30 @@ export function GalleryPage() {
                             setPetMenuOpen(false)
                             setPlusBannerMonth(null)
                           }}
-                          className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold cursor-pointer ${
+                          className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold cursor-pointer ${
                             active
                               ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                               : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                           }`}
                         >
-                          <span className="flex items-center gap-2 truncate">
-                            <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
-                            <span className="truncate">
-                              {pet.name}{' '}
-                              <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
-                                · {pet.species}
+                          <span className="flex min-w-0 items-center gap-3">
+                            <PetAvatar
+                              pet={pet}
+                              size="md"
+                              shape="squircle"
+                              fallback="emoji"
+                              ring={hasCustom}
+                            />
+                            <span className="min-w-0">
+                              <span className="block truncate text-[13px] font-extrabold">
+                                {pet.name}
+                              </span>
+                              <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
+                                {pet.species}
                               </span>
                             </span>
                           </span>
-                          {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                          {active && <Check className="h-4 w-4 shrink-0" />}
                         </button>
                       )
                     })}
@@ -501,6 +348,20 @@ export function GalleryPage() {
                   />
                 )}
               </div>
+
+              {/* Customize Mochi Avatar Pill */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPetMenuOpen(false)
+                  setBirthdayMenuOpen(false)
+                  setCustomizePetOpen(true)
+                }}
+                className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)] cursor-pointer"
+              >
+                <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                <span>Style Mochi</span>
+              </button>
             </div>
           )}
         </div>
@@ -772,12 +633,24 @@ export function GalleryPage() {
         />
       )}
 
-      {/* Add Pet Sheet (for zero-pet or "+ Add New Pet" inside Gallery) */}
-      <AddPetSheet
+      {/* Add New Pet with Mochi Studio */}
+      <PetAvatarEditorSheet
         open={addPetOpen}
+        pet={null}
+        initialSection="details"
         onClose={() => setAddPetOpen(false)}
-        onCreated={(newPetId) => setSelectedPetId(newPetId)}
+        onSaved={(newPet) => setSelectedPetId(newPet.id)}
       />
+
+      {/* Customize Selected Pet's Mochi Avatar */}
+      {selectedPet && (
+        <PetAvatarEditorSheet
+          open={customizePetOpen}
+          pet={selectedPet}
+          initialSection="avatar"
+          onClose={() => setCustomizePetOpen(false)}
+        />
+      )}
     </AppShell>
   )
 }

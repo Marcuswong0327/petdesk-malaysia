@@ -412,7 +412,7 @@ export interface CareLogItem {
   loggedAt: string
   note: string | null
   createdAt: string
-  pet: { id: string; name: string; species: string } | null
+  pet: { id: string; name: string; species: string; avatarUrl?: string | null } | null
   images: Array<{ id: string; objectKey: string; url: string; sortOrder: number }>
   _optimistic?: OptimisticUploadState
 }
@@ -431,7 +431,7 @@ export interface ReminderItem {
   dueAt: string
   completedAt: string | null
   createdAt: string
-  pet: { id: string; name: string; species: string } | null
+  pet: { id: string; name: string; species: string; avatarUrl?: string | null } | null
   notificationLabel: string
 }
 
@@ -694,6 +694,7 @@ export const api = {
     species: string
     breed?: string | null
     birthdate?: string | null
+    avatarUrl?: string | null
   }) =>
     requestJson<{ pet: PetItem; starterPointsAwarded?: number }>('/api/pets', {
       method: 'POST',
@@ -706,6 +707,7 @@ export const api = {
       species?: string
       breed?: string | null
       birthdate?: string | null
+      avatarUrl?: string | null
     },
   ) =>
     requestJson<{ pet: PetItem }>(`/api/pets/${petId}`, {

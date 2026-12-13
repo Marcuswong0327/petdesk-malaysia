@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js'
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
 import { HttpError } from '../lib/errors.js'
 import { parseCalendarDateInput } from '../lib/galleryRules.js'
+import { petAvatarUrlSchema } from '../lib/petAvatar.js'
 import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const createPetSchema = z.object({
@@ -11,6 +12,7 @@ const createPetSchema = z.object({
   species: z.enum(['Dog', 'Cat', 'Rabbit', 'Bird', 'Other']).default('Dog'),
   breed: z.string().trim().max(80).nullable().optional(),
   birthdate: z.string().trim().max(40).nullable().optional(),
+  avatarUrl: petAvatarUrlSchema.nullable().optional(),
 })
 
 const updatePetSchema = z.object({
@@ -18,6 +20,7 @@ const updatePetSchema = z.object({
   species: z.enum(['Dog', 'Cat', 'Rabbit', 'Bird', 'Other']).optional(),
   breed: z.string().trim().max(80).nullable().optional(),
   birthdate: z.string().trim().max(40).nullable().optional(),
+  avatarUrl: petAvatarUrlSchema.nullable().optional(),
 })
 
 const PET_SELECT = {
@@ -89,6 +92,7 @@ petsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
         species: parsed.data.species,
         breed: parsed.data.breed ?? null,
         birthdate: parsedBirthdate,
+        avatarUrl: parsed.data.avatarUrl ?? null,
       },
       select: PET_SELECT,
     })
@@ -125,11 +129,13 @@ petsRouter.patch('/:petId', requireAuth, async (req: AuthedRequest, res, next) =
       species?: string
       breed?: string | null
       birthdate?: Date | null
+      avatarUrl?: string | null
     } = {}
 
     if (parsed.data.name !== undefined) updateData.name = parsed.data.name
     if (parsed.data.species !== undefined) updateData.species = parsed.data.species
     if (parsed.data.breed !== undefined) updateData.breed = parsed.data.breed
+    if (parsed.data.avatarUrl !== undefined) updateData.avatarUrl = parsed.data.avatarUrl
     if (parsed.data.birthdate !== undefined) {
       updateData.birthdate =
         parsed.data.birthdate && parsed.data.birthdate.length > 0

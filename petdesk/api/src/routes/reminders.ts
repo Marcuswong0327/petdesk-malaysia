@@ -43,6 +43,7 @@ export const REMINDER_SELECT = {
       id: true,
       name: true,
       species: true,
+      avatarUrl: true,
     },
   },
 } as const
@@ -58,7 +59,7 @@ export function serializeReminder(row: {
   dueAt: Date
   completedAt: Date | null
   createdAt: Date
-  pet: { id: string; name: string; species: string } | null
+  pet: { id: string; name: string; species: string; avatarUrl: string | null } | null
 }) {
   return {
     ...row,

@@ -69,7 +69,7 @@ export function StarterQuestsBanner() {
               <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
                 {starterAllDone
                   ? 'Log 1 pet care entry or add/complete a reminder today to extend your 7-day streak bonus.'
-                  : `Finish your 5-step Starter Kit (+125 pts), do daily pet habits (+10 pts/day), or invite friends (+1,450 pts at 10 friends)!`}
+                  : `Finish your 5-step Starter Kit (+${overview?.starterKit.totalPossiblePoints ?? 150} pts), do daily pet habits (+10 pts/day), or invite friends (+1,450 pts at 10 friends)!`}
               </p>
             </div>
           </div>
@@ -91,7 +91,9 @@ export function StarterQuestsBanner() {
                 <Sparkles className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                 Starter Kit Progress ({starterDone}/{starterTotal} done)
               </span>
-              <span className="text-[var(--color-primary)]">+25 pts bonus at 5/5</span>
+              <span className="text-[var(--color-primary)]">
+                +{overview.starterKit.bonusPoints} pts bonus at 5/5
+              </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-white/10">
               <div

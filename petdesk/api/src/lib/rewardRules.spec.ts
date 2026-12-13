@@ -11,6 +11,7 @@ import {
   getMalaysiaDateKey,
   getPreviousDateKey,
   pointsToRm,
+  STARTER_COMPLETE_BONUS_POINTS,
   STARTER_TOTAL_POINTS,
   STREAK_CYCLE_POINTS,
   WHATSAPP_ADMIN_PHONE,
@@ -22,7 +23,8 @@ describe('rewardRules', () => {
     expect(pointsToRm(1000)).toBe(15)
     expect(pointsToRm(1450)).toBe(21.75)
     expect(formatPointsRm(700)).toBe('RM 10.50')
-    expect(STARTER_TOTAL_POINTS).toBe(125)
+    expect(STARTER_COMPLETE_BONUS_POINTS).toBe(50)
+    expect(STARTER_TOTAL_POINTS).toBe(150)
     expect(DAILY_HABITS.map((h) => h.key)).toEqual(['CARE_LOG', 'REMINDER'])
     expect(DAILY_HABITS_MAX_POINTS).toBe(10)
   })

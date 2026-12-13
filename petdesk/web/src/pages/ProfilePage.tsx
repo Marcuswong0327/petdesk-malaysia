@@ -19,6 +19,7 @@ import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
+import { MyPetsCard } from '../components/Profile/MyPetsCard'
 import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard'
 import { RewardsEntryCard } from '../components/Profile/RewardsEntryCard'
 
@@ -237,6 +238,9 @@ export function ProfilePage() {
           )}
         </section>
       )}
+
+      {/* My Pets & Mochi Avatar Studio */}
+      {user && <MyPetsCard />}
 
       {/* Rewards Hub, Streak & Gift Shop Entry Card */}
       {user && <RewardsEntryCard user={user} />}

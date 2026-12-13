@@ -48,7 +48,7 @@ export interface EnqueueCareLogUploadInput {
   customTypeId: string | null
   categoryLabel: string
   petId: string | null
-  pet: { id: string; name: string; species: string } | null
+  pet: { id: string; name: string; species: string; avatarUrl?: string | null } | null
   loggedAt: string
   note: string | null
   file: File | null
