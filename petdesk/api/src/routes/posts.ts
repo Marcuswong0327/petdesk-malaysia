@@ -14,10 +14,7 @@ import {
 import { buildPostLikeNotification } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 import { runPostResponseTask } from '../lib/backgroundTasks.js'
-import {
-  recordDailyHabitAndStreak,
-  syncUserStarterAndReferralRewards,
-} from '../services/rewardsService.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const feedQuerySchema = z.object({
   tab: z.enum(['all', 'following']).default('all'),
@@ -171,24 +168,6 @@ postsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
     const starterRewards = hasPhotoWithCaption
       ? await syncUserStarterAndReferralRewards(userId)
       : null
-    const dailyReward = hasPhotoWithCaption
-      ? await recordDailyHabitAndStreak(userId, 'PHOTO_POST')
-      : null
-
-    const combinedReward =
-      dailyReward || (starterRewards && starterRewards.starterPointsAwarded > 0)
-        ? {
-            pointsAwarded:
-              (dailyReward?.pointsAwarded ?? 0) + (starterRewards?.starterPointsAwarded ?? 0),
-            habitKey: dailyReward?.habitKey,
-            habitPoints: dailyReward?.habitPoints ?? 0,
-            streakPoints: dailyReward?.streakPoints ?? 0,
-            starterPoints: starterRewards?.starterPointsAwarded ?? 0,
-            currentStreak: dailyReward?.currentStreak ?? 0,
-            cycleDay: dailyReward?.cycleDay ?? 0,
-            pointsBalance: dailyReward?.pointsBalance ?? starterRewards?.pointsBalance ?? 0,
-          }
-        : null
 
     const core = serializePostCore(created)
     res.status(201).json({
@@ -199,7 +178,7 @@ postsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
         isFollowingAuthor: false,
       },
       starterPointsAwarded: starterRewards?.starterPointsAwarded ?? 0,
-      rewardEarned: combinedReward && combinedReward.pointsAwarded > 0 ? combinedReward : null,
+      rewardEarned: null,
     })
   } catch (err) {
     next(err)

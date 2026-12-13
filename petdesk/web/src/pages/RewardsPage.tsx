@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowLeft,
   Award,
@@ -32,6 +32,7 @@ import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard
 import { RewardsGuideSheet } from '../components/Rewards/RewardsGuideSheet'
 import { RedeemConfirmSheet } from '../components/Rewards/RedeemConfirmSheet'
 import { RewardItemVisual } from '../components/Rewards/RewardItemVisual'
+import { navigateBackOrFallback } from '../lib/navigation'
 
 type RewardsTab = 'quests' | 'referrals' | 'gifts'
 
@@ -56,10 +57,6 @@ function getHabitActionLink(key: DailyHabitItem['key']): { to: string; label: st
       return { to: '/calendar', label: 'Log Care' }
     case 'REMINDER':
       return { to: '/calendar', label: 'Reminders' }
-    case 'COMMENT':
-      return { to: '/feed', label: 'Comment' }
-    case 'PHOTO_POST':
-      return { to: '/feed', label: 'Post Photo' }
   }
 }
 
@@ -129,6 +126,7 @@ function redemptionStatusBadge(status: string): string {
 }
 
 export function RewardsPage() {
+  const navigate = useNavigate()
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const activeTab: RewardsTab =
@@ -145,9 +143,9 @@ export function RewardsPage() {
 
   const setTab = (next: RewardsTab) => {
     if (next === 'quests') {
-      setSearchParams({})
+      setSearchParams({}, { replace: true })
     } else {
-      setSearchParams({ tab: next })
+      setSearchParams({ tab: next }, { replace: true })
     }
   }
 
@@ -169,13 +167,14 @@ export function RewardsPage() {
     <AppShell>
       {/* Top Bar */}
       <header className="sticky top-0 z-20 -mx-3 mb-4 flex items-center justify-between gap-2 bg-[var(--color-bg)]/95 px-3 py-2.5 backdrop-blur sm:-mx-6 sm:px-6">
-        <Link
-          to="/profile"
-          aria-label="Back to profile"
-          className="motion-press flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)]"
+        <button
+          type="button"
+          onClick={() => navigateBackOrFallback(navigate, '/feed')}
+          aria-label="Go back"
+          className="motion-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)] cursor-pointer"
         >
           <ArrowLeft className="h-5 w-5" />
-        </Link>
+        </button>
 
         <h1 className="font-heading text-lg font-extrabold text-[var(--color-text)]">
           PetDesk Rewards
@@ -322,8 +321,8 @@ export function RewardsPage() {
                         7-Day Habit Streak
                       </h2>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        Complete <strong>any 1 daily habit</strong> below to light today&apos;s
-                        flame (resets 12:00 AM MYT).
+                        Log <strong>1 pet care entry</strong> or <strong>add/complete a reminder</strong>{' '}
+                        today to light today&apos;s flame (resets 12:00 AM MYT).
                       </p>
                     </div>
                   </div>
@@ -400,7 +399,7 @@ export function RewardsPage() {
                     </h2>
                     <p className="text-xs text-[var(--color-text-muted)]">
                       Earn up to <strong>+{data.dailyHabits.maxDailyPoints} pts/day</strong>{' '}
-                      automatically when you care for your pet &amp; join the community.
+                      automatically when you log pet care or manage reminders.
                     </p>
                   </div>
                   <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--color-primary)]">

@@ -165,21 +165,28 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     await completeAll5ForFriend(REF_2, sharedPushToken)
     await completeAll5ForFriend(REF_3, `${MARKER}-unique-token-ref3-1234567890`)
 
-    // Verify REF_1 received 125 starter pts + 10 photo daily habit + 2 Day-1 streak = 137 pts (idempotent)
+    // Verify REF_1 received 125 starter pts only (posting a photo does NOT award a daily habit or streak)
     const ref1Overview1 = await request(app)
       .get('/api/rewards/overview')
       .set(devAuthHeaders(REF_1))
       .expect(200)
     expect(ref1Overview1.body.starterKit.completedCount).toBe(5)
     expect(ref1Overview1.body.starterKit.bonusAwarded).toBe(true)
-    expect(ref1Overview1.body.pointsBalance).toBe(137)
+    expect(ref1Overview1.body.pointsBalance).toBe(125)
+    expect(ref1Overview1.body.streak.currentStreak).toBe(0)
+    expect(ref1Overview1.body.streak.activeToday).toBe(false)
+    expect(ref1Overview1.body.dailyHabits.items.map((h: { key: string }) => h.key)).toEqual([
+      'CARE_LOG',
+      'REMINDER',
+    ])
+    expect(ref1Overview1.body.dailyHabits.maxDailyPoints).toBe(10)
 
     // Repeated overview calls never double-credit
     const ref1Overview2 = await request(app)
       .get('/api/rewards/overview')
       .set(devAuthHeaders(REF_1))
       .expect(200)
-    expect(ref1Overview2.body.pointsBalance).toBe(137)
+    expect(ref1Overview2.body.pointsBalance).toBe(125)
 
     // Verify HOST received 3 * 100 (qualified referrals) + 50 (3-friend milestone) = 350 pts
     const hostOverview1 = await request(app)
@@ -223,15 +230,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     expect(remRes.body.rewardEarned.habitPoints).toBe(5)
     expect(remRes.body.rewardEarned.streakPoints).toBe(0)
 
-    // 3) Self-comment on HOST's own post earns NO daily habit points
-    const selfCommentRes = await request(app)
-      .post(`/api/posts/${hostPostId}/comments`)
-      .set(devAuthHeaders(HOST))
-      .send({ content: 'Commenting on my own post' })
-      .expect(201)
-    expect(selfCommentRes.body.rewardEarned).toBeNull()
-
-    // 4) Comment on REF_1's post earns +10 pts
+    // 3) Commenting on another user's post earns NO daily habit points and does NOT extend streak
     const ref1Posts = await prisma.post.findMany({
       where: { author: { firebaseUid: REF_1.uid }, deletedAt: null },
       select: { id: true },
@@ -241,14 +240,29 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .set(devAuthHeaders(HOST))
       .send({ content: 'So adorable!' })
       .expect(201)
-    expect(otherCommentRes.body.rewardEarned.habitPoints).toBe(10)
+    expect(otherCommentRes.body.rewardEarned).toBeNull()
 
-    // HOST balance should now be 350 + 5 + 2 + 5 + 10 = 372 pts
+    // Also verify commenting on another user's post does NOT light REF_1's streak
+    const ref1CommentRes = await request(app)
+      .post(`/api/posts/${hostPostId}/comments`)
+      .set(devAuthHeaders(REF_1))
+      .send({ content: 'Thanks for inviting me!' })
+      .expect(201)
+    expect(ref1CommentRes.body.rewardEarned).toBeNull()
+    const ref1OverviewAfterComment = await request(app)
+      .get('/api/rewards/overview')
+      .set(devAuthHeaders(REF_1))
+      .expect(200)
+    expect(ref1OverviewAfterComment.body.pointsBalance).toBe(125)
+    expect(ref1OverviewAfterComment.body.streak.currentStreak).toBe(0)
+    expect(ref1OverviewAfterComment.body.streak.activeToday).toBe(false)
+
+    // HOST balance should now be 350 + 5 + 2 + 5 = 362 pts
     const hostOverviewAfterHabits = await request(app)
       .get('/api/rewards/overview')
       .set(devAuthHeaders(HOST))
       .expect(200)
-    expect(hostOverviewAfterHabits.body.pointsBalance).toBe(372)
+    expect(hostOverviewAfterHabits.body.pointsBalance).toBe(362)
     expect(hostOverviewAfterHabits.body.streak.currentStreak).toBe(1)
     expect(hostOverviewAfterHabits.body.streak.activeToday).toBe(true)
 
@@ -265,7 +279,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     expect(u2.fraudFlags).toContain('SHARED_PUSH_DEVICE')
     expect(u3.fraudFlags).toContain('DISPOSABLE_EMAIL')
 
-    // Admin creates a low-cost test gift (300 pts, stock 1) so HOST (372 pts) can redeem & verify atomic stock + refund
+    // Admin creates a low-cost test gift (300 pts, stock 1) so HOST (362 pts) can redeem & verify atomic stock + refund
     const createdGiftRes = await request(app)
       .post('/api/admin/rewards/items')
       .set(adminHeaders())
@@ -281,20 +295,20 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .expect(201)
     const testGiftId: string = createdGiftRes.body.item.id
 
-    // REF_1 (137 pts) cannot redeem 300-pt gift -> 400 INSUFFICIENT_POINTS
+    // REF_1 (125 pts) cannot redeem 300-pt gift -> 400 INSUFFICIENT_POINTS
     await request(app)
       .post('/api/rewards/redeem')
       .set(devAuthHeaders(REF_1))
       .send({ rewardItemId: testGiftId })
       .expect(400)
 
-    // HOST (372 pts) redeems -> balance drops to 72, stock drops to 0, WhatsApp URL pre-filled
+    // HOST (362 pts) redeems -> balance drops to 62, stock drops to 0, WhatsApp URL pre-filled
     const redeemRes = await request(app)
       .post('/api/rewards/redeem')
       .set(devAuthHeaders(HOST))
       .send({ rewardItemId: testGiftId })
       .expect(201)
-    expect(redeemRes.body.pointsBalance).toBe(72)
+    expect(redeemRes.body.pointsBalance).toBe(62)
     expect(redeemRes.body.stockRemaining).toBe(0)
     expect(redeemRes.body.redemption.code).toMatch(/^PD-[A-Z2-9]{5}$/)
     expect(redeemRes.body.whatsappUrl).toContain('https://wa.me/601116190327?text=')
@@ -308,10 +322,10 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .set(devAuthHeaders(HOST))
       .send({ rewardItemId: testGiftId })
       .expect(409)
-    // Restore exact 72 balance before testing refund
-    await prisma.user.update({ where: { id: hostId }, data: { pointsBalance: 72 } })
+    // Restore exact 62 balance before testing refund
+    await prisma.user.update({ where: { id: hostId }, data: { pointsBalance: 62 } })
 
-    // Admin rejects redemption -> atomically refunds +300 pts (back to 372) and restores stock to 1
+    // Admin rejects redemption -> atomically refunds +300 pts (back to 362) and restores stock to 1
     const redemptionId: string = redeemRes.body.redemption.id
     const rejectRes = await request(app)
       .patch(`/api/admin/rewards/redemptions/${redemptionId}`)
@@ -332,7 +346,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       prisma.user.findUnique({ where: { id: hostId }, select: { pointsBalance: true } }),
       prisma.rewardItem.findUnique({ where: { id: testGiftId }, select: { stockRemaining: true } }),
     ])
-    expect(hostAfterRefund?.pointsBalance).toBe(372)
+    expect(hostAfterRefund?.pointsBalance).toBe(362)
     expect(giftAfterRefund?.stockRemaining).toBe(1)
 
     // Re-redeem and test Admin SHIPPED flow + tracking number

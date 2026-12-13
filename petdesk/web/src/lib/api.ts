@@ -25,7 +25,7 @@ export type FraudFlagCode = 'SHARED_PUSH_DEVICE' | 'DISPOSABLE_EMAIL'
 
 export interface RewardEarnedSummary {
   pointsAwarded: number
-  habitKey?: 'CARE_LOG' | 'REMINDER' | 'COMMENT' | 'PHOTO_POST'
+  habitKey?: 'CARE_LOG' | 'REMINDER'
   habitPoints: number
   streakPoints: number
   starterPoints: number
@@ -43,7 +43,7 @@ export interface StarterTaskItem {
 }
 
 export interface DailyHabitItem {
-  key: 'CARE_LOG' | 'REMINDER' | 'COMMENT' | 'PHOTO_POST'
+  key: 'CARE_LOG' | 'REMINDER'
   title: string
   description: string
   points: number

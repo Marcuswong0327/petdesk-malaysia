@@ -20,7 +20,7 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
   const starterDone = overview?.starterKit.completedCount ?? 0
   const starterTotal = overview?.starterKit.totalCount ?? 5
   const dailyDone = overview?.dailyHabits.completedCount ?? 0
-  const dailyTotal = overview?.dailyHabits.totalCount ?? 4
+  const dailyTotal = overview?.dailyHabits.totalCount ?? 2
 
   return (
     <section className="petdesk-card mt-4 overflow-hidden">

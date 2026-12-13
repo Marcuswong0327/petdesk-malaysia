@@ -105,16 +105,17 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
                     2. Daily Pet Habits &amp; 7-Day Streak
                   </h3>
                   <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    Up to +30 pts/day
+                    Up to +10 pts/day
                   </span>
                 </div>
                 <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  Earn daily points automatically when you log care (+5), add or complete a reminder
-                  (+5), comment on another pet parent&apos;s post (+10), or post a pet photo (+10).
+                  Earn daily points automatically when you log a pet care entry (+5) or add/complete
+                  a reminder (+5).
                 </p>
                 <p className="mt-1.5 text-xs font-semibold text-amber-800 dark:text-amber-300">
-                  🔥 Do <strong>any 1 habit per day</strong> (resets 12:00 AM Malaysia time) to
-                  auto-extend your 7-day streak (+2 → +20 pts Day 7 jackpot = +48 pts/week)!
+                  🔥 Log <strong>1 pet care entry</strong> or <strong>add/complete a reminder</strong>{' '}
+                  each day (resets 12:00 AM Malaysia time) to auto-extend your 7-day streak (+2 →
+                  +20 pts Day 7 jackpot = +48 pts/week)!
                 </p>
               </div>
             </div>
