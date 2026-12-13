@@ -51,7 +51,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-                PetDesk Rewards Guide · 100 pts = RM 1.50
+                PetDesk Rewards Guide
               </p>
               <h2 className="mt-0.5 font-heading text-lg font-extrabold">
                 How to Earn Free Pet Gifts &amp; TnG e-Vouchers
@@ -154,13 +154,13 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
               <div className="min-w-0">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-heading text-sm font-extrabold text-emerald-950 dark:text-emerald-200">
-                    4. Redeem Shopee Pet Gifts or RM 15 TnG e-Voucher
+                    4. Redeem Shopee Pet Gifts or TnG e-Voucher
                   </h3>
                 </div>
                 <ol className="mt-1.5 space-y-1 text-xs text-emerald-900 dark:text-emerald-100/90">
                   <li className="flex items-start gap-1.5">
                     <CheckCircle2 className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />
-                    <span>Pick any gift from 700 pts (RM 10.50+) and tap Confirm.</span>
+                    <span>Pick any gift from 700 pts and tap Confirm.</span>
                   </li>
                   <li className="flex items-start gap-1.5">
                     <MessageCircle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" />

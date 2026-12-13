@@ -63,11 +63,8 @@ export function StarterQuestsBanner() {
                 <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
                   {starterAllDone
                     ? 'Keep Your Daily Streak Alive! 🔥'
-                    : 'Earn FREE Shopee Pet Gifts & RM 15 TnG!'}
+                    : 'Earn FREE Shopee Pet Gifts & TnG e-Vouchers!'}
                 </p>
-                <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--color-primary)]">
-                  100 pts = RM 1.50
-                </span>
               </div>
               <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
                 {starterAllDone

@@ -215,15 +215,12 @@ export function RewardsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-                  Your PetDesk Points · 100 pts = RM 1.50
+                  Your PetDesk Points
                 </p>
                 <div className="mt-1 flex items-baseline gap-2.5">
                   <p className="font-heading text-3xl font-extrabold tracking-tight">
                     {data.pointsBalance.toLocaleString()} pts
                   </p>
-                  <span className="rounded-full bg-white/20 px-2.5 py-0.5 text-xs font-extrabold">
-                    ≈ {data.rmFormatted}
-                  </span>
                 </div>
               </div>
 
@@ -257,7 +254,7 @@ export function RewardsPage() {
                 />
               </div>
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/90">
-                <span>Redeem Shopee pet treats, toys &amp; RM 15 Touch &apos;n Go e-Vouchers</span>
+                <span>Redeem Shopee pet treats, toys &amp; Touch &apos;n Go e-Vouchers</span>
                 <button
                   type="button"
                   onClick={() => setTab('gifts')}
@@ -610,7 +607,7 @@ export function RewardsPage() {
                       Fastest Way to Free Gifts
                     </span>
                     <h2 className="mt-1.5 font-heading text-base font-extrabold text-[var(--color-text)]">
-                      Invite 10 Friends → Earn 1,450 pts (RM 21.75)!
+                      Invite 10 Friends → Earn 1,450 pts!
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-soft)]">
                       Every friend who signs up with your link &amp; finishes all 5 Starter Kit
@@ -631,7 +628,7 @@ export function RewardsPage() {
                       </strong>
                     </span>
                     <span className="text-[var(--color-text-muted)]">
-                      10 qualified = Instant Shopee gift or RM 15 TnG!
+                      10 qualified = Instant Shopee gift or TnG e-Voucher!
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-cream-soft)]">
@@ -701,9 +698,6 @@ export function RewardsPage() {
                     <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
                     How Shopee Gift &amp; Touch &apos;n Go Redemption Works
                   </h2>
-                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
-                    100 pts = RM 1.50
-                  </span>
                 </div>
                 <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
                   <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
@@ -806,14 +800,9 @@ export function RewardsPage() {
                       </div>
 
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--color-divider)] pt-3">
-                        <div>
-                          <p className="font-heading text-base font-extrabold text-[var(--color-primary)]">
-                            {item.pointsCost.toLocaleString()} pts
-                          </p>
-                          <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                            ≈ {item.rmFormatted} value
-                          </p>
-                        </div>
+                        <p className="font-heading text-base font-extrabold text-[var(--color-primary)]">
+                          {item.pointsCost.toLocaleString()} pts
+                        </p>
 
                         <button
                           type="button"

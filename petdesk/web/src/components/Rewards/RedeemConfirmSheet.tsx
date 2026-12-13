@@ -230,8 +230,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
 
               <p className="flex items-center justify-center gap-1 text-[11px] text-[var(--color-text-muted)]">
                 <Sparkles className="h-3 w-3 text-[var(--color-primary)]" />
-                {item.stockRemaining} of {item.monthlyCap} left this month · {item.rmFormatted}{' '}
-                value
+                {item.stockRemaining} of {item.monthlyCap} left this month
               </p>
             </>
           )}
