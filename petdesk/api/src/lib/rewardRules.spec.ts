@@ -3,6 +3,7 @@ import {
   buildRedemptionWhatsAppMessage,
   buildRedemptionWhatsAppUrl,
   computeNextStreakState,
+  DAILY_HABITS,
   DAILY_HABITS_MAX_POINTS,
   formatPointsRm,
   generateRedemptionCode,
@@ -22,7 +23,8 @@ describe('rewardRules', () => {
     expect(pointsToRm(1450)).toBe(21.75)
     expect(formatPointsRm(700)).toBe('RM 10.50')
     expect(STARTER_TOTAL_POINTS).toBe(125)
-    expect(DAILY_HABITS_MAX_POINTS).toBe(30)
+    expect(DAILY_HABITS.map((h) => h.key)).toEqual(['CARE_LOG', 'REMINDER'])
+    expect(DAILY_HABITS_MAX_POINTS).toBe(10)
   })
 
   it('computes Malaysia (UTC+8) calendar date boundaries accurately', () => {

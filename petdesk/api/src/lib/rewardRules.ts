@@ -68,7 +68,7 @@ export const REFERRAL_MILESTONES: readonly ReferralMilestoneDefinition[] = [
   { target: 10, bonusPoints: 300, label: '10 Qualified Friends Jackpot' },
 ] as const
 
-export type DailyHabitKey = 'CARE_LOG' | 'REMINDER' | 'COMMENT' | 'PHOTO_POST'
+export type DailyHabitKey = 'CARE_LOG' | 'REMINDER'
 
 export interface DailyHabitDefinition {
   key: DailyHabitKey
@@ -90,25 +90,11 @@ export const DAILY_HABITS: readonly DailyHabitDefinition[] = [
     description: 'Schedule a new care reminder or check off a due one.',
     points: 5,
   },
-  {
-    key: 'COMMENT',
-    title: 'Comment on Another User’s Post',
-    description: 'Leave a helpful or friendly comment (3+ chars) on another pet parent’s post.',
-    points: 10,
-  },
-  {
-    key: 'PHOTO_POST',
-    title: 'Post a Pet Photo to Community',
-    description: 'Share a photo + caption update of your pet on the feed.',
-    points: 10,
-  },
 ] as const
 
 export const DAILY_HABIT_MAP: Readonly<Record<DailyHabitKey, DailyHabitDefinition>> = {
   CARE_LOG: DAILY_HABITS[0],
   REMINDER: DAILY_HABITS[1],
-  COMMENT: DAILY_HABITS[2],
-  PHOTO_POST: DAILY_HABITS[3],
 }
 
 export const DAILY_HABITS_MAX_POINTS = DAILY_HABITS.reduce((acc, item) => acc + item.points, 0)

@@ -68,8 +68,8 @@ export function StarterQuestsBanner() {
               </div>
               <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
                 {starterAllDone
-                  ? 'Log 1 pet care entry, reminder, comment (+10), or photo (+10) today to extend your 7-day streak bonus.'
-                  : `Finish your 5-step Starter Kit (+125 pts), do daily pet habits (+30 pts/day), or invite friends (+1,450 pts at 10 friends)!`}
+                  ? 'Log 1 pet care entry or add/complete a reminder today to extend your 7-day streak bonus.'
+                  : `Finish your 5-step Starter Kit (+125 pts), do daily pet habits (+10 pts/day), or invite friends (+1,450 pts at 10 friends)!`}
               </p>
             </div>
           </div>

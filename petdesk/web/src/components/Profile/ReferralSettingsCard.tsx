@@ -59,7 +59,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
   const [applyError, setApplyError] = useState<string | null>(null)
   const [applySuccess, setApplySuccess] = useState<string | null>(null)
   const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null)
-  const [showReferredUsers, setShowReferredUsers] = useState(true)
+  const [showReferredUsers, setShowReferredUsers] = useState(false)
 
   const referralQuery = useQuery({
     queryKey: ['referrals', 'me'],
@@ -74,11 +74,14 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
   const referredUsersQuery = useQuery({
     queryKey: ['referrals', 'me', 'users'],
     queryFn: () => api.getMyReferredUsers(100),
-    enabled: canViewReferredUsers,
+    enabled: canViewReferredUsers && showReferredUsers,
   })
 
   const handleRefreshReferredUsers = () => {
-    void Promise.all([referralQuery.refetch(), referredUsersQuery.refetch()])
+    void Promise.all([
+      referralQuery.refetch(),
+      ...(showReferredUsers ? [referredUsersQuery.refetch()] : []),
+    ])
   }
 
   const generateMutation = useMutation({
@@ -331,6 +334,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                 <button
                   type="button"
                   onClick={() => setShowReferredUsers((prev) => !prev)}
+                  aria-expanded={showReferredUsers}
                   className="motion-press flex min-w-0 flex-1 items-center gap-2 text-left cursor-pointer"
                 >
                   <Users className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />

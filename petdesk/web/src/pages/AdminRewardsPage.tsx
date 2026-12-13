@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import {
   AlertTriangle,
   ArrowLeft,
@@ -28,6 +28,7 @@ import {
 } from '../lib/api'
 import { AppShell } from '../components/Layout/AppShell'
 import { RewardItemVisual } from '../components/Rewards/RewardItemVisual'
+import { navigateBackOrFallback } from '../lib/navigation'
 
 function FraudBadge({
   flag,
@@ -370,6 +371,7 @@ function CatalogItemEditor({
 }
 
 export function AdminRewardsPage() {
+  const navigate = useNavigate()
   const { user } = useAuth()
   const { showToast } = useToast()
   const queryClient = useQueryClient()
@@ -531,13 +533,14 @@ export function AdminRewardsPage() {
       {/* Header */}
       <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <Link
-            to="/profile"
-            aria-label="Back to profile"
-            className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)]"
+          <button
+            type="button"
+            onClick={() => navigateBackOrFallback(navigate, '/profile')}
+            aria-label="Go back"
+            className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)] cursor-pointer"
           >
             <ArrowLeft className="h-4.5 w-4.5" />
-          </Link>
+          </button>
           <div>
             <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
               Rewards &amp; Shopee Fulfillment Studio

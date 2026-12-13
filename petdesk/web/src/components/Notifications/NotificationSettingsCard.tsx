@@ -1,4 +1,13 @@
-import { BellRing, CheckCircle2, Loader2, Smartphone } from 'lucide-react'
+import { useState } from 'react'
+import {
+  BellRing,
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Loader2,
+  SlidersHorizontal,
+  Smartphone,
+} from 'lucide-react'
 import { BellColorIcon } from '../Icons/PetColorIcons'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type NotificationPreferences } from '../../lib/api'
@@ -44,6 +53,7 @@ export function NotificationSettingsCard() {
   const queryClient = useQueryClient()
   const { openSetupSheet, permissionState, isInstalledPwa } = useNotifications()
   const { showToast } = useToast()
+  const [showPreferences, setShowPreferences] = useState(false)
 
   const prefsQuery = useQuery({
     queryKey: ['notifications', 'preferences'],
@@ -106,6 +116,7 @@ export function NotificationSettingsCard() {
 
   const prefs = prefsQuery.data?.preferences
   const deviceCount = prefsQuery.data?.registeredDeviceCount ?? 0
+  const enabledCount = prefs ? PREF_TOGGLES.filter((item) => prefs[item.key]).length : null
 
   return (
     <section className="petdesk-card mt-4 p-5">
@@ -140,47 +151,75 @@ export function NotificationSettingsCard() {
         </button>
       </div>
 
-      {prefsQuery.isLoading ? (
-        <div className="flex justify-center py-6">
-          <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
-        </div>
-      ) : prefs ? (
-        <div className="mt-4 divide-y divide-[var(--color-divider)]">
-          {PREF_TOGGLES.map((item) => {
-            const enabled = prefs[item.key]
-            return (
-              <div
-                key={item.key}
-                className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
-              >
-                <div className="min-w-0">
-                  <p className="text-sm font-bold text-[var(--color-text)]">{item.label}</p>
-                  <p className="text-xs text-[var(--color-text-muted)]">{item.description}</p>
-                </div>
-                <button
-                  type="button"
-                  role="switch"
-                  aria-checked={enabled}
-                  aria-label={`Toggle ${item.label}`}
-                  onClick={() => handleTogglePreference(item.key, enabled)}
-                  className={`motion-press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
-                    enabled ? 'bg-[var(--color-secondary)]' : 'bg-[var(--color-border)]'
-                  }`}
-                >
-                  <span
-                    className={`inline-block h-6 w-6 rounded-full bg-white shadow-sm transition-transform duration-200 ${
-                      enabled ? 'translate-x-5' : 'translate-x-0'
-                    }`}
-                  />
-                </button>
+      <div className="mt-4 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5">
+        <button
+          type="button"
+          onClick={() => setShowPreferences((prev) => !prev)}
+          aria-expanded={showPreferences}
+          className="motion-press flex w-full items-center gap-2 text-left cursor-pointer"
+        >
+          <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+          <span className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
+            Alert Preferences
+          </span>
+          {enabledCount !== null && (
+            <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-primary)]">
+              {enabledCount}/{PREF_TOGGLES.length}
+            </span>
+          )}
+          {showPreferences ? (
+            <ChevronUp className="ml-auto h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+          ) : (
+            <ChevronDown className="ml-auto h-4 w-4 shrink-0 text-[var(--color-text-muted)]" />
+          )}
+        </button>
+
+        {showPreferences && (
+          <div className="motion-dropdown-enter mt-3">
+            {prefsQuery.isLoading ? (
+              <div className="flex justify-center py-4">
+                <Loader2 className="h-5 w-5 animate-spin text-[var(--color-primary)]" />
               </div>
-            )
-          })}
-        </div>
-      ) : null}
+            ) : prefs ? (
+              <div className="divide-y divide-[var(--color-divider)]">
+                {PREF_TOGGLES.map((item) => {
+                  const enabled = prefs[item.key]
+                  return (
+                    <div
+                      key={item.key}
+                      className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
+                    >
+                      <div className="min-w-0">
+                        <p className="text-sm font-bold text-[var(--color-text)]">{item.label}</p>
+                        <p className="text-xs text-[var(--color-text-muted)]">{item.description}</p>
+                      </div>
+                      <button
+                        type="button"
+                        role="switch"
+                        aria-checked={enabled}
+                        aria-label={`Toggle ${item.label}`}
+                        onClick={() => handleTogglePreference(item.key, enabled)}
+                        className={`motion-press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
+                          enabled ? 'bg-[var(--color-secondary)]' : 'bg-[var(--color-border)]'
+                        }`}
+                      >
+                        <span
+                          className={`inline-block h-6 w-6 rounded-full bg-[#ffffff] shadow-sm transition-transform duration-200 ${
+                            enabled ? 'translate-x-5' : 'translate-x-0'
+                          }`}
+                        />
+                      </button>
+                    </div>
+                  )
+                })}
+              </div>
+            ) : null}
+          </div>
+        )}
+      </div>
 
       {permissionState === 'denied' && (
-        <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800">
+        <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
           <BellRing className="h-3.5 w-3.5 shrink-0" />
           Browser notifications are currently blocked. Allow notifications for PetDesk in your
           browser site settings to receive lock-screen pushes.

@@ -13,7 +13,6 @@ import {
 } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 import { runPostResponseTask } from '../lib/backgroundTasks.js'
-import { recordDailyHabitAndStreak } from '../services/rewardsService.js'
 
 const listCommentsSchema = z.object({
   cursor: z.string().optional(),
@@ -380,18 +379,13 @@ commentsRouter.post('/posts/:postId/comments', requireAuth, async (req: AuthedRe
       await Promise.all(tasks)
     })
 
-    const isQualifyingCommentHabit = postAuthorId !== userId && content.trim().length >= 3
-    const rewardEarned = isQualifyingCommentHabit
-      ? await recordDailyHabitAndStreak(userId, 'COMMENT')
-      : null
-
     res.status(201).json({
       comment: {
         ...serializeComment(created),
         isLiked: false,
         repliesPreview: [],
       },
-      rewardEarned: rewardEarned && rewardEarned.pointsAwarded > 0 ? rewardEarned : null,
+      rewardEarned: null,
     })
   } catch (err) {
     next(err)
