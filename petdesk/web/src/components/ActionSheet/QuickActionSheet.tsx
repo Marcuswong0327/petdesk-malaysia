@@ -8,6 +8,7 @@ import {
   ImagePlus,
   Loader2,
   Lock,
+  Palette,
   PawPrint,
   Plus,
   PlusCircle,
@@ -17,6 +18,14 @@ import {
 } from 'lucide-react'
 import { BellColorIcon, GroomingSparkleIcon } from '../Icons/PetColorIcons'
 import { PetSpeciesEmoji } from '../Icons/PetEmoji'
+import { PetAvatar } from '../Pets/PetAvatar'
+import { MochiAvatarBuilder } from '../Pets/MochiAvatarBuilder'
+import {
+  defaultEarsForSpecies,
+  defaultMochiForPet,
+  serializeMochiAvatar,
+  type MochiAvatarConfig,
+} from '../../lib/mochiAvatar'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
@@ -161,6 +170,10 @@ function QuickActionSheetInner({
   const [petSpecies, setPetSpecies] = useState<'Dog' | 'Cat' | 'Rabbit' | 'Bird' | 'Other'>('Dog')
   const [petBreed, setPetBreed] = useState('')
   const [petBirthdate, setPetBirthdate] = useState('')
+  const [petMochi, setPetMochi] = useState<MochiAvatarConfig>(() =>
+    defaultMochiForPet({ name: '', species: 'Dog' }),
+  )
+  const [petMochiOpen, setPetMochiOpen] = useState(false)
 
   const typesQuery = useQuery({
     queryKey: ['care-log-types'],
@@ -184,6 +197,7 @@ function QuickActionSheetInner({
         species: petSpecies,
         breed: petBreed.trim() || null,
         birthdate: petBirthdate.trim() || null,
+        avatarUrl: serializeMochiAvatar(petMochi),
       }),
     onSuccess: (res) => {
       queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
@@ -193,6 +207,8 @@ function QuickActionSheetInner({
       setPetName('')
       setPetBreed('')
       setPetBirthdate('')
+      setPetMochi(defaultMochiForPet({ name: '', species: 'Dog' }))
+      setPetMochiOpen(false)
       setErrorMsg(null)
       setStepDir('back')
       setStep(returnStepAfterPet)
@@ -268,7 +284,12 @@ function QuickActionSheetInner({
       categoryLabel: selectedLog.label,
       petId: selectedPetId,
       pet: selectedPet
-        ? { id: selectedPet.id, name: selectedPet.name, species: selectedPet.species }
+        ? {
+            id: selectedPet.id,
+            name: selectedPet.name,
+            species: selectedPet.species,
+            avatarUrl: selectedPet.avatarUrl,
+          }
         : null,
       loggedAt: iso,
       note: logNote.trim() || null,
@@ -290,7 +311,12 @@ function QuickActionSheetInner({
     const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
     const tempId = `optimistic-rem-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`
     const petObj = selectedPet
-      ? { id: selectedPet.id, name: selectedPet.name, species: selectedPet.species }
+      ? {
+          id: selectedPet.id,
+          name: selectedPet.name,
+          species: selectedPet.species,
+          avatarUrl: selectedPet.avatarUrl,
+        }
       : null
     const tempReminder: ReminderItem = {
       id: tempId,
@@ -493,9 +519,13 @@ function QuickActionSheetInner({
                     onClick={() => setPetMenuOpen((prev) => !prev)}
                     className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                   >
-                    <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
-                      <PetSpeciesEmoji species={selectedPet?.species} className="h-4 w-4" />
-                    </span>
+                    {selectedPet ? (
+                      <PetAvatar pet={selectedPet} size="xs" shape="rounded" />
+                    ) : (
+                      <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
+                        <PetSpeciesEmoji species={undefined} className="h-4 w-4" />
+                      </span>
+                    )}
                     <span>{selectedPet?.name ?? 'Select Pet'}</span>
                     <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
                       {selectedPet?.species}
@@ -529,7 +559,7 @@ function QuickActionSheetInner({
                             }`}
                           >
                             <span className="flex items-center gap-2 truncate">
-                              <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
+                              <PetAvatar pet={pet} size="sm" shape="rounded" />
                               <span className="truncate">
                                 {pet.name}{' '}
                                 <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
@@ -1109,6 +1139,43 @@ function QuickActionSheetInner({
               }}
               className="petdesk-card space-y-4 p-4"
             >
+              {/* Live Mochi Avatar Preview + Inline Customizer */}
+              <div className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] p-3">
+                <div className="flex items-center justify-between gap-3">
+                  <div className="flex items-center gap-3">
+                    <PetAvatar config={petMochi} size="lg" shape="squircle" ring />
+                    <div>
+                      <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
+                        {petName.trim() ? `${petName.trim()}'s Mochi` : 'Mochi Pet Avatar'}
+                      </p>
+                      <p className="text-[11px] text-[var(--color-text-muted)]">
+                        Tap Style to customize ears, coat &amp; face
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setPetMochiOpen((prev) => !prev)}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] cursor-pointer"
+                  >
+                    <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    {petMochiOpen ? 'Done' : 'Style'}
+                  </button>
+                </div>
+
+                {petMochiOpen && (
+                  <div className="motion-modal-enter mt-3 border-t border-[var(--color-divider)] pt-3">
+                    <MochiAvatarBuilder
+                      value={petMochi}
+                      onChange={setPetMochi}
+                      petName={petName}
+                      species={petSpecies}
+                      compact
+                    />
+                  </div>
+                )}
+              </div>
+
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
                   Pet Name
@@ -1133,7 +1200,10 @@ function QuickActionSheetInner({
                     <button
                       key={sp}
                       type="button"
-                      onClick={() => setPetSpecies(sp)}
+                      onClick={() => {
+                        setPetSpecies(sp)
+                        setPetMochi((prev) => ({ ...prev, ears: defaultEarsForSpecies(sp) }))
+                      }}
                       className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
                         petSpecies === sp
                           ? 'bg-[var(--color-secondary)] text-white'

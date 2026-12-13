@@ -1,0 +1,410 @@
+import { useEffect, useState, type FormEvent } from 'react'
+import { createPortal } from 'react-dom'
+import { Loader2, Sparkles, X } from 'lucide-react'
+import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
+import { api, type GalleryResponse, type PetItem } from '../../lib/api'
+import {
+  defaultEarsForSpecies,
+  defaultMochiForPet,
+  resolveMochiConfig,
+  serializeMochiAvatar,
+  type MochiAvatarConfig,
+} from '../../lib/mochiAvatar'
+import { toLocalDateInputValue } from '../../lib/galleryUtils'
+import {
+  patchGalleryCache,
+  restoreQueryCaches,
+  snapshotQueryCaches,
+} from '../../lib/optimisticCache'
+import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useToast } from '../../contexts/ToastContext'
+import { PetSpeciesEmoji } from '../Icons/PetEmoji'
+import { MochiAvatarBuilder } from './MochiAvatarBuilder'
+
+type PetSpecies = 'Dog' | 'Cat' | 'Rabbit' | 'Bird' | 'Other'
+const SPECIES_OPTIONS: readonly PetSpecies[] = ['Dog', 'Cat', 'Rabbit', 'Bird', 'Other']
+
+function normalizeSpecies(species?: string | null): PetSpecies {
+  const found = SPECIES_OPTIONS.find((s) => s.toLowerCase() === (species ?? '').toLowerCase())
+  return found ?? 'Dog'
+}
+
+export interface PetAvatarEditorSheetProps {
+  open: boolean
+  pet?: PetItem | null
+  initialSection?: 'avatar' | 'details'
+  onClose: () => void
+  onSaved?: (pet: PetItem) => void
+}
+
+interface InnerProps {
+  pet?: PetItem | null
+  initialSection: 'avatar' | 'details'
+  onClose: () => void
+  onSaved?: (pet: PetItem) => void
+}
+
+function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: InnerProps) {
+  const isEditing = Boolean(pet)
+  const queryClient = useQueryClient()
+  const { showToast } = useToast()
+
+  const [section, setSection] = useState<'avatar' | 'details'>(
+    isEditing ? initialSection : 'details',
+  )
+  const [name, setName] = useState(pet?.name ?? '')
+  const [species, setSpecies] = useState<PetSpecies>(normalizeSpecies(pet?.species))
+  const [breed, setBreed] = useState(pet?.breed ?? '')
+  const [birthdate, setBirthdate] = useState(pet?.birthdate ?? '')
+  const [mochiConfig, setMochiConfig] = useState<MochiAvatarConfig>(() =>
+    pet ? resolveMochiConfig(pet) : defaultMochiForPet({ name: '', species: 'Dog' }),
+  )
+  const [errorMsg, setErrorMsg] = useState<string | null>(null)
+  const [closing, setClosing] = useState(false)
+
+  useBodyScrollLock(true)
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setClosing(true)
+    }
+    window.addEventListener('keydown', onKeyDown)
+    return () => window.removeEventListener('keydown', onKeyDown)
+  }, [])
+
+  const requestClose = () => setClosing(true)
+
+  const handleSpeciesChange = (nextSpecies: PetSpecies) => {
+    setSpecies(nextSpecies)
+    setMochiConfig((prev) => ({
+      ...prev,
+      ears: defaultEarsForSpecies(nextSpecies),
+    }))
+  }
+
+  const saveMutation = useMutation({
+    mutationFn: async () => {
+      const avatarUrl = serializeMochiAvatar(mochiConfig)
+      const trimmedName = name.trim()
+      if (!trimmedName) {
+        throw new Error('Pet name is required')
+      }
+
+      if (pet) {
+        const res = await api.updatePet(pet.id, {
+          name: trimmedName,
+          species,
+          breed: breed.trim() || null,
+          birthdate: birthdate.trim() || null,
+          avatarUrl,
+        })
+        return res.pet
+      }
+
+      const res = await api.createPet({
+        name: trimmedName,
+        species,
+        breed: breed.trim() || null,
+        birthdate: birthdate.trim() || null,
+        avatarUrl,
+      })
+      return res.pet
+    },
+    onMutate: () => {
+      if (!pet) return undefined
+      const avatarUrl = serializeMochiAvatar(mochiConfig)
+      const snapshot = snapshotQueryCaches(queryClient, [['pets'], ['gallery', pet.id]])
+      const optimisticPet: PetItem = {
+        ...pet,
+        name: name.trim() || pet.name,
+        species,
+        breed: breed.trim() || null,
+        birthdate: birthdate.trim() || null,
+        avatarUrl,
+      }
+
+      queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
+        old
+          ? { items: old.items.map((p) => (p.id === pet.id ? optimisticPet : p)) }
+          : old,
+      )
+      patchGalleryCache(queryClient, pet.id, (old: InfiniteData<GalleryResponse>) => ({
+        ...old,
+        pages: old.pages.map((page) => ({
+          ...page,
+          pet: {
+            ...page.pet,
+            name: optimisticPet.name,
+            species: optimisticPet.species,
+            birthdate: optimisticPet.birthdate,
+            avatarUrl: optimisticPet.avatarUrl,
+          },
+        })),
+      }))
+      return { snapshot }
+    },
+    onSuccess: (savedPet) => {
+      queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) => {
+        if (!old) return { items: [savedPet] }
+        const exists = old.items.some((p) => p.id === savedPet.id)
+        return exists
+          ? { items: old.items.map((p) => (p.id === savedPet.id ? savedPet : p)) }
+          : { items: [...old.items, savedPet] }
+      })
+      if (pet) {
+        patchGalleryCache(queryClient, savedPet.id, (old: InfiniteData<GalleryResponse>) => ({
+          ...old,
+          pages: old.pages.map((page) => ({
+            ...page,
+            pet: {
+              ...page.pet,
+              name: savedPet.name,
+              species: savedPet.species,
+              birthdate: savedPet.birthdate,
+              avatarUrl: savedPet.avatarUrl,
+            },
+          })),
+        }))
+        void queryClient.invalidateQueries({ queryKey: ['calendar'] })
+      }
+      showToast(
+        pet ? `${savedPet.name}'s Mochi avatar updated!` : `Welcome ${savedPet.name} to PetDesk!`,
+      )
+      onSaved?.(savedPet)
+      setClosing(true)
+    },
+    onError: (err, _vars, ctx) => {
+      if (ctx?.snapshot) {
+        restoreQueryCaches(queryClient, ctx.snapshot)
+      }
+      setErrorMsg(err instanceof Error ? err.message : 'Could not save pet')
+    },
+  })
+
+  const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
+    setErrorMsg(null)
+    if (!name.trim()) {
+      setSection('details')
+      setErrorMsg('Please enter your pet name first.')
+      return
+    }
+    saveMutation.mutate()
+  }
+
+  return createPortal(
+    <div
+      role="dialog"
+      aria-modal="true"
+      aria-label={isEditing ? `Customize ${pet?.name}` : 'Create Mochi Pet'}
+      className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:p-4 ${
+        closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
+      }`}
+      onClick={requestClose}
+    >
+      <div
+        className={`flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[var(--color-surface)] shadow-2xl sm:rounded-3xl ${
+          closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
+        }`}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) {
+            onClose()
+          }
+        }}
+        onClick={(e) => e.stopPropagation()}
+      >
+        {/* Header */}
+        <div className="shrink-0 bg-[var(--color-accent)] px-5 pb-3.5 pt-3">
+          <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--color-text)]/20 sm:hidden" />
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-2xs">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                {isEditing ? `${pet?.name}'s Mochi Studio` : 'Add New Pet'}
+              </h2>
+            </div>
+            <button
+              type="button"
+              onClick={requestClose}
+              aria-label="Close Mochi studio"
+              className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text)] shadow-2xs cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
+          </div>
+
+          {/* Mode Toggle: Mochi Avatar vs Pet Details */}
+          <div className="mt-3 grid grid-cols-2 gap-1.5 rounded-full bg-[var(--color-surface)] p-1">
+            <button
+              type="button"
+              onClick={() => setSection('avatar')}
+              className={`motion-press petdesk-pill py-1.5 text-xs font-bold cursor-pointer ${
+                section === 'avatar'
+                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
+                  : 'text-[var(--color-text-soft)]'
+              }`}
+            >
+              Mochi Avatar
+            </button>
+            <button
+              type="button"
+              onClick={() => setSection('details')}
+              className={`motion-press petdesk-pill py-1.5 text-xs font-bold cursor-pointer ${
+                section === 'details'
+                  ? 'bg-[var(--color-secondary)] text-white shadow-xs'
+                  : 'text-[var(--color-text-soft)]'
+              }`}
+            >
+              Pet Details
+            </button>
+          </div>
+        </div>
+
+        {/* Scrollable Content */}
+        <form
+          id="pet-mochi-editor-form"
+          onSubmit={handleSubmit}
+          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 py-4"
+        >
+          {errorMsg && (
+            <div className="motion-modal-enter mb-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
+              {errorMsg}
+            </div>
+          )}
+
+          {section === 'avatar' ? (
+            <div key="avatar" className="motion-step-forward">
+              <MochiAvatarBuilder
+                value={mochiConfig}
+                onChange={setMochiConfig}
+                petName={name || pet?.name}
+                species={species}
+              />
+            </div>
+          ) : (
+            <div key="details" className="motion-step-back space-y-4">
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Pet Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  maxLength={60}
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                  placeholder="e.g., Mochi, Chocolate, Oyen"
+                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Species
+                </label>
+                <div className="mt-2 flex flex-wrap gap-2">
+                  {SPECIES_OPTIONS.map((sp) => (
+                    <button
+                      key={sp}
+                      type="button"
+                      onClick={() => handleSpeciesChange(sp)}
+                      className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold cursor-pointer ${
+                        species === sp
+                          ? 'bg-[var(--color-secondary)] text-white'
+                          : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-soft)]'
+                      }`}
+                    >
+                      <PetSpeciesEmoji species={sp} className="h-4 w-4" />
+                      <span>{sp}</span>
+                    </button>
+                  ))}
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Breed (optional)
+                </label>
+                <input
+                  type="text"
+                  maxLength={80}
+                  value={breed}
+                  onChange={(e) => setBreed(e.target.value)}
+                  placeholder="e.g., Toy Poodle, British Shorthair"
+                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-[var(--color-text-soft)]">
+                  Birthday / Adoption Date (optional)
+                </label>
+                <input
+                  type="date"
+                  max={toLocalDateInputValue(new Date())}
+                  value={birthdate}
+                  onChange={(e) => setBirthdate(e.target.value)}
+                  className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+              </div>
+
+              {!isEditing && (
+                <button
+                  type="button"
+                  onClick={() => setSection('avatar')}
+                  className="motion-press flex w-full items-center justify-between rounded-2xl border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-4 py-3 text-left cursor-pointer hover:border-[var(--color-primary)]"
+                >
+                  <div>
+                    <p className="font-heading text-xs font-bold text-[var(--color-text)]">
+                      Customize Mochi Avatar
+                    </p>
+                    <p className="text-[11px] text-[var(--color-text-muted)]">
+                      Pick ears, coat color, pattern, expression &amp; cute accessories
+                    </p>
+                  </div>
+                  <Sparkles className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
+                </button>
+              )}
+            </div>
+          )}
+        </form>
+
+        {/* Sticky Footer */}
+        <div className="shrink-0 border-t border-[var(--color-divider)] bg-[var(--color-surface)] px-5 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-3.5 sm:pb-4">
+          <button
+            type="submit"
+            form="pet-mochi-editor-form"
+            disabled={saveMutation.isPending}
+            className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
+          >
+            {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
+            {isEditing ? 'Save Mochi Avatar' : 'Add Pet'}
+          </button>
+        </div>
+      </div>
+    </div>,
+    document.body,
+  )
+}
+
+export function PetAvatarEditorSheet({
+  open,
+  pet,
+  initialSection = 'avatar',
+  onClose,
+  onSaved,
+}: PetAvatarEditorSheetProps) {
+  if (!open) return null
+
+  return (
+    <PetAvatarEditorSheetInner
+      key={`${pet?.id ?? 'new'}-${initialSection}`}
+      pet={pet}
+      initialSection={initialSection}
+      onClose={onClose}
+      onSaved={onSaved}
+    />
+  )
+}

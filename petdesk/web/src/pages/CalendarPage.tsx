@@ -40,7 +40,8 @@ import {
   toLocalDateKey,
 } from '../lib/calendarDates'
 import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
-import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../components/Icons/PetEmoji'
+import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
+import { PetAvatar } from '../components/Pets/PetAvatar'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
 import { useUploadQueue } from '../contexts/UploadQueueContext'
@@ -284,7 +285,7 @@ export function CalendarPage() {
                     className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer"
                   >
                     {activePetObj ? (
-                      <PetSpeciesEmoji species={activePetObj.species} className="h-4 w-4 shrink-0" />
+                      <PetAvatar pet={activePetObj} size="xs" shape="rounded" />
                     ) : (
                       <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                     )}
@@ -331,7 +332,7 @@ export function CalendarPage() {
                             }`}
                           >
                             <span className="flex items-center gap-2 truncate">
-                              <PetSpeciesEmoji species={pet.species} className="h-4 w-4 shrink-0" />
+                              <PetAvatar pet={pet} size="sm" shape="rounded" />
                               <span className="truncate">{pet.name}</span>
                             </span>
                             {active && <Check className="h-3.5 w-3.5 shrink-0" />}
@@ -577,6 +578,12 @@ export function CalendarPage() {
                             <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 font-semibold text-[var(--color-text-soft)]">
                               {meta.label}
                             </span>
+                            {rem.pet && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 font-semibold text-[var(--color-text-soft)]">
+                                <PetAvatar pet={rem.pet} size="xs" shape="circle" />
+                                <span>{rem.pet.name}</span>
+                              </span>
+                            )}
                             {rem.scheduleType === 'REPEATING' && rem.repeatInterval && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-secondary-soft)] px-2 py-0.5 font-semibold text-[var(--color-secondary-hover)]">
                                 <Repeat className="h-3 w-3" />
@@ -630,8 +637,13 @@ export function CalendarPage() {
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-bold text-[var(--color-text)]">
                               {log.categoryLabel}
-                              {log.pet ? ` — ${log.pet.name}` : ''}
                             </p>
+                            {log.pet && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-[var(--color-text-soft)]">
+                                <PetAvatar pet={log.pet} size="xs" shape="circle" />
+                                <span>{log.pet.name}</span>
+                              </span>
+                            )}
                             <span className="text-[11px] text-[var(--color-text-muted)]">
                               {formatShortTime(log.loggedAt)}
                             </span>

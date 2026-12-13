@@ -51,6 +51,7 @@ export const CARE_LOG_SELECT = {
       id: true,
       name: true,
       species: true,
+      avatarUrl: true,
     },
   },
   images: {
