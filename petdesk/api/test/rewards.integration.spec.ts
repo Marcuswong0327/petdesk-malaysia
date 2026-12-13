@@ -94,7 +94,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     expect(tng.pointsCost).toBe(1000)
   })
 
-  it('awards idempotent Starter Kit (+125), 5-step Referral (+100 each) + 3-friend milestone (+50), Daily Habits + Streak, atomic WhatsApp Redemption + Admin Refund, and soft fraud flags', async () => {
+  it('awards idempotent Starter Kit (+150), 5-step Referral (+100 each) + 3-friend milestone (+50), Daily Habits + Streak, atomic WhatsApp Redemption + Admin Refund, and soft fraud flags', async () => {
     await request(app).post('/api/auth/sync').set(adminHeaders()).expect(200)
     const hostSync = await request(app).post('/api/auth/sync').set(devAuthHeaders(HOST)).expect(200)
     const hostId: string = hostSync.body.user.id
@@ -165,14 +165,16 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     await completeAll5ForFriend(REF_2, sharedPushToken)
     await completeAll5ForFriend(REF_3, `${MARKER}-unique-token-ref3-1234567890`)
 
-    // Verify REF_1 received 125 starter pts only (posting a photo does NOT award a daily habit or streak)
+    // Verify REF_1 received 150 starter pts only (posting a photo does NOT award a daily habit or streak)
     const ref1Overview1 = await request(app)
       .get('/api/rewards/overview')
       .set(devAuthHeaders(REF_1))
       .expect(200)
     expect(ref1Overview1.body.starterKit.completedCount).toBe(5)
     expect(ref1Overview1.body.starterKit.bonusAwarded).toBe(true)
-    expect(ref1Overview1.body.pointsBalance).toBe(125)
+    expect(ref1Overview1.body.starterKit.bonusPoints).toBe(50)
+    expect(ref1Overview1.body.starterKit.totalPossiblePoints).toBe(150)
+    expect(ref1Overview1.body.pointsBalance).toBe(150)
     expect(ref1Overview1.body.streak.currentStreak).toBe(0)
     expect(ref1Overview1.body.streak.activeToday).toBe(false)
     expect(ref1Overview1.body.dailyHabits.items.map((h: { key: string }) => h.key)).toEqual([
@@ -186,7 +188,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .get('/api/rewards/overview')
       .set(devAuthHeaders(REF_1))
       .expect(200)
-    expect(ref1Overview2.body.pointsBalance).toBe(125)
+    expect(ref1Overview2.body.pointsBalance).toBe(150)
 
     // Verify HOST received 3 * 100 (qualified referrals) + 50 (3-friend milestone) = 350 pts
     const hostOverview1 = await request(app)
@@ -253,7 +255,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .get('/api/rewards/overview')
       .set(devAuthHeaders(REF_1))
       .expect(200)
-    expect(ref1OverviewAfterComment.body.pointsBalance).toBe(125)
+    expect(ref1OverviewAfterComment.body.pointsBalance).toBe(150)
     expect(ref1OverviewAfterComment.body.streak.currentStreak).toBe(0)
     expect(ref1OverviewAfterComment.body.streak.activeToday).toBe(false)
 
@@ -295,7 +297,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .expect(201)
     const testGiftId: string = createdGiftRes.body.item.id
 
-    // REF_1 (125 pts) cannot redeem 300-pt gift -> 400 INSUFFICIENT_POINTS
+    // REF_1 (150 pts) cannot redeem 300-pt gift -> 400 INSUFFICIENT_POINTS
     await request(app)
       .post('/api/rewards/redeem')
       .set(devAuthHeaders(REF_1))

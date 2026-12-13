@@ -631,7 +631,7 @@ export function RewardsPage() {
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-soft)]">
                       Every friend who signs up with your link &amp; finishes all 5 Starter Kit
-                      steps gets <strong>+125 pts</strong>, and you get{' '}
+                      steps gets <strong>+{data.starterKit.totalPossiblePoints} pts</strong>, and you get{' '}
                       <strong>+{data.referralProgress.pointsPerQualified} pts</strong> plus huge
                       milestone bonuses below!
                     </p>

@@ -50,7 +50,7 @@ export const STARTER_TASKS: readonly StarterTaskDefinition[] = [
   },
 ] as const
 
-export const STARTER_COMPLETE_BONUS_POINTS = 25
+export const STARTER_COMPLETE_BONUS_POINTS = 50
 export const STARTER_TOTAL_POINTS =
   STARTER_TASKS.reduce((acc, item) => acc + item.points, 0) + STARTER_COMPLETE_BONUS_POINTS
 
