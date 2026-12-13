@@ -40,6 +40,7 @@ import {
   toLocalDateKey,
 } from '../lib/calendarDates'
 import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
+import { hasCustomPetAvatar } from '../lib/mochiAvatar'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { PetAvatar } from '../components/Pets/PetAvatar'
 import { useQuickAction } from '../contexts/QuickActionContext'
@@ -282,14 +283,26 @@ export function CalendarPage() {
                       setPetMenuOpen((prev) => !prev)
                       setViewMenuOpen(false)
                     }}
-                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer"
+                    className={`motion-press petdesk-pill inline-flex items-center bg-white text-xs font-bold text-[var(--color-text)] shadow-xs cursor-pointer ${
+                      activePetObj && hasCustomPetAvatar(activePetObj.avatarUrl)
+                        ? 'gap-2 py-1 pl-1.5 pr-3'
+                        : 'gap-2 px-3 py-1.5'
+                    }`}
                   >
                     {activePetObj ? (
-                      <PetAvatar pet={activePetObj} size="xs" shape="rounded" />
+                      <PetAvatar
+                        pet={activePetObj}
+                        size={hasCustomPetAvatar(activePetObj.avatarUrl) ? 'sm' : 'xs'}
+                        shape="rounded"
+                        fallback="emoji"
+                        ring={hasCustomPetAvatar(activePetObj.avatarUrl)}
+                      />
                     ) : (
-                      <PawPrint className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                      <PawPrint className="h-4 w-4 text-[var(--color-primary)]" />
                     )}
-                    <span>{activePetObj ? activePetObj.name : 'All Pets'}</span>
+                    <span className="max-w-[110px] truncate">
+                      {activePetObj ? activePetObj.name : 'All Pets'}
+                    </span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200 ${
                         petMenuOpen ? 'rotate-180' : ''
@@ -298,24 +311,31 @@ export function CalendarPage() {
                   </button>
 
                   {petMenuOpen && (
-                    <div className="motion-dropdown-enter absolute left-0 top-9 z-30 w-44 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-60 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-white p-2 shadow-xl">
                       <button
                         type="button"
                         onClick={() => {
                           setPetFilterMode('all')
                           setPetMenuOpen(false)
                         }}
-                        className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
+                        className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer ${
                           petFilterMode === 'all'
                             ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                             : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                         }`}
                       >
-                        <span>All Pets</span>
-                        {petFilterMode === 'all' && <Check className="h-3.5 w-3.5" />}
+                        <span className="flex items-center gap-3">
+                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
+                            <PawPrint className="h-4.5 w-4.5" />
+                          </span>
+                          <span>All Pets</span>
+                        </span>
+                        {petFilterMode === 'all' && <Check className="h-4 w-4 shrink-0" />}
                       </button>
+
                       {pets.map((pet) => {
                         const active = petFilterMode === 'selected' && pet.id === selectedPetId
+                        const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
                         return (
                           <button
                             key={pet.id}
@@ -325,17 +345,30 @@ export function CalendarPage() {
                               setPetFilterMode('selected')
                               setPetMenuOpen(false)
                             }}
-                            className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-xs font-bold cursor-pointer ${
+                            className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-bold cursor-pointer ${
                               active
                                 ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                                 : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                             }`}
                           >
-                            <span className="flex items-center gap-2 truncate">
-                              <PetAvatar pet={pet} size="sm" shape="rounded" />
-                              <span className="truncate">{pet.name}</span>
+                            <span className="flex min-w-0 items-center gap-3">
+                              <PetAvatar
+                                pet={pet}
+                                size="md"
+                                shape="squircle"
+                                fallback="emoji"
+                                ring={hasCustom}
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-[13px] font-extrabold">
+                                  {pet.name}
+                                </span>
+                                <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
+                                  {pet.species}
+                                </span>
+                              </span>
                             </span>
-                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                            {active && <Check className="h-4 w-4 shrink-0" />}
                           </button>
                         )
                       })}
@@ -579,8 +612,14 @@ export function CalendarPage() {
                               {meta.label}
                             </span>
                             {rem.pet && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 font-semibold text-[var(--color-text-soft)]">
-                                <PetAvatar pet={rem.pet} size="xs" shape="circle" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 font-semibold text-[var(--color-text-soft)]">
+                                <PetAvatar
+                                  pet={rem.pet}
+                                  size="xs"
+                                  shape="rounded"
+                                  fallback="emoji"
+                                  className="h-5 w-5"
+                                />
                                 <span>{rem.pet.name}</span>
                               </span>
                             )}
@@ -639,8 +678,14 @@ export function CalendarPage() {
                               {log.categoryLabel}
                             </p>
                             {log.pet && (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-[var(--color-text-soft)]">
-                                <PetAvatar pet={log.pet} size="xs" shape="circle" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-[var(--color-text-soft)]">
+                                <PetAvatar
+                                  pet={log.pet}
+                                  size="xs"
+                                  shape="rounded"
+                                  fallback="emoji"
+                                  className="h-5 w-5"
+                                />
                                 <span>{log.pet.name}</span>
                               </span>
                             )}

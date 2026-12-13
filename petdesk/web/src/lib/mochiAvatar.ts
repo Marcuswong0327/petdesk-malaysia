@@ -281,6 +281,10 @@ export function isHttpAvatarUrl(value?: string | null): boolean {
   return /^https?:\/\//i.test(value.trim())
 }
 
+export function hasCustomPetAvatar(avatarUrl?: string | null): boolean {
+  return Boolean(parseMochiAvatar(avatarUrl) || isHttpAvatarUrl(avatarUrl))
+}
+
 function hashSeed(input: string): number {
   let hash = 2166136261
   for (let i = 0; i < input.length; i += 1) {

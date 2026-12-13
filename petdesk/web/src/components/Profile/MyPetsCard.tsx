@@ -3,7 +3,7 @@ import { Palette, Plus, Sparkles } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import type { PetItem } from '../../lib/api'
 import { formatShortMonthYear } from '../../lib/galleryUtils'
-import type { MochiAvatarConfig } from '../../lib/mochiAvatar'
+import { hasCustomPetAvatar, type MochiAvatarConfig } from '../../lib/mochiAvatar'
 import { MochiAvatarSvg, PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 
@@ -134,50 +134,53 @@ export function MyPetsCard() {
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
-          {pets.map((pet) => (
-            <div
-              key={pet.id}
-              className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] p-3"
-            >
-              <button
-                type="button"
-                onClick={() => openCustomizePet(pet)}
-                className="motion-press flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+          {pets.map((pet) => {
+            const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
+            return (
+              <div
+                key={pet.id}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] p-3"
               >
-                <PetAvatar pet={pet} size="lg" shape="squircle" ring />
-                <div className="min-w-0">
-                  <p className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
-                    {pet.name}
-                  </p>
-                  <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
-                    <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
-                      {pet.species}
-                    </span>
-                    {pet.breed && (
-                      <span className="truncate text-[11px] font-medium text-[var(--color-text-muted)]">
-                        {pet.breed}
+                <button
+                  type="button"
+                  onClick={() => openCustomizePet(pet)}
+                  className="motion-press flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                >
+                  <PetAvatar pet={pet} size="lg" shape="squircle" fallback="emoji" ring={hasCustom} />
+                  <div className="min-w-0">
+                    <p className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
+                      {pet.name}
+                    </p>
+                    <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+                        {pet.species}
                       </span>
+                      {pet.breed && (
+                        <span className="truncate text-[11px] font-medium text-[var(--color-text-muted)]">
+                          {pet.breed}
+                        </span>
+                      )}
+                    </div>
+                    {pet.birthdate && (
+                      <p className="mt-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                        Born {formatShortMonthYear(pet.birthdate)}
+                      </p>
                     )}
                   </div>
-                  {pet.birthdate && (
-                    <p className="mt-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
-                      Born {formatShortMonthYear(pet.birthdate)}
-                    </p>
-                  )}
-                </div>
-              </button>
+                </button>
 
-              <button
-                type="button"
-                onClick={() => openCustomizePet(pet)}
-                aria-label={`Customize ${pet.name}'s Mochi avatar`}
-                className="motion-press petdesk-pill inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-              >
-                <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                Style
-              </button>
-            </div>
-          ))}
+                <button
+                  type="button"
+                  onClick={() => openCustomizePet(pet)}
+                  aria-label={`Customize ${pet.name}'s Mochi avatar`}
+                  className="motion-press petdesk-pill inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                >
+                  <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  {hasCustom ? 'Style' : 'Create'}
+                </button>
+              </div>
+            )
+          })}
         </div>
       )}
 

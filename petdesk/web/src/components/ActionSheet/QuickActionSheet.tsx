@@ -23,6 +23,7 @@ import { MochiAvatarBuilder } from '../Pets/MochiAvatarBuilder'
 import {
   defaultEarsForSpecies,
   defaultMochiForPet,
+  hasCustomPetAvatar,
   serializeMochiAvatar,
   type MochiAvatarConfig,
 } from '../../lib/mochiAvatar'
@@ -174,6 +175,7 @@ function QuickActionSheetInner({
     defaultMochiForPet({ name: '', species: 'Dog' }),
   )
   const [petMochiOpen, setPetMochiOpen] = useState(false)
+  const [petMochiCustomized, setPetMochiCustomized] = useState(false)
 
   const typesQuery = useQuery({
     queryKey: ['care-log-types'],
@@ -197,7 +199,7 @@ function QuickActionSheetInner({
         species: petSpecies,
         breed: petBreed.trim() || null,
         birthdate: petBirthdate.trim() || null,
-        avatarUrl: serializeMochiAvatar(petMochi),
+        avatarUrl: petMochiCustomized ? serializeMochiAvatar(petMochi) : null,
       }),
     onSuccess: (res) => {
       queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
@@ -209,6 +211,7 @@ function QuickActionSheetInner({
       setPetBirthdate('')
       setPetMochi(defaultMochiForPet({ name: '', species: 'Dog' }))
       setPetMochiOpen(false)
+      setPetMochiCustomized(false)
       setErrorMsg(null)
       setStepDir('back')
       setStep(returnStepAfterPet)
@@ -520,7 +523,13 @@ function QuickActionSheetInner({
                     className="motion-press petdesk-pill inline-flex items-center gap-2 bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-[var(--color-cream-soft)] cursor-pointer"
                   >
                     {selectedPet ? (
-                      <PetAvatar pet={selectedPet} size="xs" shape="rounded" />
+                      <PetAvatar
+                        pet={selectedPet}
+                        size={hasCustomPetAvatar(selectedPet.avatarUrl) ? 'sm' : 'xs'}
+                        shape="rounded"
+                        fallback="emoji"
+                        ring={hasCustomPetAvatar(selectedPet.avatarUrl)}
+                      />
                     ) : (
                       <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-cream-soft)]">
                         <PetSpeciesEmoji species={undefined} className="h-4 w-4" />
@@ -538,12 +547,13 @@ function QuickActionSheetInner({
                   </button>
 
                   {petMenuOpen && (
-                    <div className="motion-dropdown-enter absolute left-0 top-10 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
-                      <p className="px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-64 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-white p-2 shadow-xl">
+                      <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                         Switch Pet
                       </p>
                       {pets.map((pet) => {
                         const active = pet.id === selectedPetId
+                        const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
                         return (
                           <button
                             key={pet.id}
@@ -552,22 +562,30 @@ function QuickActionSheetInner({
                               setSelectedPetId(pet.id)
                               setPetMenuOpen(false)
                             }}
-                            className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-xs font-semibold transition cursor-pointer ${
+                            className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer ${
                               active
                                 ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                                 : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                             }`}
                           >
-                            <span className="flex items-center gap-2 truncate">
-                              <PetAvatar pet={pet} size="sm" shape="rounded" />
-                              <span className="truncate">
-                                {pet.name}{' '}
-                                <span className="text-[11px] font-normal text-[var(--color-text-muted)]">
-                                  · {pet.species}
+                            <span className="flex min-w-0 items-center gap-3">
+                              <PetAvatar
+                                pet={pet}
+                                size="md"
+                                shape="squircle"
+                                fallback="emoji"
+                                ring={hasCustom}
+                              />
+                              <span className="min-w-0">
+                                <span className="block truncate text-[13px] font-extrabold">
+                                  {pet.name}
+                                </span>
+                                <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
+                                  {pet.species}
                                 </span>
                               </span>
                             </span>
-                            {active && <Check className="h-3.5 w-3.5 shrink-0" />}
+                            {active && <Check className="h-4 w-4 shrink-0" />}
                           </button>
                         )
                       })}
@@ -1155,7 +1173,10 @@ function QuickActionSheetInner({
                   </div>
                   <button
                     type="button"
-                    onClick={() => setPetMochiOpen((prev) => !prev)}
+                    onClick={() => {
+                      setPetMochiOpen((prev) => !prev)
+                      setPetMochiCustomized(true)
+                    }}
                     className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] cursor-pointer"
                   >
                     <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
@@ -1167,7 +1188,10 @@ function QuickActionSheetInner({
                   <div className="motion-modal-enter mt-3 border-t border-[var(--color-divider)] pt-3">
                     <MochiAvatarBuilder
                       value={petMochi}
-                      onChange={setPetMochi}
+                      onChange={(next) => {
+                        setPetMochi(next)
+                        setPetMochiCustomized(true)
+                      }}
                       petName={petName}
                       species={petSpecies}
                       compact

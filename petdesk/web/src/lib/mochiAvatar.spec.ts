@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   defaultMochiForPet,
+  hasCustomPetAvatar,
   isHttpAvatarUrl,
   parseMochiAvatar,
   randomizeMochiAvatar,
@@ -32,10 +33,16 @@ describe('mochiAvatar serialization & defaults', () => {
     expect(parseMochiAvatar('mochi:v1:cat:oyen')).toBeNull()
   })
 
-  it('detects HTTP(S) photo URLs separately from Mochi codes', () => {
+  it('detects HTTP(S) photo URLs and custom pet avatars cleanly', () => {
     expect(isHttpAvatarUrl('https://cdn.petdesk.my/pet.webp')).toBe(true)
     expect(isHttpAvatarUrl('mochi:v1:cat:oyen:tabby:happy:none:cream')).toBe(false)
     expect(isHttpAvatarUrl(null)).toBe(false)
+
+    expect(hasCustomPetAvatar('mochi:v1:cat:oyen:tabby:happy:none:cream')).toBe(true)
+    expect(hasCustomPetAvatar('https://cdn.petdesk.my/pet.webp')).toBe(true)
+    expect(hasCustomPetAvatar(null)).toBe(false)
+    expect(hasCustomPetAvatar('')).toBe(false)
+    expect(hasCustomPetAvatar('invalid-value')).toBe(false)
   })
 
   it('produces deterministic species-aware defaults and fun name easter eggs', () => {

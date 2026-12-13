@@ -2,6 +2,7 @@ import { useId } from 'react'
 import {
   getBgPalette,
   getCoatPalette,
+  hasCustomPetAvatar,
   isHttpAvatarUrl,
   resolveMochiConfig,
   type MochiAccessory,
@@ -11,6 +12,7 @@ import {
   type MochiFace,
   type MochiPattern,
 } from '../../lib/mochiAvatar'
+import { PetSpeciesEmoji } from '../Icons/PetEmoji'
 
 export type PetAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 
@@ -716,6 +718,15 @@ export function MochiAvatarSvg({ config, className = 'h-full w-full', title }: M
   )
 }
 
+const EMOJI_INNER_CLASSES: Record<PetAvatarSize, string> = {
+  xs: 'h-4 w-4',
+  sm: 'h-5 w-5',
+  md: 'h-6 w-6',
+  lg: 'h-8 w-8',
+  xl: 'h-11 w-11',
+  '2xl': 'h-14 w-14',
+}
+
 export interface PetAvatarProps {
   pet?: {
     id?: string | null
@@ -726,6 +737,7 @@ export interface PetAvatarProps {
   config?: MochiAvatarConfig
   size?: PetAvatarSize
   shape?: keyof typeof SHAPE_CLASSES
+  fallback?: 'mochi' | 'emoji'
   className?: string
   ring?: boolean
 }
@@ -735,6 +747,7 @@ export function PetAvatar({
   config,
   size = 'md',
   shape = 'squircle',
+  fallback = 'mochi',
   className = '',
   ring = false,
 }: PetAvatarProps) {
@@ -751,6 +764,16 @@ export function PetAvatar({
         alt={pet?.name ?? 'Pet avatar'}
         className={`${sizeClass} ${shapeClass} ${ringClass} shrink-0 object-cover ${className}`}
       />
+    )
+  }
+
+  if (!config && fallback === 'emoji' && !hasCustomPetAvatar(pet?.avatarUrl)) {
+    return (
+      <span
+        className={`${sizeClass} ${shapeClass} inline-flex shrink-0 items-center justify-center bg-[var(--color-cream-soft)] ${className}`}
+      >
+        <PetSpeciesEmoji species={pet?.species} className={`${EMOJI_INNER_CLASSES[size]} shrink-0`} />
+      </span>
     )
   }
 
