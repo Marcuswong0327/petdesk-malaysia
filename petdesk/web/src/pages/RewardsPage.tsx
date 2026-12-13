@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
+  ArrowDown,
   ArrowLeft,
   Award,
   CheckCircle2,
@@ -135,6 +136,20 @@ export function RewardsPage() {
   const [guideOpen, setGuideOpen] = useState(false)
   const [selectedItem, setSelectedItem] = useState<RewardCatalogItem | null>(null)
   const [categoryFilter, setCategoryFilter] = useState<'ALL' | RewardCategory>('ALL')
+  const [highlightHabits, setHighlightHabits] = useState(false)
+  const dailyHabitsRef = useRef<HTMLElement | null>(null)
+
+  const handleScrollToDailyHabits = () => {
+    const prefersReducedMotion =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    dailyHabitsRef.current?.scrollIntoView({
+      behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      block: 'start',
+    })
+    setHighlightHabits(true)
+    window.setTimeout(() => setHighlightHabits(false), 1400)
+  }
 
   const overviewQuery = useQuery({
     queryKey: ['rewards', 'overview'],
@@ -321,22 +336,24 @@ export function RewardsPage() {
                         7-Day Habit Streak
                       </h2>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        Log <strong>1 pet care entry</strong> or <strong>add/complete a reminder</strong>{' '}
-                        today to light today&apos;s flame (resets 12:00 AM MYT).
+                        Complete any 1 daily habit below to continue the flame!
                       </p>
                     </div>
                   </div>
-                  <span
-                    className={`rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
-                      data.streak.activeToday
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
-                        : 'bg-amber-50 text-amber-800 dark:bg-amber-500/20 dark:text-amber-300'
-                    }`}
-                  >
-                    {data.streak.activeToday
-                      ? `Day ${data.streak.cycleDay} Lit ✓`
-                      : 'Complete 1 habit today'}
-                  </span>
+                  {data.streak.activeToday ? (
+                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                      Day {data.streak.cycleDay} Lit ✓
+                    </span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={handleScrollToDailyHabits}
+                      className="motion-press inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-800 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/20 dark:text-amber-300 dark:hover:bg-amber-500/30 cursor-pointer"
+                    >
+                      Complete 1 habit today
+                      <ArrowDown className="h-3 w-3 shrink-0" />
+                    </button>
+                  )}
                 </div>
 
                 {/* 7-day cycle pills */}
@@ -383,15 +400,19 @@ export function RewardsPage() {
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--color-cream-soft)] px-3 py-2 text-[11px] text-[var(--color-text-soft)]">
                   <span>
-                    🏆 Best streak: <strong>{data.streak.longestStreak} days</strong> · Day 7
-                    jackpot: <strong>+20 pts</strong> (+48 pts/week)
+                    🏆 Best streak: <strong>{data.streak.longestStreak} days</strong>
                   </span>
                   <span className="font-bold text-[var(--color-primary)]">Auto-credited</span>
                 </div>
               </section>
 
               {/* Daily Habits Card */}
-              <section className="petdesk-card p-5">
+              <section
+                ref={dailyHabitsRef}
+                className={`petdesk-card scroll-mt-20 p-5 transition-shadow duration-300 ${
+                  highlightHabits ? 'ring-2 ring-[var(--color-primary)]/50' : ''
+                }`}
+              >
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
