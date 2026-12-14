@@ -107,11 +107,11 @@ export function MyPetsCard() {
         </div>
       ) : pets.length === 0 ? (
         <div className="mt-4 flex flex-col items-center rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)] px-4 py-6 text-center">
-          <div className="flex items-center -space-x-2">
+          <div className="flex items-center -space-x-1">
             {SHOWCASE_MOCHIS.map((sample) => (
               <span
                 key={sample.id}
-                className="h-12 w-12 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] shadow-xs dark:border-[var(--color-border)]"
+                className="h-14 w-14 drop-shadow-[0_3px_5px_rgba(59,47,47,0.15)]"
               >
                 <MochiAvatarSvg config={sample.config} />
               </span>

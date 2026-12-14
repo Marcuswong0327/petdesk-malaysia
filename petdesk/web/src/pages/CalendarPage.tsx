@@ -325,8 +325,8 @@ export function CalendarPage() {
                         }`}
                       >
                         <span className="flex items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
-                            <PawPrint className="h-4.5 w-4.5" />
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
+                            <PawPrint className="h-5 w-5" />
                           </span>
                           <span>All Pets</span>
                         </span>

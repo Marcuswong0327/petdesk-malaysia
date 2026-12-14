@@ -88,7 +88,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
               className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] shadow-xs dark:border-[var(--color-border)]">
+                <span className="h-13 w-13 shrink-0 drop-shadow-[0_2px_4px_rgba(59,47,47,0.14)]">
                   <MochiAvatarSvg config={PROMPT_SAMPLE_MOCHI} />
                 </span>
                 <div className="min-w-0">
@@ -112,7 +112,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
               className="motion-press flex w-full items-center justify-between gap-3 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
             >
               <div className="flex items-center gap-3 min-w-0">
-                <span className="h-11 w-11 shrink-0 overflow-hidden rounded-2xl border-2 border-[var(--color-surface)] shadow-xs dark:border-[var(--color-border)]">
+                <span className="h-13 w-13 shrink-0 drop-shadow-[0_2px_4px_rgba(59,47,47,0.14)]">
                   <MochiAvatarSvg config={PROMPT_SAMPLE_MOCHI} />
                 </span>
                 <div className="min-w-0">
@@ -167,7 +167,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
                 type="button"
                 onClick={openCreatePet}
                 aria-label="Add another pet"
-                className="motion-press inline-flex h-[52px] shrink-0 items-center gap-1 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                className="motion-press inline-flex h-[60px] shrink-0 items-center gap-1 rounded-2xl border border-dashed border-[var(--color-border)] bg-[var(--color-surface)] px-3 text-xs font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
                 <span>Add</span>

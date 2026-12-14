@@ -1,6 +1,5 @@
 import { useId } from 'react'
 import {
-  getBgPalette,
   getCoatPalette,
   hasCustomPetAvatar,
   isHttpAvatarUrl,
@@ -17,12 +16,12 @@ import { PetSpeciesEmoji } from '../Icons/PetEmoji'
 export type PetAvatarSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl' | '2xl'
 
 const SIZE_CLASSES: Record<PetAvatarSize, string> = {
-  xs: 'h-5 w-5',
-  sm: 'h-7 w-7',
-  md: 'h-10 w-10',
-  lg: 'h-14 w-14',
-  xl: 'h-20 w-20',
-  '2xl': 'h-28 w-28',
+  xs: 'h-6 w-6',
+  sm: 'h-8 w-8',
+  md: 'h-12 w-12',
+  lg: 'h-16 w-16',
+  xl: 'h-24 w-24',
+  '2xl': 'h-36 w-36',
 }
 
 const SHAPE_CLASSES = {
@@ -512,7 +511,7 @@ function renderAccessory(accessory: MochiAccessory) {
         <g>
           {/* PetDesk mint bandana */}
           <path
-            d="M34 78.5 Q50 84 66 78.5 L50 93.5 Z"
+            d="M34 78.5 Q50 84 66 78.5 L50 91.5 Z"
             fill="#66C5BD"
             stroke={INK}
             strokeWidth="2"
@@ -627,26 +626,20 @@ export interface MochiAvatarSvgProps {
 
 export function MochiAvatarSvg({ config, className = 'h-full w-full', title }: MochiAvatarSvgProps) {
   const uid = useId().replace(/:/g, '')
-  const bgGradId = `mochi-bg-${uid}`
   const bodyGradId = `mochi-body-${uid}`
   const bodyClipId = `mochi-clip-${uid}`
 
   const coat = getCoatPalette(config.coat)
-  const bg = getBgPalette(config.bg)
 
   return (
     <svg
-      viewBox="0 0 100 100"
+      viewBox="6 6 88 88"
       className={className}
       role={title ? 'img' : undefined}
       aria-label={title}
       aria-hidden={title ? undefined : true}
     >
       <defs>
-        <linearGradient id={bgGradId} x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor={bg.from} />
-          <stop offset="100%" stopColor={bg.to} />
-        </linearGradient>
         <radialGradient id={bodyGradId} cx="42%" cy="34%" r="68%">
           <stop offset="0%" stopColor={coat.highlight} />
           <stop offset="58%" stopColor={coat.main} />
@@ -656,25 +649,6 @@ export function MochiAvatarSvg({ config, className = 'h-full w-full', title }: M
           <path d={BODY_PATH} />
         </clipPath>
       </defs>
-
-      {/* Soft Gradient Backdrop */}
-      <rect width="100" height="100" fill={`url(#${bgGradId})`} />
-
-      {/* Subtle ambient background dots */}
-      <circle cx="15" cy="18" r="2.2" fill={bg.sparkle} opacity={bg.isDark ? 0.55 : 0.45} />
-      <circle cx="86" cy="22" r="2.8" fill={bg.sparkle} opacity={bg.isDark ? 0.5 : 0.4} />
-      <circle cx="14" cy="82" r="1.8" fill={bg.sparkle} opacity={bg.isDark ? 0.4 : 0.35} />
-      <circle cx="87" cy="79" r="2" fill={bg.sparkle} opacity={bg.isDark ? 0.45 : 0.35} />
-
-      {/* Ground shadow */}
-      <ellipse
-        cx="50"
-        cy="88"
-        rx="25"
-        ry="4.5"
-        fill={bg.isDark ? '#000000' : '#3B2F2F'}
-        opacity={bg.isDark ? 0.36 : 0.1}
-      />
 
       {/* Back Ears Layer */}
       {renderEars(config.ears, coat)}
@@ -719,12 +693,12 @@ export function MochiAvatarSvg({ config, className = 'h-full w-full', title }: M
 }
 
 const EMOJI_INNER_CLASSES: Record<PetAvatarSize, string> = {
-  xs: 'h-4 w-4',
-  sm: 'h-5 w-5',
-  md: 'h-6 w-6',
-  lg: 'h-8 w-8',
-  xl: 'h-11 w-11',
-  '2xl': 'h-14 w-14',
+  xs: 'h-4.5 w-4.5',
+  sm: 'h-5.5 w-5.5',
+  md: 'h-7 w-7',
+  lg: 'h-9 w-9',
+  xl: 'h-12 w-12',
+  '2xl': 'h-16 w-16',
 }
 
 export interface PetAvatarProps {
@@ -781,7 +755,7 @@ export function PetAvatar({
 
   return (
     <span
-      className={`${sizeClass} ${shapeClass} ${ringClass} inline-flex shrink-0 overflow-hidden ${className}`}
+      className={`${sizeClass} inline-flex shrink-0 items-center justify-center drop-shadow-[0_2px_4px_rgba(59,47,47,0.14)] ${className}`}
     >
       <MochiAvatarSvg
         config={resolved}
