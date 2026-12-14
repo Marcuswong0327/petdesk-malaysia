@@ -16,6 +16,7 @@ import {
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { readStoredPushToken } from '../../lib/pushNotifications'
 
 type GuideTab = 'iphone' | 'android'
@@ -50,6 +51,15 @@ export function PushOnboardingSheet() {
   // External Escape key listener (AGENTS.md Section 4.6)
   useBodyScrollLock(setupSheetOpen)
 
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open: setupSheetOpen,
+    onDismiss: () => {
+      setClosing(false)
+      closeSetupSheet()
+    },
+    disabled: closing,
+  })
+
   useEffect(() => {
     if (!setupSheetOpen) return
     const onKeyDown = (e: KeyboardEvent) => {
@@ -79,6 +89,7 @@ export function PushOnboardingSheet() {
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('pushSetup.dialogAria')}
@@ -90,8 +101,9 @@ export function PushOnboardingSheet() {
       }}
     >
       <div
-        onAnimationEnd={() => {
-          if (closing) {
+        ref={sheetRef}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) {
             setClosing(false)
             closeSetupSheet()
           }
@@ -100,14 +112,17 @@ export function PushOnboardingSheet() {
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
       >
-        {/* Mobile grabber */}
-        <div className="flex shrink-0 justify-center pt-2.5 sm:hidden">
+        {/* Mobile grabber (drag down to dismiss) */}
+        <div
+          data-sheet-drag-handle
+          className="flex shrink-0 touch-none select-none justify-center pb-1 pt-2.5 sm:hidden"
+        >
           <span className="h-1 w-10 rounded-full bg-[var(--color-border)]" />
         </div>
 
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pb-6">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-5 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:pt-4 sm:pb-6">
           {/* Header */}
-          <div className="flex items-start justify-between gap-3">
+          <div data-sheet-drag-handle className="flex select-none items-start justify-between gap-3">
             <div className="flex items-center gap-3">
               <img
                 src="/icons/icon-192.png"

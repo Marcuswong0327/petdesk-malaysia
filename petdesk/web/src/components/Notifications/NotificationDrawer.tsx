@@ -32,6 +32,7 @@ import {
 } from '../../lib/optimisticCache'
 import { formatRelativeTime } from '../../lib/time'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { Avatar } from '../Common/Avatar'
 
 function renderTypeBadge(type: NotificationType) {
@@ -112,6 +113,16 @@ export function NotificationDrawer() {
 
   // External Escape key listener (AGENTS.md Section 4.6)
   useBodyScrollLock(drawerOpen)
+
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open: drawerOpen,
+    onDismiss: () => {
+      setClosing(false)
+      closeDrawer()
+    },
+    disabled: closing,
+    canStart: () => !window.matchMedia('(min-width: 768px)').matches,
+  })
 
   useEffect(() => {
     if (!drawerOpen) return
@@ -197,6 +208,7 @@ export function NotificationDrawer() {
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('nav.notifications')}
@@ -208,8 +220,9 @@ export function NotificationDrawer() {
       }}
     >
       <div
-        onAnimationEnd={() => {
-          if (closing) {
+        ref={sheetRef}
+        onAnimationEnd={(e) => {
+          if (closing && e.target === e.currentTarget) {
             setClosing(false)
             closeDrawer()
           }
@@ -218,13 +231,14 @@ export function NotificationDrawer() {
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
       >
-        {/* Mobile grabber */}
-        <div className="flex justify-center pt-2.5 md:hidden">
-          <span className="h-1 w-10 rounded-full bg-[var(--color-border)]" />
-        </div>
+        {/* Mobile grabber & header (drag down to dismiss on mobile) */}
+        <div data-sheet-drag-handle className="shrink-0 touch-none select-none md:touch-auto md:select-auto">
+          <div className="flex justify-center pt-2.5 md:hidden">
+            <span className="h-1 w-10 rounded-full bg-[var(--color-border)]" />
+          </div>
 
-        {/* Header */}
-        <div className="flex items-center justify-between border-b border-[var(--color-divider)] px-5 py-3.5">
+          {/* Header */}
+          <div className="flex items-center justify-between border-b border-[var(--color-divider)] px-5 py-3.5">
           <div className="flex items-center gap-2">
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
               <Bell className="h-4.5 w-4.5" />
@@ -262,6 +276,7 @@ export function NotificationDrawer() {
               <X className="h-4.5 w-4.5" />
             </button>
           </div>
+        </div>
         </div>
 
         {/* Home Screen & Phone Alerts quick banner */}

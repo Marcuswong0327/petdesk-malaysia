@@ -121,7 +121,7 @@
 }
 
 .motion-backdrop-enter {
-  animation: pd-backdrop-in 240ms var(--ease-spring-out) both;
+  animation: pd-backdrop-in 240ms var(--ease-spring-out) backwards;
 }
 
 .motion-backdrop-exit {
@@ -130,7 +130,7 @@
 }
 
 .motion-sheet-enter {
-  animation: pd-sheet-up 360ms var(--ease-sheet) both;
+  animation: pd-sheet-up 360ms var(--ease-sheet) backwards;
   will-change: transform;
 }
 

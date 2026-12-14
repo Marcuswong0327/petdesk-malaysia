@@ -13,6 +13,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type RewardCatalogItem, type UserRedemptionItem } from '../../lib/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { RewardItemVisual } from './RewardItemVisual'
 
 interface RedeemConfirmSheetProps {
@@ -54,6 +55,17 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
     },
   })
 
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open,
+    onDismiss: () => {
+      setClosing(false)
+      setCompletedRedemption(null)
+      setErrorMsg(null)
+      onClose()
+    },
+    disabled: closing || redeemMutation.isPending,
+  })
+
   if (!item) return null
 
   const remainingPoints = Math.max(0, currentPoints - item.pointsCost)
@@ -64,6 +76,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('redeemSheet.aria', { title: item.title })}
@@ -73,6 +86,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
       onClick={requestClose}
     >
       <div
+        ref={sheetRef}
         className={`flex max-h-full w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
@@ -86,7 +100,10 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 bg-[var(--color-accent)] px-5 py-4">
+        <div
+          data-sheet-drag-handle
+          className="shrink-0 touch-none select-none bg-[var(--color-accent)] px-5 py-4"
+        >
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-black/15 sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
