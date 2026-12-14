@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
@@ -61,6 +61,7 @@ import {
   upsertReminderInCalendarCaches,
 } from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { notifyRewardEarned } from '../../lib/rewardToast'
 
 type InternalStep =
@@ -115,39 +116,20 @@ function QuickActionSheetInner({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [upgradePromptOpen, setUpgradePromptOpen] = useState(false)
   const [closing, setClosing] = useState(false)
-  const [dragOffsetY, setDragOffsetY] = useState(0)
-  const dragStartYRef = useRef<number | null>(null)
 
   const requestClose = useCallback(() => {
     setClosing(true)
   }, [])
 
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open: true,
+    onDismiss: onClose,
+    disabled: closing,
+  })
+
   const goForward = (nextStep: InternalStep) => {
     setStepDir('forward')
     setStep(nextStep)
-  }
-
-  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
-    dragStartYRef.current = e.touches[0]?.clientY ?? null
-  }
-
-  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
-    if (dragStartYRef.current === null) return
-    const delta = (e.touches[0]?.clientY ?? 0) - dragStartYRef.current
-    if (delta > 0) {
-      setDragOffsetY(delta)
-    }
-  }
-
-  const handleTouchEnd = () => {
-    if (dragStartYRef.current === null) return
-    dragStartYRef.current = null
-    if (dragOffsetY > 110) {
-      setDragOffsetY(0)
-      requestClose()
-    } else {
-      setDragOffsetY(0)
-    }
   }
 
   // Quick Log creation state
@@ -456,6 +438,7 @@ function QuickActionSheetInner({
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={headerTitle}
@@ -466,14 +449,10 @@ function QuickActionSheetInner({
     >
       {/* Safe-area-aware screen height drawer with spring pull-up & swipe-to-dismiss */}
       <div
+        ref={sheetRef}
         className={`flex h-[88dvh] max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:h-[88dvh] sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
-        style={
-          dragOffsetY > 0
-            ? { transform: `translate3d(0, ${dragOffsetY}px, 0)`, transition: 'none' }
-            : undefined
-        }
         onAnimationEnd={(e) => {
           if (closing && e.target === e.currentTarget) onClose()
         }}
@@ -481,10 +460,8 @@ function QuickActionSheetInner({
       >
         {/* Top Brand Strip (matches warm #F6CE5B / #F1D5B6 sheet header; drag down to dismiss) */}
         <div
-          className="shrink-0 touch-none bg-[var(--color-accent)] px-4 pb-3 pt-2.5"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          data-sheet-drag-handle
+          className="shrink-0 touch-none select-none bg-[var(--color-accent)] px-4 pb-3 pt-2.5"
         >
           <div className="mx-auto mb-2.5 h-1.5 w-11 rounded-full bg-[var(--color-text)]/25" />
           <div className="flex items-center justify-between gap-2">

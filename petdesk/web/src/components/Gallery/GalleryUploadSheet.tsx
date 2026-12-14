@@ -1,10 +1,11 @@
-import { useCallback, useEffect, useRef, useState, type FormEvent, type TouchEvent } from 'react'
+import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Calendar, ImagePlus, Lock, Sparkles, X } from 'lucide-react'
 import type { GalleryQuota } from '../../lib/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import {
   formatMonthHeading,
   toLocalDateInputValue,
@@ -44,12 +45,16 @@ function GalleryUploadSheetInner({
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [upgradePromptOpen, setUpgradePromptOpen] = useState(false)
   const [closing, setClosing] = useState(false)
-  const [dragOffsetY, setDragOffsetY] = useState(0)
-  const dragStartYRef = useRef<number | null>(null)
 
   const requestClose = useCallback(() => {
     setClosing(true)
   }, [])
+
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open: true,
+    onDismiss: onClose,
+    disabled: closing,
+  })
 
   useBodyScrollLock(true)
 
@@ -67,27 +72,6 @@ function GalleryUploadSheetInner({
   const remainingSlots = Math.max(0, quota.effectiveLimit - usedInMonth)
   const remainingAfterPending = Math.max(0, remainingSlots - pendingPhotos.length)
   const isFreePlan = quota.effectiveLimit <= quota.freeLimit
-
-  const handleTouchStart = (e: TouchEvent<HTMLDivElement>) => {
-    dragStartYRef.current = e.touches[0]?.clientY ?? null
-  }
-
-  const handleTouchMove = (e: TouchEvent<HTMLDivElement>) => {
-    if (dragStartYRef.current === null) return
-    const delta = (e.touches[0]?.clientY ?? 0) - dragStartYRef.current
-    if (delta > 0) setDragOffsetY(delta)
-  }
-
-  const handleTouchEnd = () => {
-    if (dragStartYRef.current === null) return
-    dragStartYRef.current = null
-    if (dragOffsetY > 110) {
-      setDragOffsetY(0)
-      requestClose()
-    } else {
-      setDragOffsetY(0)
-    }
-  }
 
   const handleSelectFiles = (e: React.ChangeEvent<HTMLInputElement>) => {
     const files = Array.from(e.target.files ?? [])
@@ -164,6 +148,7 @@ function GalleryUploadSheetInner({
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('gallery.uploadTitle')}
@@ -173,14 +158,10 @@ function GalleryUploadSheetInner({
       onClick={requestClose}
     >
       <div
+        ref={sheetRef}
         className={`flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-[var(--color-bg)] shadow-2xl sm:max-h-[90dvh] sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
-        style={
-          dragOffsetY > 0
-            ? { transform: `translate3d(0, ${dragOffsetY}px, 0)`, transition: 'none' }
-            : undefined
-        }
         onAnimationEnd={(e) => {
           if (closing && e.target === e.currentTarget) onClose()
         }}
@@ -188,10 +169,8 @@ function GalleryUploadSheetInner({
       >
         {/* Top Brand Strip (drag down to dismiss) */}
         <div
-          className="shrink-0 touch-none bg-[var(--color-accent)] px-4 pb-3 pt-2.5"
-          onTouchStart={handleTouchStart}
-          onTouchMove={handleTouchMove}
-          onTouchEnd={handleTouchEnd}
+          data-sheet-drag-handle
+          className="shrink-0 touch-none select-none bg-[var(--color-accent)] px-4 pb-3 pt-2.5"
         >
           <div className="mx-auto mb-2.5 h-1.5 w-11 rounded-full bg-[var(--color-text)]/25" />
           <div className="flex items-center justify-between gap-2">

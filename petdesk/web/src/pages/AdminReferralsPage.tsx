@@ -24,6 +24,7 @@ import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { api, type AdminReferrerRow } from '../lib/api'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../hooks/useSheetSwipeToDismiss'
 import { AppShell } from '../components/Layout/AppShell'
 import { navigateBackOrFallback } from '../lib/navigation'
 
@@ -60,6 +61,15 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
   const open = Boolean(referrer)
   useBodyScrollLock(open)
 
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open,
+    onDismiss: () => {
+      setClosing(false)
+      onClose()
+    },
+    disabled: closing,
+  })
+
   const detailQuery = useQuery({
     queryKey: ['admin', 'referrals', 'users', referrer?.referrerId],
     queryFn: () => api.getAdminReferrerUsers(referrer!.referrerId),
@@ -73,6 +83,7 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={`Referred users for ${referrer.displayName}`}
@@ -82,6 +93,7 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
       onClick={requestClose}
     >
       <div
+        ref={sheetRef}
         className={`flex max-h-full w-full max-w-2xl flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
@@ -93,7 +105,11 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 bg-[var(--color-accent)] px-5 py-4">
+        <div
+          data-sheet-drag-handle
+          className="shrink-0 touch-none select-none bg-[var(--color-accent)] px-5 py-4"
+        >
+          <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[var(--color-text)]/20 sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-soft)]">

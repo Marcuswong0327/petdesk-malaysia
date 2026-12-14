@@ -17,6 +17,7 @@ import {
   snapshotQueryCaches,
 } from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import { getLocalizedSpeciesLabel } from '../../i18n'
@@ -66,6 +67,12 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
   const [closing, setClosing] = useState(false)
 
   useBodyScrollLock(true)
+
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open: true,
+    onDismiss: onClose,
+    disabled: closing,
+  })
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -199,6 +206,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={isEditing ? t('pets.customizeAria', { name: pet?.name ?? '' }) : t('pets.buildMochiPet')}
@@ -208,6 +216,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
       onClick={requestClose}
     >
       <div
+        ref={sheetRef}
         className={`flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-3xl bg-[var(--color-surface)] shadow-2xl sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
@@ -219,7 +228,10 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
         onClick={(e) => e.stopPropagation()}
       >
         {/* Header */}
-        <div className="shrink-0 bg-[var(--color-accent)] px-5 pb-3.5 pt-3">
+        <div
+          data-sheet-drag-handle
+          className="shrink-0 touch-none select-none bg-[var(--color-accent)] px-5 pb-3.5 pt-3"
+        >
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--color-text)]/20 sm:hidden" />
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2">

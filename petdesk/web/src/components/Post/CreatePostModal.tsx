@@ -5,6 +5,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import type { TranslationKey } from '../../i18n'
 
 interface CreatePostModalProps {
@@ -44,6 +45,15 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   }, [])
 
   useBodyScrollLock(open)
+
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open,
+    onDismiss: () => {
+      setClosing(false)
+      onClose()
+    },
+    disabled: closing,
+  })
 
   useEffect(() => {
     if (!open) return
@@ -128,6 +138,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-labelledby="create-post-modal-title"
@@ -137,6 +148,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
       onClick={requestClose}
     >
       <div
+        ref={sheetRef}
         className={`max-h-full w-full max-w-lg overflow-y-auto overscroll-contain rounded-3xl bg-white p-5 shadow-2xl ${
           closing ? 'motion-modal-exit' : 'motion-modal-enter'
         }`}
@@ -148,21 +160,27 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between border-b border-[var(--color-divider)] pb-3">
-          <h2
-            id="create-post-modal-title"
-            className="font-heading text-lg font-bold text-[var(--color-text)]"
-          >
-            {t('post.shareWithCommunity')}
-          </h2>
-          <button
-            type="button"
-            onClick={requestClose}
-            aria-label={t('post.closeComposerAria')}
-            className="motion-press rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] cursor-pointer"
-          >
-            <X className="h-5 w-5" />
-          </button>
+        <div
+          data-sheet-drag-handle
+          className="touch-none select-none border-b border-[var(--color-divider)] pb-3"
+        >
+          <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--color-border)] sm:hidden" />
+          <div className="flex items-center justify-between">
+            <h2
+              id="create-post-modal-title"
+              className="font-heading text-lg font-bold text-[var(--color-text)]"
+            >
+              {t('post.shareWithCommunity')}
+            </h2>
+            <button
+              type="button"
+              onClick={requestClose}
+              aria-label={t('post.closeComposerAria')}
+              className="motion-press rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] cursor-pointer"
+            >
+              <X className="h-5 w-5" />
+            </button>
+          </div>
         </div>
 
         <form onSubmit={handleSubmit} className="mt-4 space-y-4">

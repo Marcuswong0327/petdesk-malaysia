@@ -12,6 +12,7 @@ import {
 import { api } from '../../lib/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 
 interface RewardsGuideSheetProps {
   open: boolean
@@ -23,6 +24,15 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
   const { intlLocale, t } = useLanguage()
   const [closing, setClosing] = useState(false)
   useBodyScrollLock(open)
+
+  const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
+    open,
+    onDismiss: () => {
+      setClosing(false)
+      onClose()
+    },
+    disabled: closing,
+  })
 
   const overviewQuery = useQuery({
     queryKey: ['rewards', 'overview'],
@@ -56,6 +66,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
 
   return createPortal(
     <div
+      ref={backdropRef}
       role="dialog"
       aria-modal="true"
       aria-label={t('rewardsGuide.aria')}
@@ -65,6 +76,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
       onClick={requestClose}
     >
       <div
+        ref={sheetRef}
         className={`flex max-h-full w-full max-w-lg flex-col overflow-hidden rounded-t-3xl bg-white shadow-2xl sm:max-h-[88dvh] sm:rounded-3xl ${
           closing ? 'motion-sheet-exit' : 'motion-sheet-enter'
         }`}
@@ -76,7 +88,10 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
         }}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="shrink-0 bg-gradient-to-r from-[#FFA84C] to-[#F26B21] px-5 py-4 text-white">
+        <div
+          data-sheet-drag-handle
+          className="shrink-0 touch-none select-none bg-gradient-to-r from-[#FFA84C] to-[#F26B21] px-5 py-4 text-white"
+        >
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#ffffff]/40 sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div>
