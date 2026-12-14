@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { AlertCircle, ArrowDown, Check, Loader2 } from 'lucide-react'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { isBodyScrollLocked } from '../../hooks/useBodyScrollLock'
 import {
   evaluatePullMove,
@@ -44,6 +45,7 @@ function prefersReducedMotion(): boolean {
 }
 
 export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
+  const { t } = useLanguage()
   const [phase, setPhase] = useState<PullPhase>('idle')
   const contentRef = useRef<HTMLDivElement | null>(null)
   const pillRef = useRef<HTMLDivElement | null>(null)
@@ -357,7 +359,7 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
                 <Loader2 className="h-3.5 w-3.5 animate-spin" />
               </span>
-              <span>Refreshing...</span>
+              <span>{t('ptr.refreshing')}</span>
             </>
           ) : phase === 'done' ? (
             <>
@@ -367,14 +369,14 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
               >
                 <Check className="h-3.5 w-3.5 stroke-[2.5]" />
               </span>
-              <span>Updated</span>
+              <span>{t('ptr.updated')}</span>
             </>
           ) : phase === 'error' ? (
             <>
               <span className="flex h-5 w-5 items-center justify-center rounded-full bg-red-50 text-red-600">
                 <AlertCircle className="h-3.5 w-3.5" />
               </span>
-              <span>Couldn&apos;t refresh</span>
+              <span>{t('ptr.failed')}</span>
             </>
           ) : (
             <>
@@ -389,7 +391,7 @@ export function PullToRefresh({ onRefresh, children }: PullToRefreshProps) {
                   <ArrowDown className="h-3.5 w-3.5" />
                 </span>
               </span>
-              <span>{phase === 'armed' ? 'Release to refresh' : 'Pull down to refresh'}</span>
+              <span>{phase === 'armed' ? t('ptr.release') : t('ptr.pull')}</span>
             </>
           )}
         </div>

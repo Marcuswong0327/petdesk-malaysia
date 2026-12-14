@@ -10,6 +10,7 @@ import {
   X,
 } from 'lucide-react'
 import { api } from '../../lib/api'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 
 interface RewardsGuideSheetProps {
@@ -19,6 +20,7 @@ interface RewardsGuideSheetProps {
 
 export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
   const navigate = useNavigate()
+  const { intlLocale, t } = useLanguage()
   const [closing, setClosing] = useState(false)
   useBodyScrollLock(open)
 
@@ -56,7 +58,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="How PetDesk Rewards work"
+      aria-label={t('rewardsGuide.aria')}
       className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:p-4 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
@@ -79,16 +81,16 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-                PetDesk Rewards Guide
+                {t('rewardsGuide.kicker')}
               </p>
               <h2 className="mt-0.5 font-heading text-lg font-extrabold">
-                How to Earn Free Pet Gifts &amp; TnG e-Vouchers
+                {t('rewardsGuide.title')}
               </h2>
             </div>
             <button
               type="button"
               onClick={requestClose}
-              aria-label="Close guide"
+              aria-label={t('rewardsGuide.closeAria')}
               className="motion-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/20 text-white hover:bg-white/30 cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -106,35 +108,21 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-                    1. Finish Your 5-Step Starter Kit
+                    {t('rewardsGuide.step1Title')}
                   </h3>
                   <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    +{starterTotalPoints} pts
+                    +{t('common.ptsValue', { count: starterTotalPoints })}
                   </span>
                 </div>
                 <ul className="mt-1.5 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  <li>
-                    Add PetDesk to your Home Screen (<strong>+20 pts</strong>)
-                  </li>
-                  <li>
-                    Turn on Notifications (<strong>+20 pts</strong>)
-                  </li>
-                  <li>
-                    Create your pet (<strong>+15 pts</strong>)
-                  </li>
-                  <li>
-                    Share your first pet photo (<strong>+30 pts</strong>)
-                  </li>
-                  <li>
-                    Like a post (<strong>+15 pts</strong>)
-                  </li>
+                  <li>{t('rewardsGuide.step1Item1')}</li>
+                  <li>{t('rewardsGuide.step1Item2')}</li>
+                  <li>{t('rewardsGuide.step1Item3')}</li>
+                  <li>{t('rewardsGuide.step1Item4')}</li>
+                  <li>{t('rewardsGuide.step1Item5')}</li>
                 </ul>
                 <p className="mt-2 text-xs font-semibold text-[var(--color-text)]">
-                  Complete all 5 for an automatic{' '}
-                  <strong className="text-[var(--color-primary)]">
-                    +{starterBonusPoints} pts bonus
-                  </strong>
-                  !
+                  {t('rewardsGuide.step1Bonus', { points: starterBonusPoints })}
                 </p>
               </div>
             </div>
@@ -149,22 +137,18 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-                    2. Daily Pet Habits &amp; 7-Day Streak
+                    {t('rewardsGuide.step2Title')}
                   </h3>
                   <span className="rounded-full bg-amber-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    Up to +10 pts/day
+                    {t('rewardsGuide.step2Badge')}
                   </span>
                 </div>
                 <p className="mt-1 text-xs text-[var(--color-text-soft)]">
-                  Earn daily points automatically:
+                  {t('rewardsGuide.step2Lead')}
                 </p>
                 <ul className="mt-1 list-disc space-y-1 pl-4 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  <li>
-                    Log a pet care entry (<strong>+5 pts</strong>)
-                  </li>
-                  <li>
-                    Add or complete a reminder (<strong>+5 pts</strong>)
-                  </li>
+                  <li>{t('rewardsGuide.step2Item1')}</li>
+                  <li>{t('rewardsGuide.step2Item2')}</li>
                 </ul>
               </div>
             </div>
@@ -179,24 +163,20 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h3 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-                    3. Refer Pet Parent Friends (Fastest!)
+                    {t('rewardsGuide.step3Title')}
                   </h3>
                   <span className="rounded-full bg-[var(--color-secondary)] px-2 py-0.5 text-[10px] font-extrabold text-white">
-                    +1,450 pts at 10 friends
+                    {t('rewardsGuide.step3Badge')}
                   </span>
                 </div>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  Go to <strong>Profile</strong> &gt; <strong>Generate Referral Code</strong> &gt;{' '}
-                  <strong>Copy Code &amp; Link</strong> &gt; <strong>Share link to friends</strong>{' '}
-                  &gt; Friends finish all <strong>5 Starter Kit steps</strong>.
+                  {t('rewardsGuide.step3Steps')}
                 </p>
                 <p className="mt-1.5 rounded-xl border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-xs font-bold text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
-                  Make sure your friend inputs your referral code under Profile so it counts!
+                  {t('rewardsGuide.step3Tip')}
                 </p>
                 <p className="mt-1.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  Every qualified friend earns <strong>+{starterTotalPoints} pts</strong> and earns
-                  you <strong>+100 pts</strong>, plus milestone bonuses at{' '}
-                  <strong>3 (+50), 5 (+100), and 10 (+300)</strong> friends!
+                  {t('rewardsGuide.step3Summary', { friendPoints: starterTotalPoints })}
                 </p>
               </div>
             </div>
@@ -208,8 +188,10 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
               <div className="mb-2 flex items-center justify-between gap-2 text-sm font-extrabold">
                 <span>
                   {pointsBalance >= cheapestCost
-                    ? 'You have enough points to claim a FREE gift! 🎁'
-                    : `${(cheapestCost - pointsBalance).toLocaleString()} pts away from your first Shopee gift`}
+                    ? t('rewards.enoughPoints')
+                    : t('rewards.awayFromGift', {
+                        count: (cheapestCost - pointsBalance).toLocaleString(intlLocale),
+                      })}
                 </span>
                 <span className="shrink-0">{progressToGiftPct}%</span>
               </div>
@@ -220,7 +202,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
                 />
               </div>
               <p className="mt-3 text-xs font-medium text-white/90">
-                Redeem Shopee pet treats, toys &amp; Touch &apos;n Go e-Vouchers
+                {t('rewards.redeemSubtext')}
               </p>
               <div className="mt-3">
                 <button
@@ -228,7 +210,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
                   onClick={handleBrowseGifts}
                   className="motion-press inline-flex items-center gap-1.5 rounded-full bg-[#ffffff] px-5 py-2.5 text-sm font-extrabold text-[#E65C1A] shadow-xs hover:brightness-95 cursor-pointer"
                 >
-                  Browse Gifts
+                  {t('rewards.browseGifts')}
                   <ChevronRight className="h-4 w-4" />
                 </button>
               </div>
@@ -242,7 +224,7 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
             onClick={requestClose}
             className="petdesk-pill motion-press w-full bg-[var(--color-primary)] py-2.5 text-sm font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
           >
-            Got it — Let&apos;s Earn Points!
+            {t('rewardsGuide.ctaDone')}
           </button>
         </div>
       </div>

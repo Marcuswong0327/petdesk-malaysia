@@ -12,6 +12,7 @@ import {
 } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, type GalleryPhotoItem } from '../../lib/api'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import {
   patchGalleryCache,
@@ -36,6 +37,7 @@ interface LightboxEditorProps {
 
 function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
   const queryClient = useQueryClient()
+  const { t } = useLanguage()
   const { showToast } = useToast()
   const [caption, setCaption] = useState(photo.caption ?? '')
   const [takenDate, setTakenDate] = useState(photo.takenAt.slice(0, 10))
@@ -91,7 +93,7 @@ function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
       })
       .catch((err) => {
         restoreQueryCaches(queryClient, snapshot)
-        showToast(err instanceof Error ? err.message : 'Could not update photo — reverted.')
+        showToast(err instanceof Error ? err.message : t('gallery.photoUpdateFailed'))
       })
   }
 
@@ -119,7 +121,7 @@ function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
           maxLength={300}
           value={caption}
           onChange={(e) => setCaption(e.target.value)}
-          placeholder="Add a milestone caption..."
+          placeholder={t('gallery.milestonePlaceholder')}
           className="flex-1 rounded-xl border border-white/20 bg-black/40 px-3 py-1.5 text-xs text-white placeholder:text-white/50 focus:border-[var(--color-accent)] focus:outline-none"
         />
       </div>
@@ -129,14 +131,14 @@ function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
           onClick={onDone}
           className="motion-press petdesk-pill bg-white/15 px-3.5 py-1 text-xs font-semibold text-white hover:bg-white/25 cursor-pointer"
         >
-          Cancel
+          {t('common.cancel')}
         </button>
         <button
           type="submit"
           className="motion-press petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary)] px-3.5 py-1 text-xs font-bold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
         >
           <Check className="h-3.5 w-3.5" />
-          Save
+          {t('common.save')}
         </button>
       </div>
     </form>
@@ -163,6 +165,7 @@ export function GalleryLightbox({
   onClose,
 }: GalleryLightboxProps) {
   const queryClient = useQueryClient()
+  const { language, t } = useLanguage()
   const { showToast } = useToast()
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -240,7 +243,7 @@ export function GalleryLightbox({
     },
     onError: (_err, _photo, ctx) => {
       if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
-      showToast('Could not delete photo — restored.')
+      showToast(t('gallery.photoDeleteFailed'))
     },
   })
 
@@ -248,7 +251,7 @@ export function GalleryLightbox({
 
   if (!currentPhoto) return null
 
-  const ageBadge = formatPetAgeAtMonth(petBirthdate, currentPhoto.monthKey)
+  const ageBadge = formatPetAgeAtMonth(petBirthdate, currentPhoto.monthKey, language)
   const hasPrev = currentIndex > 0
   const hasNext = currentIndex < photos.length - 1
 
@@ -270,7 +273,7 @@ export function GalleryLightbox({
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Growth photo viewer"
+      aria-label={t('gallery.viewerAria')}
       className="motion-backdrop-enter fixed inset-0 z-50 flex flex-col overscroll-contain bg-black/92 pt-[env(safe-area-inset-top)] text-white"
       onClick={onClose}
     >
@@ -293,7 +296,7 @@ export function GalleryLightbox({
               setEditing((prev) => !prev)
               setConfirmDelete(false)
             }}
-            aria-label="Edit caption or date"
+            aria-label={t('gallery.editCaptionDateAria')}
             className={`motion-press flex h-9 w-9 items-center justify-center rounded-full cursor-pointer ${
               editing ? 'bg-[var(--color-primary)] text-white' : 'bg-white/15 hover:bg-white/25'
             }`}
@@ -308,7 +311,7 @@ export function GalleryLightbox({
                 setConfirmDelete(true)
                 setEditing(false)
               }}
-              aria-label="Delete photo"
+              aria-label={t('gallery.deletePhotoAria')}
               className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-red-500/80 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
@@ -325,14 +328,14 @@ export function GalleryLightbox({
               ) : (
                 <Trash2 className="h-3.5 w-3.5" />
               )}
-              Confirm Delete
+              {t('gallery.confirmDelete')}
             </button>
           )}
 
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close lightbox"
+            aria-label={t('gallery.closeLightboxAria')}
             className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-white/25 cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -351,7 +354,7 @@ export function GalleryLightbox({
           <button
             type="button"
             onClick={goPrev}
-            aria-label="Previous photo"
+            aria-label={t('gallery.prevPhotoAria')}
             className="motion-press absolute left-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs hover:bg-white/30 cursor-pointer"
           >
             <ChevronLeft className="h-5 w-5" />
@@ -371,7 +374,7 @@ export function GalleryLightbox({
           <button
             type="button"
             onClick={goNext}
-            aria-label="Next photo"
+            aria-label={t('gallery.nextPhotoAria')}
             className="motion-press absolute right-3 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/15 text-white backdrop-blur-xs hover:bg-white/30 cursor-pointer"
           >
             <ChevronRight className="h-5 w-5" />
@@ -387,7 +390,7 @@ export function GalleryLightbox({
         <div className="flex flex-wrap items-center gap-2 text-xs text-white/80">
           <span className="inline-flex items-center gap-1 font-semibold">
             <Calendar className="h-3.5 w-3.5 text-[#F6CE5B]" />
-            {formatGalleryDate(currentPhoto.takenAt)}
+            {formatGalleryDate(currentPhoto.takenAt, language)}
           </span>
           {ageBadge && (
             <span className="rounded-full bg-[var(--color-secondary)]/25 px-2.5 py-0.5 text-[11px] font-bold text-[#9BE8E1]">
@@ -408,7 +411,7 @@ export function GalleryLightbox({
             {currentPhoto.caption ? (
               currentPhoto.caption
             ) : (
-              <span className="text-white/45 italic">No caption yet — tap the pencil icon to add one.</span>
+              <span className="text-white/45 italic">{t('gallery.noCaptionHint')}</span>
             )}
           </p>
         )}

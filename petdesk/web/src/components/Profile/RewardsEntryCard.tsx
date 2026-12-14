@@ -2,12 +2,14 @@ import { Link } from 'react-router-dom'
 import { ChevronRight, Flame, Gift, Sparkles } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type UserProfile } from '../../lib/api'
+import { useLanguage } from '../../contexts/LanguageContext'
 
 interface RewardsEntryCardProps {
   user: UserProfile
 }
 
 export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
+  const { intlLocale, t } = useLanguage()
   const overviewQuery = useQuery({
     queryKey: ['rewards', 'overview'],
     queryFn: () => api.getRewardsOverview(),
@@ -36,16 +38,15 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
             <div className="min-w-0">
               <div className="flex flex-wrap items-center gap-2">
                 <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                  PetDesk Rewards &amp; Quests
+                  {t('rewardsEntry.title')}
                 </h2>
                 <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
                   <Flame className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                  {streak}d streak
+                  {t('rewardsEntry.streak', { count: streak })}
                 </span>
               </div>
               <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                Complete quests, daily habits &amp; referrals for FREE Shopee pet gifts &amp; TnG
-                e-Vouchers
+                {t('rewardsEntry.subtitle')}
               </p>
             </div>
           </div>
@@ -58,10 +59,10 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
         <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
           <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
             <p className="font-heading text-sm font-extrabold text-[var(--color-primary)]">
-              {points.toLocaleString()} pts
+              {t('common.ptsValue', { count: points.toLocaleString(intlLocale) })}
             </p>
             <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-              Points Balance
+              {t('rewardsEntry.pointsBalance')}
             </p>
           </div>
           <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
@@ -69,7 +70,7 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
               {starterDone}/{starterTotal}
             </p>
             <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-              Starter Kit
+              {t('rewardsEntry.starterKit')}
             </p>
           </div>
           <div className="rounded-xl bg-[var(--color-surface)] px-2 py-2">
@@ -77,7 +78,7 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
               {dailyDone}/{dailyTotal}
             </p>
             <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-              Daily Habits
+              {t('rewardsEntry.dailyHabits')}
             </p>
           </div>
         </div>
@@ -85,9 +86,9 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
         <div className="mt-3 flex items-center justify-between gap-2 text-xs font-bold text-[var(--color-primary)]">
           <span className="inline-flex items-center gap-1.5">
             <Sparkles className="h-3.5 w-3.5" />
-            Open full Rewards Hub, Streak &amp; Gift Shop
+            {t('rewardsEntry.openHub')}
           </span>
-          <span>View All →</span>
+          <span>{t('common.viewAll')} →</span>
         </div>
       </Link>
     </section>

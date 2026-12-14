@@ -14,10 +14,12 @@ import {
   type QuerySnapshot,
 } from '../lib/optimisticCache'
 import { useToast } from '../contexts/ToastContext'
+import { useLanguage } from '../contexts/LanguageContext'
 
 export function useOptimisticSocialMutations() {
   const queryClient = useQueryClient()
   const { showToast } = useToast()
+  const { t } = useLanguage()
 
   const toggleLike = useCallback(
     (post: PostItem) => {
@@ -62,12 +64,12 @@ export function useOptimisticSocialMutations() {
           },
           onError: (_err, _failedState, snap) => {
             restoreQueryCaches(queryClient, snap)
-            showToast('Could not update like — reverted.')
+            showToast(t('toast.likeFailed'))
           },
         },
       )
     },
-    [queryClient, showToast],
+    [queryClient, showToast, t],
   )
 
   const toggleStar = useCallback(
@@ -117,12 +119,12 @@ export function useOptimisticSocialMutations() {
           },
           onError: (_err, _failedState, snap) => {
             restoreQueryCaches(queryClient, snap)
-            showToast('Could not update saved collection — reverted.')
+            showToast(t('toast.starFailed'))
           },
         },
       )
     },
-    [queryClient, showToast],
+    [queryClient, showToast, t],
   )
 
   const toggleFollow = useCallback(
@@ -159,12 +161,12 @@ export function useOptimisticSocialMutations() {
           },
           onError: (_err, _failedState, snap) => {
             restoreQueryCaches(queryClient, snap)
-            showToast('Could not update follow status — reverted.')
+            showToast(t('toast.followFailed'))
           },
         },
       )
     },
-    [queryClient, showToast],
+    [queryClient, showToast, t],
   )
 
   const deletePostMutation = useMutation<
@@ -195,7 +197,7 @@ export function useOptimisticSocialMutations() {
       if (ctx?.snapshot) {
         restoreQueryCaches(queryClient, ctx.snapshot)
       }
-      showToast('Could not delete post — restored.')
+      showToast(t('toast.postDeleteFailed'))
     },
   })
 

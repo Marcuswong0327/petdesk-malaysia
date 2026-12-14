@@ -45,8 +45,17 @@ import {
 } from '../../lib/careIcons'
 import { toDateTimeLocalValue } from '../../lib/calendarDates'
 import { useQuickAction, type ActionSheetView } from '../../contexts/QuickActionContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useToast } from '../../contexts/ToastContext'
+import {
+  getLocalizedCareCategoryLabel,
+  getLocalizedCustomIconLabel,
+  getLocalizedReminderCategoryLabel,
+  getLocalizedReminderDefaultTitle,
+  getLocalizedRepeatIntervalLabel,
+  getLocalizedSpeciesLabel,
+} from '../../i18n'
 import {
   removeReminderFromCalendarCaches,
   upsertReminderInCalendarCaches,
@@ -93,6 +102,7 @@ function QuickActionSheetInner({
   onClose,
 }: QuickActionSheetInnerProps) {
   const queryClient = useQueryClient()
+  const { language, t } = useLanguage()
   const { pets, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
   const { enqueueCareLogUpload } = useUploadQueue()
   const { showToast } = useToast()
@@ -222,7 +232,7 @@ function QuickActionSheetInner({
       })
     },
     onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not add pet')
+      setErrorMsg(err instanceof Error ? err.message : t('pets.addFailed'))
     },
   })
 
@@ -250,7 +260,7 @@ function QuickActionSheetInner({
       goForward('create-log')
     },
     onError: (err) => {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not create custom type')
+      setErrorMsg(err instanceof Error ? err.message : t('quickAction.createTypeFailed'))
     },
   })
 
@@ -271,13 +281,13 @@ function QuickActionSheetInner({
       if (ctx?.prev) {
         queryClient.setQueryData(['care-log-types'], ctx.prev)
       }
-      showToast('Could not delete custom type — restored.')
+      showToast(t('quickAction.deleteTypeFailed'))
     },
   })
 
   const submitCareLogOptimistically = () => {
     if (!selectedLog) {
-      setErrorMsg('Select a category first.')
+      setErrorMsg(t('quickAction.selectCategoryError'))
       return
     }
     const iso = logDateTime ? new Date(logDateTime).toISOString() : new Date().toISOString()
@@ -308,7 +318,7 @@ function QuickActionSheetInner({
   const submitReminderOptimistically = () => {
     const cleanTitle = reminderTitle.trim()
     if (!cleanTitle) {
-      setErrorMsg('Reminder title is required.')
+      setErrorMsg(t('quickAction.reminderTitleRequired'))
       return
     }
     const iso = reminderDueAt ? new Date(reminderDueAt).toISOString() : new Date().toISOString()
@@ -359,7 +369,7 @@ function QuickActionSheetInner({
       })
       .catch((err) => {
         removeReminderFromCalendarCaches(queryClient, tempId)
-        showToast(err instanceof Error ? err.message : 'Could not schedule reminder — reverted.')
+        showToast(err instanceof Error ? err.message : t('quickAction.scheduleReminderFailed'))
       })
   }
 
@@ -368,7 +378,12 @@ function QuickActionSheetInner({
   const needle = searchText.trim().toLowerCase()
 
   const filteredBuiltIn = needle
-    ? builtInTypes.filter((t) => t.label.toLowerCase().includes(needle))
+    ? builtInTypes.filter((item) => {
+        const localized = getLocalizedCareCategoryLabel(language, item.key, item.label)
+        return (
+          item.label.toLowerCase().includes(needle) || localized.toLowerCase().includes(needle)
+        )
+      })
     : builtInTypes
   const filteredCustom = needle
     ? customTypes.filter((t) => t.name.toLowerCase().includes(needle))
@@ -380,11 +395,11 @@ function QuickActionSheetInner({
     if (!file) return
     setErrorMsg(null)
     if (!ALLOWED_IMAGE_TYPES.has(file.type)) {
-      setErrorMsg('Photos only: JPEG, PNG, or WebP supported.')
+      setErrorMsg(t('quickAction.photoTypeError'))
       return
     }
     if (file.size > 10 * 1024 * 1024) {
-      setErrorMsg('Photo must be 10 MB or smaller.')
+      setErrorMsg(t('quickAction.photoSizeError'))
       return
     }
     if (logPhotoPreview) URL.revokeObjectURL(logPhotoPreview)
@@ -420,16 +435,18 @@ function QuickActionSheetInner({
 
   const headerTitle =
     step === 'quick-logs'
-      ? 'Quick Logs'
+      ? t('quickAction.titleQuickLogs')
       : step === 'create-log'
-        ? selectedLog?.label ?? 'Create Log'
+        ? selectedLog
+          ? getLocalizedCareCategoryLabel(language, selectedLog.categoryKey, selectedLog.label)
+          : t('quickAction.titleCreateLog')
         : step === 'new-type'
-          ? 'New Log Type'
+          ? t('quickAction.titleNewType')
           : step === 'reminder-category'
-            ? 'Reminder Category'
+            ? t('quickAction.titleReminderCategory')
             : step === 'create-reminder'
-              ? 'Schedule Reminder'
-              : 'Add New Pet'
+              ? t('quickAction.titleScheduleReminder')
+              : t('pets.addNewPet')
 
   const showBack = step !== 'quick-logs'
 
@@ -476,7 +493,7 @@ function QuickActionSheetInner({
                 <button
                   type="button"
                   onClick={handleBack}
-                  aria-label="Go back"
+                  aria-label={t('common.back')}
                   className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] hover:bg-white cursor-pointer"
                 >
                   <ArrowLeft className="h-4 w-4" />
@@ -494,7 +511,7 @@ function QuickActionSheetInner({
             <button
               type="button"
               onClick={requestClose}
-              aria-label="Close drawer"
+              aria-label={t('quickAction.closeDrawerAria')}
               className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] hover:bg-white cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -513,7 +530,7 @@ function QuickActionSheetInner({
                   <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[var(--color-primary)] text-white">
                     <Plus className="h-3.5 w-3.5" />
                   </span>
-                  <span>New Pet</span>
+                  <span>{t('pets.newPet')}</span>
                 </button>
               ) : (
                 <div className="inline-block">
@@ -535,10 +552,12 @@ function QuickActionSheetInner({
                         <PetSpeciesEmoji species={undefined} className="h-4 w-4" />
                       </span>
                     )}
-                    <span>{selectedPet?.name ?? 'Select Pet'}</span>
-                    <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
-                      {selectedPet?.species}
-                    </span>
+                    <span>{selectedPet?.name ?? t('pets.selectPet')}</span>
+                    {selectedPet?.species && (
+                      <span className="rounded-full bg-[var(--color-cream-soft)] px-1.5 py-0.5 text-[10px] font-semibold text-[var(--color-text-soft)]">
+                        {getLocalizedSpeciesLabel(language, selectedPet.species)}
+                      </span>
+                    )}
                     <ChevronDown
                       className={`h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200 ${
                         petMenuOpen ? 'rotate-180' : ''
@@ -549,7 +568,7 @@ function QuickActionSheetInner({
                   {petMenuOpen && (
                     <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-64 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-white p-2 shadow-xl">
                       <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                        Switch Pet
+                        {t('pets.switchPet')}
                       </p>
                       {pets.map((pet) => {
                         const active = pet.id === selectedPetId
@@ -581,7 +600,7 @@ function QuickActionSheetInner({
                                   {pet.name}
                                 </span>
                                 <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
-                                  {pet.species}
+                                  {getLocalizedSpeciesLabel(language, pet.species)}
                                 </span>
                               </span>
                             </span>
@@ -596,7 +615,7 @@ function QuickActionSheetInner({
                         className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[var(--color-primary-soft)] cursor-pointer"
                       >
                         <PlusCircle className="h-4 w-4" />
-                        Add New Pet
+                        {t('pets.addNewPet')}
                       </button>
                     </div>
                   )}
@@ -642,10 +661,10 @@ function QuickActionSheetInner({
                   </span>
                   <div>
                     <p className="font-heading text-sm font-bold text-[var(--color-text)]">
-                      Schedule a reminder
+                      {t('quickAction.scheduleReminderTitle')}
                     </p>
                     <p className="text-xs text-[var(--color-text-muted)]">
-                      One-off or repeating. We&apos;ll notify you and add it to your calendar
+                      {t('quickAction.scheduleReminderBody')}
                     </p>
                   </div>
                 </div>
@@ -655,7 +674,9 @@ function QuickActionSheetInner({
               {/* Search Quick Logs */}
               <div className="flex items-center justify-between gap-2">
                 <h3 className="font-heading text-sm font-bold text-[var(--color-text)]">
-                  Quick Logs{selectedPet ? ` for ${selectedPet.name}` : ''}
+                  {selectedPet
+                    ? t('quickAction.quickLogsFor', { name: selectedPet.name })
+                    : t('quickAction.titleQuickLogs')}
                 </h3>
                 <div className="relative w-44 sm:w-52">
                   <Search className="pointer-events-none absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-[var(--color-text-muted)]" />
@@ -663,7 +684,7 @@ function QuickActionSheetInner({
                     type="search"
                     value={searchText}
                     onChange={(e) => setSearchText(e.target.value)}
-                    placeholder="Filter logs..."
+                    placeholder={t('quickAction.filterPlaceholder')}
                     className="petdesk-pill w-full border border-[var(--color-border)] bg-white py-1.5 pl-8 pr-3 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
@@ -673,6 +694,7 @@ function QuickActionSheetInner({
               <div className="grid grid-cols-3 gap-3">
                 {filteredBuiltIn.map((cat) => {
                   const Icon = getCareIcon(cat.iconKey)
+                  const localizedLabel = getLocalizedCareCategoryLabel(language, cat.key, cat.label)
                   return (
                     <button
                       key={cat.key}
@@ -697,7 +719,7 @@ function QuickActionSheetInner({
                         <Icon className="h-7 w-7" />
                       </span>
                       <span className="text-xs font-bold text-[var(--color-text)]">
-                        {cat.label}
+                        {localizedLabel}
                       </span>
                     </button>
                   )
@@ -713,7 +735,7 @@ function QuickActionSheetInner({
                       <button
                         type="button"
                         onClick={() => deleteCustomTypeMutation.mutate(cat.id)}
-                        aria-label={`Delete ${cat.name}`}
+                        aria-label={t('quickAction.deleteTypeAria', { name: cat.name })}
                         className="absolute right-1.5 top-1.5 rounded-full p-1 text-[var(--color-text-muted)] opacity-0 transition hover:bg-red-50 hover:text-red-500 group-hover:opacity-100 cursor-pointer"
                       >
                         <Trash2 className="h-3 w-3" />
@@ -759,7 +781,9 @@ function QuickActionSheetInner({
                   <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[var(--color-primary)] shadow-xs">
                     <PlusCircle className="h-6 w-6" />
                   </span>
-                  <span className="text-xs font-bold text-[var(--color-primary)]">New Type</span>
+                  <span className="text-xs font-bold text-[var(--color-primary)]">
+                    {t('quickAction.newTypeTile')}
+                  </span>
                 </button>
               </div>
             </div>
@@ -786,11 +810,15 @@ function QuickActionSheetInner({
                   </span>
                   <div>
                     <h3 className="font-heading text-lg font-bold text-[var(--color-text)]">
-                      Create Log
+                      {t('quickAction.titleCreateLog')}
                     </h3>
                     <p className="text-xs text-[var(--color-text-muted)]">
-                      {selectedLog.label}
-                      {selectedPet ? ` · Dedicated to ${selectedPet.name}` : ''}
+                      {getLocalizedCareCategoryLabel(
+                        language,
+                        selectedLog.categoryKey,
+                        selectedLog.label,
+                      )}
+                      {selectedPet ? ` · ${t('quickAction.dedicatedTo', { name: selectedPet.name })}` : ''}
                     </p>
                   </div>
                 </div>
@@ -799,10 +827,10 @@ function QuickActionSheetInner({
               {/* General: Date & Time */}
               <div className="petdesk-card p-4">
                 <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  General
+                  {t('quickAction.sectionGeneral')}
                 </p>
                 <label className="mt-2.5 block text-xs font-semibold text-[var(--color-text-soft)]">
-                  Log Date and Time
+                  {t('quickAction.logDateTimeLabel')}
                 </label>
                 <input
                   type="datetime-local"
@@ -816,14 +844,14 @@ function QuickActionSheetInner({
               {/* Note */}
               <div className="petdesk-card p-4">
                 <label className="block font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Note
+                  {t('quickAction.sectionNote')}
                 </label>
                 <textarea
                   rows={3}
                   maxLength={1000}
                   value={logNote}
                   onChange={(e) => setLogNote(e.target.value)}
-                  placeholder="Describe this log..."
+                  placeholder={t('quickAction.logNotePlaceholder')}
                   className="mt-2 w-full resize-none rounded-xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
                 />
               </div>
@@ -832,10 +860,10 @@ function QuickActionSheetInner({
               <div className="petdesk-card p-4">
                 <div className="flex items-center justify-between">
                   <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                    Upload image (optional)
+                    {t('quickAction.uploadImageOptional')}
                   </p>
                   <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
-                    1 Free · +3 Plus
+                    {t('quickAction.freePlusBadge')}
                   </span>
                 </div>
 
@@ -845,13 +873,13 @@ function QuickActionSheetInner({
                     <div className="relative aspect-square overflow-hidden rounded-2xl border border-[var(--color-divider)]">
                       <img
                         src={logPhotoPreview}
-                        alt="Care log attachment"
+                        alt={t('quickAction.careLogAttachmentAlt')}
                         className="h-full w-full object-cover"
                       />
                       <button
                         type="button"
                         onClick={removeLogPhoto}
-                        aria-label="Remove photo"
+                        aria-label={t('post.removePhotoAria')}
                         className="absolute right-1 top-1 rounded-full bg-black/65 p-1 text-white hover:bg-black cursor-pointer"
                       >
                         <X className="h-3 w-3" />
@@ -860,7 +888,7 @@ function QuickActionSheetInner({
                   ) : (
                     <label className="motion-press flex aspect-square flex-col items-center justify-center rounded-2xl bg-[var(--color-accent)] text-[var(--color-text)] shadow-xs hover:brightness-95 cursor-pointer">
                       <ImagePlus className="h-6 w-6" />
-                      <span className="mt-1 text-[10px] font-bold">Add</span>
+                      <span className="mt-1 text-[10px] font-bold">{t('common.add')}</span>
                       <input
                         type="file"
                         accept="image/jpeg,image/png,image/webp"
@@ -876,11 +904,11 @@ function QuickActionSheetInner({
                       key={slot}
                       type="button"
                       onClick={() => setUpgradePromptOpen(true)}
-                      aria-label={`Paid photo slot ${slot}`}
+                      aria-label={t('quickAction.paidPhotoSlotAria', { slot })}
                       className="motion-press flex aspect-square flex-col items-center justify-center rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] text-[var(--color-accent-dark)] hover:border-[var(--color-accent-dark)] cursor-pointer"
                     >
                       <Lock className="h-5 w-5" />
-                      <span className="mt-1 text-[10px] font-bold">Plus</span>
+                      <span className="mt-1 text-[10px] font-bold">{t('quickAction.plusLabel')}</span>
                     </button>
                   ))}
                 </div>
@@ -888,16 +916,15 @@ function QuickActionSheetInner({
                 {upgradePromptOpen && (
                   <div className="motion-modal-enter mt-3 flex items-start justify-between gap-2 rounded-xl bg-[var(--color-accent-soft)] p-3 text-xs text-[var(--color-text)]">
                     <div>
-                      <p className="font-heading font-bold">PetDesk Plus — Multi-Photo Logs</p>
+                      <p className="font-heading font-bold">{t('quickAction.plusPromptTitle')}</p>
                       <p className="mt-0.5 text-[11px] text-[var(--color-text-soft)]">
-                        Free accounts include 1 photo per care log. Multi-photo uploads (up to 4
-                        photos) unlock with PetDesk Plus!
+                        {t('quickAction.plusPromptBody')}
                       </p>
                     </div>
                     <button
                       type="button"
                       onClick={() => setUpgradePromptOpen(false)}
-                      aria-label="Dismiss upgrade message"
+                      aria-label={t('quickAction.dismissUpgradeAria')}
                       className="text-[var(--color-text-muted)] cursor-pointer"
                     >
                       <X className="h-4 w-4" />
@@ -921,7 +948,7 @@ function QuickActionSheetInner({
             >
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Log Type Name
+                  {t('quickAction.logTypeNameLabel')}
                 </label>
                 <input
                   type="text"
@@ -929,13 +956,15 @@ function QuickActionSheetInner({
                   maxLength={40}
                   value={newTypeName}
                   onChange={(e) => setNewTypeName(e.target.value)}
-                  placeholder="e.g., Ear Drops, Tooth Brushing, Physio"
+                  placeholder={t('quickAction.logTypeNamePlaceholder')}
                   className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
-                <p className="text-xs font-bold text-[var(--color-text-soft)]">Choose Icon</p>
+                <p className="text-xs font-bold text-[var(--color-text-soft)]">
+                  {t('quickAction.chooseIcon')}
+                </p>
                 <div className="mt-2 grid grid-cols-4 gap-2">
                   {CUSTOM_ICON_CHOICES.map((choice) => {
                     const Icon = getCareIcon(choice.key)
@@ -952,7 +981,7 @@ function QuickActionSheetInner({
                         }`}
                       >
                         <Icon className="h-6 w-6" accentColor={newTypeColor} />
-                        <span>{choice.label}</span>
+                        <span>{getLocalizedCustomIconLabel(language, choice.key, choice.label)}</span>
                       </button>
                     )
                   })}
@@ -960,14 +989,16 @@ function QuickActionSheetInner({
               </div>
 
               <div>
-                <p className="text-xs font-bold text-[var(--color-text-soft)]">Accent Color</p>
+                <p className="text-xs font-bold text-[var(--color-text-soft)]">
+                  {t('quickAction.accentColor')}
+                </p>
                 <div className="mt-2 flex gap-2.5">
                   {CUSTOM_COLOR_CHOICES.map((hex) => (
                     <button
                       key={hex}
                       type="button"
                       onClick={() => setNewTypeColor(hex)}
-                      aria-label={`Select color ${hex}`}
+                      aria-label={t('quickAction.selectColorAria', { hex })}
                       className={`h-8 w-8 rounded-full transition cursor-pointer ${
                         newTypeColor === hex ? 'ring-2 ring-[var(--color-text)] ring-offset-2' : ''
                       }`}
@@ -984,12 +1015,12 @@ function QuickActionSheetInner({
             <div className="space-y-4">
               <div>
                 <h3 className="font-heading text-xl font-bold text-[var(--color-text)]">
-                  What&apos;s this reminder for?
+                  {t('quickAction.reminderQuestion')}
                 </h3>
                 <p className="mt-1 text-xs text-[var(--color-text-muted)]">
                   {selectedPet
-                    ? `Reminder will be dedicated to ${selectedPet.name}`
-                    : 'Choose a category below to schedule your reminder'}
+                    ? t('quickAction.reminderDedicated', { name: selectedPet.name })
+                    : t('quickAction.reminderChooseCat')}
                 </p>
               </div>
 
@@ -1003,7 +1034,7 @@ function QuickActionSheetInner({
                       onClick={() => {
                         setErrorMsg(null)
                         setSelectedReminderCat(cat.key)
-                        setReminderTitle(cat.defaultTitle)
+                        setReminderTitle(getLocalizedReminderDefaultTitle(language, cat.key))
                         setReminderNote('')
                         goForward('create-reminder')
                       }}
@@ -1016,7 +1047,7 @@ function QuickActionSheetInner({
                         <Icon className="h-9 w-9" />
                       </span>
                       <span className="font-heading text-sm font-bold text-[var(--color-text)]">
-                        {cat.label}
+                        {getLocalizedReminderCategoryLabel(language, cat.key)}
                       </span>
                     </button>
                   )
@@ -1041,16 +1072,17 @@ function QuickActionSheetInner({
                 <BellColorIcon className="h-7 w-7 shrink-0" />
                 <div className="min-w-0">
                   <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                    Notification Preview
+                    {t('quickAction.notificationPreview')}
                   </p>
                   <p className="truncate text-sm font-bold text-[var(--color-text)]">
-                    {(reminderTitle.trim() || 'Reminder') +
+                    {(reminderTitle.trim() || t('quickAction.defaultReminderLabel')) +
                       (selectedPet ? ` - ${selectedPet.name}` : '')}
                   </p>
                   <p className="truncate text-xs text-[var(--color-text-soft)]">
                     {(reminderNote.replace(/\s+/g, ' ').trim() ||
                       reminderTitle.trim() ||
-                      'Reminder') + (selectedPet ? ` - ${selectedPet.name}` : '')}
+                      t('quickAction.defaultReminderLabel')) +
+                      (selectedPet ? ` - ${selectedPet.name}` : '')}
                   </p>
                 </div>
               </div>
@@ -1066,7 +1098,7 @@ function QuickActionSheetInner({
                       : 'text-[var(--color-text-soft)]'
                   }`}
                 >
-                  One-off
+                  {t('quickAction.oneOff')}
                 </button>
                 <button
                   type="button"
@@ -1077,14 +1109,14 @@ function QuickActionSheetInner({
                       : 'text-[var(--color-text-soft)]'
                   }`}
                 >
-                  Repeating
+                  {t('quickAction.repeating')}
                 </button>
               </div>
 
               <div className="petdesk-card space-y-3.5 p-4">
                 <div>
                   <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                    What needs to be done?
+                    {t('quickAction.whatNeedsDone')}
                   </label>
                   <input
                     type="text"
@@ -1092,14 +1124,14 @@ function QuickActionSheetInner({
                     maxLength={120}
                     value={reminderTitle}
                     onChange={(e) => setReminderTitle(e.target.value)}
-                    placeholder="e.g., Annual DHPPi Vaccine, Heartgard Chewable"
+                    placeholder={t('quickAction.reminderTitlePlaceholder')}
                     className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
 
                 <div>
                   <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                    Reminder Date &amp; Time
+                    {t('quickAction.reminderDateTimeLabel')}
                   </label>
                   <input
                     type="datetime-local"
@@ -1113,7 +1145,7 @@ function QuickActionSheetInner({
                 {reminderSchedule === 'REPEATING' && (
                   <div>
                     <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                      Repeat Every
+                      {t('quickAction.repeatEvery')}
                     </label>
                     <select
                       value={reminderInterval}
@@ -1122,7 +1154,7 @@ function QuickActionSheetInner({
                     >
                       {REPEAT_OPTIONS.map((opt) => (
                         <option key={opt.value} value={opt.value}>
-                          {opt.label}
+                          {getLocalizedRepeatIntervalLabel(language, opt.value)}
                         </option>
                       ))}
                     </select>
@@ -1131,14 +1163,14 @@ function QuickActionSheetInner({
 
                 <div>
                   <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                    Notes (optional)
+                    {t('quickAction.notesOptional')}
                   </label>
                   <textarea
                     rows={2}
                     maxLength={500}
                     value={reminderNote}
                     onChange={(e) => setReminderNote(e.target.value)}
-                    placeholder="Clinic name, dosage, or prep instructions..."
+                    placeholder={t('quickAction.reminderNotesPlaceholder')}
                     className="mt-1.5 w-full resize-none rounded-2xl border border-[var(--color-border)] p-3 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                   />
                 </div>
@@ -1164,10 +1196,12 @@ function QuickActionSheetInner({
                     <PetAvatar config={petMochi} size="lg" shape="squircle" ring />
                     <div>
                       <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
-                        {petName.trim() ? `${petName.trim()}'s Mochi` : 'Mochi Pet Avatar'}
+                        {petName.trim()
+                          ? t('pets.mochiInlineTitle', { name: petName.trim() })
+                          : t('pets.mochiInlineDefault')}
                       </p>
                       <p className="text-[11px] text-[var(--color-text-muted)]">
-                        Tap Style to customize ears, coat &amp; face
+                        {t('pets.mochiInlineHint')}
                       </p>
                     </div>
                   </div>
@@ -1180,7 +1214,7 @@ function QuickActionSheetInner({
                     className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] cursor-pointer"
                   >
                     <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                    {petMochiOpen ? 'Done' : 'Style'}
+                    {petMochiOpen ? t('common.done') : t('pets.style')}
                   </button>
                 </div>
 
@@ -1202,7 +1236,7 @@ function QuickActionSheetInner({
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Pet Name
+                  {t('pets.nameLabel')}
                 </label>
                 <input
                   type="text"
@@ -1210,14 +1244,14 @@ function QuickActionSheetInner({
                   maxLength={60}
                   value={petName}
                   onChange={(e) => setPetName(e.target.value)}
-                  placeholder="e.g., Mochi, Chocolate, Oyen"
+                  placeholder={t('pets.namePlaceholder')}
                   className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Species
+                  {t('pets.speciesLabel')}
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {(['Dog', 'Cat', 'Rabbit', 'Bird', 'Other'] as const).map((sp) => (
@@ -1235,7 +1269,7 @@ function QuickActionSheetInner({
                       }`}
                     >
                       <PetSpeciesEmoji species={sp} className="h-4 w-4" />
-                      <span>{sp}</span>
+                      <span>{getLocalizedSpeciesLabel(language, sp)}</span>
                     </button>
                   ))}
                 </div>
@@ -1243,21 +1277,21 @@ function QuickActionSheetInner({
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Breed (optional)
+                  {t('pets.breedLabel')}
                 </label>
                 <input
                   type="text"
                   maxLength={80}
                   value={petBreed}
                   onChange={(e) => setPetBreed(e.target.value)}
-                  placeholder="e.g., Toy Poodle, British Shorthair"
+                  placeholder={t('pets.breedPlaceholder')}
                   className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Birthday / Adoption Date (optional)
+                  {t('pets.birthdateLabel')}
                 </label>
                 <input
                   type="date"
@@ -1266,7 +1300,7 @@ function QuickActionSheetInner({
                   className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
                 <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                  Unlocks automatic pet age badges (e.g., 4 mos old) in Growth Gallery.
+                  {t('pets.birthdateHint')}
                 </p>
               </div>
             </form>
@@ -1300,12 +1334,12 @@ function QuickActionSheetInner({
               {(createCustomTypeMutation.isPending ||
                 createPetMutation.isPending) && <Loader2 className="h-4 w-4 animate-spin" />}
               {step === 'create-log'
-                ? 'Save'
+                ? t('common.save')
                 : step === 'new-type'
-                  ? 'Create Log Type'
+                  ? t('quickAction.createLogType')
                   : step === 'create-reminder'
-                    ? 'Save Reminder'
-                    : 'Add Pet'}
+                    ? t('quickAction.saveReminder')
+                    : t('pets.addPet')}
             </button>
           </div>
         )}

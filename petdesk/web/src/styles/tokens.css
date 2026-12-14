@@ -28,9 +28,9 @@
   --radius-card: 16px;
   --radius-pill: 24px;
 
-  /* Font 1: Ginora Sans (with Fredoka geometric rounded fallback) | Font 2: Poppins */
-  --font-heading: 'Ginora Sans', 'Fredoka', 'Poppins', system-ui, -apple-system, sans-serif;
-  --font-body: 'Poppins', system-ui, -apple-system, sans-serif;
+  /* Font 1: Ginora Sans (with Fredoka geometric rounded fallback + CJK system fallbacks) | Font 2: Poppins */
+  --font-heading: 'Ginora Sans', 'Fredoka', 'Poppins', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
+  --font-body: 'Poppins', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', 'Noto Sans SC', system-ui, -apple-system, sans-serif;
 }
 
 /* Warm Dark Palette — Espresso Charcoal + Warm Ivory + PetDesk Brand Accents */

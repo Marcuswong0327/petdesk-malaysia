@@ -15,11 +15,16 @@ const USER_B = {
   email: `${MARKER}-bob@petdesk.example.invalid`,
   name: 'Bob & Nori',
 }
+const USER_C = {
+  uid: `${MARKER}-chloe`,
+  email: `${MARKER}-chloe@petdesk.example.invalid`,
+  name: 'Chloe & Mochi',
+}
 
 async function cleanupFixtures() {
   await prisma.user.deleteMany({
     where: {
-      firebaseUid: { in: [USER_A.uid, USER_B.uid] },
+      firebaseUid: { in: [USER_A.uid, USER_B.uid, USER_C.uid] },
     },
   })
   await cache.clear()
@@ -214,5 +219,43 @@ describe('Community API Integration (Postgres 16)', () => {
       .set(devAuthHeaders(USER_A))
       .expect(200)
     expect(meA.body.user.postsCount).toBe(1)
+  })
+
+  it('seeds new user locale/theme on first sync, preserves them on subsequent device syncs, and persists PATCH /users/me updates', async () => {
+    // 1. First-time signup seeds locale & theme from client selection
+    const firstSync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(USER_C))
+      .send({ preferredLocale: 'zh', preferredTheme: 'dark' })
+      .expect(200)
+    expect(firstSync.body.isNewUser).toBe(true)
+    expect(firstSync.body.user.locale).toBe('zh')
+    expect(firstSync.body.user.theme).toBe('dark')
+
+    // 2. Subsequent login on another device does NOT overwrite stored account preferences
+    const secondSync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(USER_C))
+      .send({ preferredLocale: 'en', preferredTheme: 'light' })
+      .expect(200)
+    expect(secondSync.body.isNewUser).toBe(false)
+    expect(secondSync.body.user.locale).toBe('zh')
+    expect(secondSync.body.user.theme).toBe('dark')
+
+    // 3. Explicit PATCH /api/users/me persists new locale & theme across sessions
+    const patched = await request(app)
+      .patch('/api/users/me')
+      .set(devAuthHeaders(USER_C))
+      .send({ locale: 'ms', theme: 'light' })
+      .expect(200)
+    expect(patched.body.user.locale).toBe('ms')
+    expect(patched.body.user.theme).toBe('light')
+
+    const fetched = await request(app)
+      .get('/api/users/me')
+      .set(devAuthHeaders(USER_C))
+      .expect(200)
+    expect(fetched.body.user.locale).toBe('ms')
+    expect(fetched.body.user.theme).toBe('light')
   })
 })

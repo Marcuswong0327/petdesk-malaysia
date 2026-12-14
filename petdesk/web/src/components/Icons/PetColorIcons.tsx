@@ -926,3 +926,21 @@ export function NavProfileActiveIcon({
     </svg>
   )
 }
+
+/** Language Globe (Profile Language Settings) — Mint-teal candy globe with crisp latitude/longitude arcs */
+export function GlobeColorIcon({
+  className = 'h-6 w-6',
+  accentColor,
+  'aria-hidden': ariaHidden = true,
+}: PetColorIconProps) {
+  const id = useId()
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden={ariaHidden}>
+      <CandyGradientDef id={id} accentColor={accentColor} fallback={['#78DDD4', '#2AA89E']} />
+      <circle cx="16" cy="16" r="12" fill={`url(#${id})`} />
+      <ellipse cx="16" cy="16" rx="5.5" ry="11.4" stroke="#FFFDFB" strokeWidth="1.9" strokeOpacity="0.92" />
+      <path d="M5.2 12.2H26.8" stroke="#FFFDFB" strokeWidth="1.9" strokeLinecap="round" strokeOpacity="0.92" />
+      <path d="M5.2 19.8H26.8" stroke="#FFFDFB" strokeWidth="1.9" strokeLinecap="round" strokeOpacity="0.92" />
+    </svg>
+  )
+}

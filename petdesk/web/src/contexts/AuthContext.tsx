@@ -19,6 +19,10 @@ import {
   clearPendingReferralCode,
   readPendingReferralCode,
 } from '../lib/referral'
+import { readStoredLanguage } from '../lib/i18n'
+import { readStoredThemePreference } from '../lib/theme'
+import { useLanguage } from './LanguageContext'
+import { useTheme } from './ThemeContext'
 
 const DEV_STORAGE_KEY = 'petdesk_dev_session_v2'
 
@@ -53,6 +57,8 @@ const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
+  const { hydrateFromAccount: hydrateLanguage } = useLanguage()
+  const { hydrateFromAccount: hydrateTheme } = useTheme()
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null)
   const [firebaseReady, setFirebaseReady] = useState<boolean>(() => !isFirebaseConfigured)
   const [redirectError, setRedirectError] = useState<string | null>(null)
@@ -129,10 +135,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         isStandalone,
         clientEnv,
         pushPermission,
+        preferredLocale: readStoredLanguage(),
+        preferredTheme: readStoredThemePreference(),
         ...(pendingReferralCode ? { pendingReferralCode } : {}),
       })
       if (pendingReferralCode) {
         clearPendingReferralCode()
+      }
+      if (res.user.locale) {
+        hydrateLanguage(res.user.locale)
+      }
+      if (res.user.theme) {
+        hydrateTheme(res.user.theme)
       }
       return res.user
     },

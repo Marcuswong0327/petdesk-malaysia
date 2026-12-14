@@ -14,12 +14,14 @@ import {
   X,
 } from 'lucide-react'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { readStoredPushToken } from '../../lib/pushNotifications'
 
 type GuideTab = 'iphone' | 'android'
 
 export function PushOnboardingSheet() {
+  const { t } = useLanguage()
   const {
     setupSheetOpen,
     closeSetupSheet,
@@ -69,9 +71,9 @@ export function PushOnboardingSheet() {
     setInstallMessage(null)
     const outcome = await triggerAndroidInstall()
     if (outcome === 'accepted') {
-      setInstallMessage('PetDesk is being added to your Home Screen!')
+      setInstallMessage(t('pushSetup.androidInstallAccepted'))
     } else if (outcome === 'dismissed') {
-      setInstallMessage('You can add PetDesk to your Home Screen anytime from the steps below.')
+      setInstallMessage(t('pushSetup.androidInstallDismissed'))
     }
   }
 
@@ -79,7 +81,7 @@ export function PushOnboardingSheet() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Add PetDesk to Home Screen and Enable Phone Alerts"
+      aria-label={t('pushSetup.dialogAria')}
       className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-[2px] sm:items-center sm:p-4 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
@@ -114,17 +116,17 @@ export function PushOnboardingSheet() {
               />
               <div>
                 <h2 className="font-heading text-lg font-extrabold leading-tight text-[var(--color-text)]">
-                  Get PetDesk on Your Phone
+                  {t('pushSetup.title')}
                 </h2>
                 <p className="text-xs font-medium text-[var(--color-text-muted)]">
-                  Home Screen icon + lock-screen alerts
+                  {t('pushSetup.subtitle')}
                 </p>
               </div>
             </div>
             <button
               type="button"
               onClick={requestClose}
-              aria-label="Dismiss"
+              aria-label={t('common.close')}
               className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-bg)] text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -135,15 +137,21 @@ export function PushOnboardingSheet() {
           <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
             <div>
               <Heart className="mx-auto h-4 w-4 text-[var(--color-like)]" />
-              <p className="mt-1 text-[11px] font-bold text-[var(--color-text)]">Replies &amp; Likes</p>
+              <p className="mt-1 text-[11px] font-bold text-[var(--color-text)]">
+                {t('pushSetup.valueRepliesLikes')}
+              </p>
             </div>
             <div>
               <BellRing className="mx-auto h-4 w-4 text-[var(--color-primary)]" />
-              <p className="mt-1 text-[11px] font-bold text-[var(--color-text)]">Care Reminders</p>
+              <p className="mt-1 text-[11px] font-bold text-[var(--color-text)]">
+                {t('pushSetup.valueCareReminders')}
+              </p>
             </div>
             <div>
               <Gift className="mx-auto h-4 w-4 text-[var(--color-secondary-hover)]" />
-              <p className="mt-1 text-[11px] font-bold text-[var(--color-text)]">Deals &amp; Gifts</p>
+              <p className="mt-1 text-[11px] font-bold text-[var(--color-text)]">
+                {t('pushSetup.valueDealsGifts')}
+              </p>
             </div>
           </div>
 
@@ -153,7 +161,7 @@ export function PushOnboardingSheet() {
               <div className="flex items-center gap-2">
                 <Smartphone className="h-4 w-4 text-[var(--color-primary)]" />
                 <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text)]">
-                  Step 1 · Add App Icon to Home Screen
+                  {t('pushSetup.step1Title')}
                 </p>
               </div>
 
@@ -164,7 +172,7 @@ export function PushOnboardingSheet() {
                   className="petdesk-pill motion-press mt-3 flex w-full items-center justify-center gap-2 bg-[var(--color-secondary)] px-4 py-2.5 text-sm font-bold text-white shadow-xs hover:bg-[var(--color-secondary-hover)] cursor-pointer"
                 >
                   <Download className="h-4 w-4" />
-                  Add PetDesk to Home Screen
+                  {t('pushSetup.androidInstallButton')}
                 </button>
               )}
 
@@ -185,7 +193,7 @@ export function PushOnboardingSheet() {
                       : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
                   }`}
                 >
-                  iPhone (Safari)
+                  {t('pushSetup.tabIphone')}
                 </button>
                 <button
                   type="button"
@@ -196,7 +204,7 @@ export function PushOnboardingSheet() {
                       : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
                   }`}
                 >
-                  Android (Chrome)
+                  {t('pushSetup.tabAndroid')}
                 </button>
               </div>
 
@@ -206,29 +214,25 @@ export function PushOnboardingSheet() {
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[var(--color-primary)] shadow-xs">
                       1
                     </span>
-                    <span>
-                      In <strong>Safari</strong>, tap the{' '}
-                      <Share className="mx-0.5 inline h-3.5 w-3.5 text-[var(--color-primary)]" />{' '}
-                      <strong>Share</strong> button at the bottom of your screen.
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <Share className="inline h-3.5 w-3.5 text-[var(--color-primary)]" />
+                      {t('pushSetup.iosStep1')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[var(--color-primary)] shadow-xs">
                       2
                     </span>
-                    <span>
-                      Scroll down and tap{' '}
-                      <PlusSquare className="mx-0.5 inline h-3.5 w-3.5 text-[var(--color-primary)]" />{' '}
-                      <strong>&ldquo;Add to Home Screen&rdquo;</strong>, then tap <strong>Add</strong>.
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <PlusSquare className="inline h-3.5 w-3.5 text-[var(--color-primary)]" />
+                      {t('pushSetup.iosStep2')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[var(--color-primary)] shadow-xs">
                       3
                     </span>
-                    <span>
-                      Open <strong>PetDesk</strong> from your Home Screen icon to unlock iPhone lock-screen alerts.
-                    </span>
+                    <span>{t('pushSetup.iosStep3')}</span>
                   </li>
                 </ol>
               ) : (
@@ -237,30 +241,24 @@ export function PushOnboardingSheet() {
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[var(--color-primary)] shadow-xs">
                       1
                     </span>
-                    <span>
+                    <span className="inline-flex flex-wrap items-center gap-1">
+                      <EllipsisVertical className="inline h-3.5 w-3.5 text-[var(--color-primary)]" />
                       {canTriggerAndroidInstall
-                        ? 'Tap the teal “Add PetDesk to Home Screen” button above, or open the '
-                        : 'In Chrome, tap the '}
-                      <EllipsisVertical className="mx-0.5 inline h-3.5 w-3.5 text-[var(--color-primary)]" />{' '}
-                      <strong>menu</strong> at the top-right corner.
+                        ? t('pushSetup.androidStep1WithBtn')
+                        : t('pushSetup.androidStep1Chrome')}
                     </span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[var(--color-primary)] shadow-xs">
                       2
                     </span>
-                    <span>
-                      Tap <strong>&ldquo;Install app&rdquo;</strong> or{' '}
-                      <strong>&ldquo;Add to Home screen&rdquo;</strong>, then confirm <strong>Install</strong>.
-                    </span>
+                    <span>{t('pushSetup.androidStep2')}</span>
                   </li>
                   <li className="flex items-start gap-2.5">
                     <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white text-[11px] font-extrabold text-[var(--color-primary)] shadow-xs">
                       3
                     </span>
-                    <span>
-                      PetDesk will appear right on your phone home screen like a native app!
-                    </span>
+                    <span>{t('pushSetup.androidStep3')}</span>
                   </li>
                 </ol>
               )}
@@ -276,17 +274,16 @@ export function PushOnboardingSheet() {
             {isIosBrowser ? (
               <>
                 <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text)]">
-                  Step 2 · Turn On Phone Notification
+                  {t('pushSetup.step2Title')}
                 </p>
                 <p className="mt-2 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  Apple enables lock-screen push notifications once you open PetDesk from your{' '}
-                  <strong>Home Screen icon</strong> (Step 1 above).
+                  {t('pushSetup.iosBrowserNote')}
                 </p>
               </>
             ) : isNotificationsEnabled ? (
               <div className="motion-page-enter flex items-center justify-center gap-2 rounded-xl bg-emerald-50 px-4 py-3 text-sm font-bold text-emerald-700">
                 <CheckCircle2 className="motion-pop h-4 w-4 shrink-0" />
-                <span>Notification enabled</span>
+                <span>{t('pushSetup.enabledBadge')}</span>
               </div>
             ) : (
               <>
@@ -301,10 +298,10 @@ export function PushOnboardingSheet() {
                   ) : (
                     <BellRing className="h-4 w-4" />
                   )}
-                  Turn on Phone Notification
+                  {t('pushSetup.turnOnButton')}
                 </button>
                 <p className="mt-2.5 text-center text-xs text-[var(--color-text-soft)]">
-                  Receive notification when someone likes, comments your posts!
+                  {t('pushSetup.turnOnHint')}
                 </p>
               </>
             )}
@@ -321,7 +318,7 @@ export function PushOnboardingSheet() {
             onClick={requestClose}
             className="petdesk-pill motion-press mt-4 w-full py-2.5 text-xs font-bold text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)] cursor-pointer"
           >
-            {isNotificationsEnabled ? 'Done' : 'Maybe later (I can enable anytime in Profile)'}
+            {isNotificationsEnabled ? t('common.done') : t('pushSetup.maybeLater')}
           </button>
         </div>
       </div>

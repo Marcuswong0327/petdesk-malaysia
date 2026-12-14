@@ -18,6 +18,8 @@ model User {
   followersCount   Int       @default(0) @map("followers_count")
   followingCount   Int       @default(0) @map("following_count")
   plan             String    @default("FREE")
+  locale           String    @default("en")
+  theme            String    @default("system")
   notifyLikes      Boolean   @default(true) @map("notify_likes")
   notifyReplies    Boolean   @default(true) @map("notify_replies")
   notifyFollows    Boolean   @default(true) @map("notify_follows")

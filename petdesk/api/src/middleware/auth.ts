@@ -4,6 +4,7 @@ import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
 import { isFirebaseAdminConfigured, verifyFirebaseIdToken, type VerifiedIdentity } from '../lib/firebaseAdmin.js'
 import { buildWelcomeNotification, isAdminEmail } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
+import type { UserPreferencesPatch } from '../lib/userPreferences.js'
 
 export interface AuthedUser {
   id: string
@@ -16,6 +17,8 @@ export interface AuthedUser {
   followersCount: number
   followingCount: number
   plan: string
+  locale: string
+  theme: string
   referralCode: string | null
   referredById: string | null
   pointsBalance: number
@@ -42,6 +45,8 @@ export const USER_SELECT = {
   followersCount: true,
   followingCount: true,
   plan: true,
+  locale: true,
+  theme: true,
   referralCode: true,
   referredById: true,
   pointsBalance: true,
@@ -137,6 +142,7 @@ export async function extractVerifiedIdentity(req: Request): Promise<VerifiedIde
 export async function upsertUserFromIdentity(
   identity: VerifiedIdentity,
   req?: Request,
+  initialPreferences?: UserPreferencesPatch,
 ): Promise<{ user: AuthedUser; isNewUser: boolean }> {
   const now = new Date()
   const existing = await prisma.user.findUnique({
@@ -168,6 +174,8 @@ export async function upsertUserFromIdentity(
         email: identity.email,
         displayName: identity.displayName,
         avatarUrl: identity.avatarUrl,
+        ...(initialPreferences?.locale ? { locale: initialPreferences.locale } : {}),
+        ...(initialPreferences?.theme ? { theme: initialPreferences.theme } : {}),
         lastActiveAt: now,
       },
       select: USER_SELECT,

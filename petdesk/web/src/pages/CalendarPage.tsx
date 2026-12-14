@@ -37,12 +37,20 @@ import {
   getMonthGridDays,
   getRangeBounds,
   getWeekDays,
+  getWeekdayShortLabels,
   toLocalDateKey,
 } from '../lib/calendarDates'
 import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
 import { hasCustomPetAvatar } from '../lib/mochiAvatar'
+import {
+  getLocalizedCareCategoryLabel,
+  getLocalizedReminderCategoryLabel,
+  getLocalizedRepeatIntervalLabel,
+  getLocalizedSpeciesLabel,
+} from '../i18n'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { PetAvatar } from '../components/Pets/PetAvatar'
+import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
 import { useUploadQueue } from '../contexts/UploadQueueContext'
@@ -50,11 +58,11 @@ import { useToast } from '../contexts/ToastContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
 
-const WEEKDAY_LABELS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
 export function CalendarPage() {
   const queryClient = useQueryClient()
+  const { language, t } = useLanguage()
   const { pets, selectedPetId, setSelectedPetId, openSheet } = useQuickAction()
+  const weekdayLabels = getWeekdayShortLabels(language)
   const { permissionState, openSetupSheet } = useNotifications()
   const { retryUpload, dismissUpload } = useUploadQueue()
   const { showToast } = useToast()
@@ -114,7 +122,7 @@ export function CalendarPage() {
         },
         onError: (_err, _state, snap) => {
           restoreQueryCaches(queryClient, snap)
-          showToast('Could not update reminder — reverted.')
+          showToast(t('calendar.reminderUpdateFailed'))
         },
       },
     )
@@ -134,7 +142,7 @@ export function CalendarPage() {
     },
     onError: (_err, _id, ctx) => {
       if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
-      showToast('Could not delete reminder — restored.')
+      showToast(t('calendar.reminderDeleteFailed'))
     },
   })
 
@@ -152,7 +160,7 @@ export function CalendarPage() {
     },
     onError: (_err, _id, ctx) => {
       if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
-      showToast('Could not delete care log — restored.')
+      showToast(t('calendar.careLogDeleteFailed'))
     },
   })
 
@@ -204,7 +212,7 @@ export function CalendarPage() {
         <div className="bg-[var(--color-accent)] px-4 pb-4 pt-4 sm:px-5">
           <div className="flex items-center justify-between gap-2">
             <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
-              Calendar
+              {t('nav.calendar')}
             </h1>
 
             <div className="flex items-center gap-2">
@@ -215,7 +223,7 @@ export function CalendarPage() {
                   className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
                 >
                   <Bell className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                  Alerts
+                  {t('calendar.alerts')}
                 </button>
               )}
 
@@ -224,7 +232,7 @@ export function CalendarPage() {
                 onClick={() => setSelectedDate(new Date())}
                 className="motion-press petdesk-pill bg-white/90 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-white cursor-pointer"
               >
-                Today
+                {t('common.today')}
               </button>
             </div>
           </div>
@@ -242,7 +250,7 @@ export function CalendarPage() {
                   }}
                   className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-text)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer"
                 >
-                  <span>{viewMode === 'week' ? 'Week' : 'Month'}</span>
+                  <span>{viewMode === 'week' ? t('calendar.week') : t('calendar.month')}</span>
                   <ChevronDown
                     className={`h-3.5 w-3.5 transition-transform duration-200 ${
                       viewMenuOpen ? 'rotate-180' : ''
@@ -266,7 +274,7 @@ export function CalendarPage() {
                             : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
                         }`}
                       >
-                        <span className="capitalize">{mode}</span>
+                        <span>{mode === 'week' ? t('calendar.week') : t('calendar.month')}</span>
                         {viewMode === mode && <Check className="h-3.5 w-3.5" />}
                       </button>
                     ))}
@@ -301,7 +309,7 @@ export function CalendarPage() {
                       <PawPrint className="h-4 w-4 text-[var(--color-primary)]" />
                     )}
                     <span className="max-w-[110px] truncate">
-                      {activePetObj ? activePetObj.name : 'All Pets'}
+                      {activePetObj ? activePetObj.name : t('pets.allPets')}
                     </span>
                     <ChevronDown
                       className={`h-3.5 w-3.5 text-[var(--color-text-muted)] transition-transform duration-200 ${
@@ -325,10 +333,10 @@ export function CalendarPage() {
                         }`}
                       >
                         <span className="flex items-center gap-3">
-                          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
-                            <PawPrint className="h-4.5 w-4.5" />
+                          <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-cream-soft)] text-[var(--color-primary)]">
+                            <PawPrint className="h-5 w-5" />
                           </span>
-                          <span>All Pets</span>
+                          <span>{t('pets.allPets')}</span>
                         </span>
                         {petFilterMode === 'all' && <Check className="h-4 w-4 shrink-0" />}
                       </button>
@@ -364,7 +372,7 @@ export function CalendarPage() {
                                   {pet.name}
                                 </span>
                                 <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
-                                  {pet.species}
+                                  {getLocalizedSpeciesLabel(language, pet.species)}
                                 </span>
                               </span>
                             </span>
@@ -381,12 +389,12 @@ export function CalendarPage() {
             {/* Month label & Prev/Next */}
             <div className="flex items-center gap-1.5">
               <span className="text-xs font-bold text-[var(--color-text)]">
-                {formatMonthHeading(selectedDate)}
+                {formatMonthHeading(selectedDate, language)}
               </span>
               <button
                 type="button"
                 onClick={() => shiftPeriod(-1)}
-                aria-label="Previous period"
+                aria-label={t('calendar.prevPeriodAria')}
                 className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
@@ -394,7 +402,7 @@ export function CalendarPage() {
               <button
                 type="button"
                 onClick={() => shiftPeriod(1)}
-                aria-label="Next period"
+                aria-label={t('calendar.nextPeriodAria')}
                 className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
@@ -406,7 +414,7 @@ export function CalendarPage() {
         {/* Week Strip OR Month Grid */}
         <div className="bg-[var(--color-cream-soft)] px-2 py-3 sm:px-4">
           <div className="mb-1.5 grid grid-cols-7 text-center text-[11px] font-bold text-[var(--color-text-muted)]">
-            {WEEKDAY_LABELS.map((label) => (
+            {weekdayLabels.map((label) => (
               <span key={label}>{label}</span>
             ))}
           </div>
@@ -464,7 +472,7 @@ export function CalendarPage() {
         <section className="mt-4 rounded-2xl border border-[var(--color-primary)]/30 bg-[var(--color-primary-soft)] p-3.5">
           <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary)]">
             <BellRing className="h-4 w-4" />
-            <span>Today&apos;s Due Reminders ({dueTodayPending.length})</span>
+            <span>{t('calendar.dueTodayHeading', { count: dueTodayPending.length })}</span>
           </div>
           <div className="mt-2 space-y-2">
             {dueTodayPending.map((rem) => (
@@ -477,7 +485,7 @@ export function CalendarPage() {
                     {rem.notificationLabel}
                   </p>
                   <p className="text-[11px] text-[var(--color-text-muted)]">
-                    Due at {formatShortTime(rem.dueAt)}
+                    {t('calendar.dueAt', { time: formatShortTime(rem.dueAt, language) })}
                   </p>
                 </div>
                 <button
@@ -485,7 +493,7 @@ export function CalendarPage() {
                   onClick={() => handleToggleReminder(rem)}
                   className="motion-press petdesk-pill shrink-0 bg-[var(--color-secondary)] px-3 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-secondary-hover)] cursor-pointer"
                 >
-                  Mark Done
+                  {t('calendar.markDone')}
                 </button>
               </div>
             ))}
@@ -497,7 +505,7 @@ export function CalendarPage() {
       <section key={selectedKey} className="motion-page-enter mt-4">
         <div className="mb-3 flex items-center justify-between">
           <h2 className="font-heading text-sm font-bold text-[var(--color-text)]">
-            {formatDayHeading(selectedDate)}
+            {formatDayHeading(selectedDate, language)}
           </h2>
           <button
             type="button"
@@ -507,7 +515,7 @@ export function CalendarPage() {
             className="motion-press petdesk-pill inline-flex items-center gap-1 bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
-            Add Reminder
+            {t('calendar.addReminder')}
           </button>
         </div>
 
@@ -520,9 +528,9 @@ export function CalendarPage() {
           <div className="petdesk-card flex flex-col items-center justify-center px-6 py-12 text-center">
             <PetEmptyStateEmoji kind="calendar" className="mb-4 h-16 w-16" />
             <p className="max-w-xs text-sm font-semibold leading-relaxed text-[var(--color-text-soft)]">
-              Nothing planned for this day. Tap{' '}
-              <span className="font-extrabold text-[var(--color-primary)]">+</span> to add a
-              reminder, mark it done here when notified.
+              {t('calendar.emptyPrefix')}{' '}
+              <span className="font-extrabold text-[var(--color-primary)]">+</span>{' '}
+              {t('calendar.emptySuffix')}
             </p>
 
             <button
@@ -533,7 +541,7 @@ export function CalendarPage() {
               className="petdesk-pill mt-4 hidden items-center gap-2 bg-[var(--color-primary)] px-5 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] md:inline-flex cursor-pointer"
             >
               <Plus className="h-4 w-4" />
-              Schedule a Reminder
+              {t('calendar.scheduleReminder')}
             </button>
 
             {/* Curved arrow pointing down toward center '+' FAB on mobile */}
@@ -564,7 +572,7 @@ export function CalendarPage() {
             {selectedReminders.length > 0 && (
               <div className="space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Reminders ({selectedReminders.length})
+                  {t('calendar.remindersHeading', { count: selectedReminders.length })}
                 </p>
                 {selectedReminders.map((rem) => {
                   const meta = getReminderCategoryMeta(rem.category)
@@ -581,7 +589,9 @@ export function CalendarPage() {
                         <button
                           type="button"
                           onClick={() => handleToggleReminder(rem)}
-                          aria-label={isDone ? 'Mark reminder pending' : 'Mark reminder done'}
+                          aria-label={
+                            isDone ? t('calendar.markPendingAria') : t('calendar.markDoneAria')
+                          }
                           className="motion-press mt-0.5 shrink-0 text-[var(--color-primary)] cursor-pointer"
                         >
                           {isDone ? (
@@ -607,9 +617,9 @@ export function CalendarPage() {
                             {rem.notificationLabel}
                           </p>
                           <div className="mt-1 flex flex-wrap items-center gap-2 text-[11px] text-[var(--color-text-muted)]">
-                            <span>{formatShortTime(rem.dueAt)}</span>
+                            <span>{formatShortTime(rem.dueAt, language)}</span>
                             <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 font-semibold text-[var(--color-text-soft)]">
-                              {meta.label}
+                              {getLocalizedReminderCategoryLabel(language, rem.category)}
                             </span>
                             {rem.pet && (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 font-semibold text-[var(--color-text-soft)]">
@@ -626,7 +636,7 @@ export function CalendarPage() {
                             {rem.scheduleType === 'REPEATING' && rem.repeatInterval && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-secondary-soft)] px-2 py-0.5 font-semibold text-[var(--color-secondary-hover)]">
                                 <Repeat className="h-3 w-3" />
-                                {rem.repeatInterval.toLowerCase()}
+                                {getLocalizedRepeatIntervalLabel(language, rem.repeatInterval)}
                               </span>
                             )}
                           </div>
@@ -639,7 +649,7 @@ export function CalendarPage() {
                       <button
                         type="button"
                         onClick={() => deleteReminderMutation.mutate(rem.id)}
-                        aria-label="Delete reminder"
+                        aria-label={t('calendar.deleteReminderAria')}
                         className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
                       >
                         <Trash2 className="h-4 w-4" />
@@ -654,13 +664,18 @@ export function CalendarPage() {
             {selectedLogs.length > 0 && (
               <div className="space-y-2.5">
                 <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                  Quick Logs ({selectedLogs.length})
+                  {t('calendar.quickLogsHeading', { count: selectedLogs.length })}
                 </p>
                 {selectedLogs.map((log) => {
                   const Icon = getCareIconForLog(log.categoryKey)
                   const opt = log._optimistic
                   const isUploading = opt?.status === 'uploading'
                   const isFailed = opt?.status === 'failed'
+                  const localizedLogLabel = getLocalizedCareCategoryLabel(
+                    language,
+                    log.categoryKey,
+                    log.categoryLabel,
+                  )
                   return (
                     <div
                       key={log.id}
@@ -675,7 +690,7 @@ export function CalendarPage() {
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2">
                             <p className="text-sm font-bold text-[var(--color-text)]">
-                              {log.categoryLabel}
+                              {localizedLogLabel}
                             </p>
                             {log.pet && (
                               <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-cream-soft)] py-0.5 pl-0.5 pr-2 text-[11px] font-semibold text-[var(--color-text-soft)]">
@@ -690,18 +705,18 @@ export function CalendarPage() {
                               </span>
                             )}
                             <span className="text-[11px] text-[var(--color-text-muted)]">
-                              {formatShortTime(log.loggedAt)}
+                              {formatShortTime(log.loggedAt, language)}
                             </span>
                             {isUploading && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
                                 <Loader2 className="h-2.5 w-2.5 animate-spin" />
-                                Uploading
+                                {t('post.uploading')}
                               </span>
                             )}
                             {isFailed && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2 py-0.5 text-[10px] font-bold text-red-600">
                                 <AlertCircle className="h-2.5 w-2.5" />
-                                Failed
+                                {t('post.failed')}
                               </span>
                             )}
                           </div>
@@ -721,7 +736,7 @@ export function CalendarPage() {
                                 >
                                   <img
                                     src={img.url}
-                                    alt={log.categoryLabel}
+                                    alt={localizedLogLabel}
                                     className="h-full w-full object-cover"
                                   />
                                 </button>
@@ -736,14 +751,14 @@ export function CalendarPage() {
                                 className="motion-press petdesk-pill inline-flex items-center gap-1 bg-red-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-red-700 cursor-pointer"
                               >
                                 <RotateCw className="h-3 w-3" />
-                                Retry
+                                {t('common.retry')}
                               </button>
                               <button
                                 type="button"
                                 onClick={() => dismissUpload(opt.tempId)}
                                 className="motion-press text-[11px] font-semibold text-red-600 hover:underline cursor-pointer"
                               >
-                                Dismiss
+                                {t('calendar.dismiss')}
                               </button>
                             </div>
                           )}
@@ -754,7 +769,7 @@ export function CalendarPage() {
                         <button
                           type="button"
                           onClick={() => deleteLogMutation.mutate(log.id)}
-                          aria-label="Delete care log"
+                          aria-label={t('calendar.deleteCareLogAria')}
                           className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -774,21 +789,21 @@ export function CalendarPage() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Care log photo preview"
+            aria-label={t('calendar.photoPreviewAria')}
             className="motion-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/85 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))]"
             onClick={() => setLightboxUrl(null)}
           >
             <button
               type="button"
               onClick={() => setLightboxUrl(null)}
-              aria-label="Close photo preview"
+              aria-label={t('post.closePhotoPreviewAria')}
               className="motion-press absolute right-4 top-[max(1rem,env(safe-area-inset-top))] rounded-full bg-white/15 p-2 text-white hover:bg-white/25 cursor-pointer"
             >
               <X className="h-6 w-6" />
             </button>
             <img
               src={lightboxUrl}
-              alt="Care log photo"
+              alt={t('calendar.photoAlt')}
               className="motion-modal-enter max-h-[85dvh] max-w-[92vw] rounded-xl object-contain"
               onClick={(e) => e.stopPropagation()}
             />

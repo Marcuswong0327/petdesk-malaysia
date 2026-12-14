@@ -23,6 +23,7 @@ import {
   upsertCareLogInCalendarCaches,
 } from '../lib/optimisticCache'
 import { useToast } from './ToastContext'
+import { useLanguage } from './LanguageContext'
 
 export interface EnqueuePostUploadInput {
   content: string
@@ -85,6 +86,7 @@ function revokeAll(urls: Array<string | null | undefined>) {
 export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const queryClient = useQueryClient()
   const { showToast } = useToast()
+  const { t } = useLanguage()
   const jobsRef = useRef<Map<string, StoredJob>>(new Map())
 
   const runPostJob = useCallback(
@@ -131,10 +133,10 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           ...existing,
           _optimistic: { tempId, status: 'failed', error: message },
         }))
-        showToast({ message: `Post upload failed: ${message}`, tone: 'error' })
+        showToast({ message: `${t('toast.postPublishFailed')} (${message})`, tone: 'error' })
       }
     },
-    [queryClient, showToast],
+    [queryClient, showToast, t],
   )
 
   const runGalleryJob = useCallback(
@@ -195,10 +197,10 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
             ),
           })),
         }))
-        showToast({ message: `Gallery upload failed: ${message}`, tone: 'error' })
+        showToast({ message: `${t('toast.galleryUploadFailed')} (${message})`, tone: 'error' })
       }
     },
-    [queryClient, showToast],
+    [queryClient, showToast, t],
   )
 
   const runCareLogJob = useCallback(
@@ -252,10 +254,10 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
           _optimistic: { tempId, status: 'failed', error: message },
         }
         upsertCareLogInCalendarCaches(queryClient, failedLog, tempId)
-        showToast({ message: `Care log failed: ${message}`, tone: 'error' })
+        showToast({ message: `${t('toast.careLogSaveFailed')} (${message})`, tone: 'error' })
       }
     },
-    [queryClient, showToast],
+    [queryClient, showToast, t],
   )
 
   const enqueuePostUpload = useCallback(

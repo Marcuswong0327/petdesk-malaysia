@@ -2,6 +2,7 @@ import { Navigate, useNavigate, useParams } from 'react-router-dom'
 import { ArrowLeft, Loader2, UserCheck, UserPlus } from 'lucide-react'
 import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
 import { api } from '../lib/api'
 import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
@@ -12,6 +13,7 @@ export function UserProfilePage() {
   const { userId = '' } = useParams()
   const navigate = useNavigate()
   const { user: currentUser } = useAuth()
+  const { t } = useLanguage()
   const { toggleFollow, toggleLike, toggleStar } = useOptimisticSocialMutations()
 
   const isOwnProfile = Boolean(currentUser && userId === currentUser.id)
@@ -44,13 +46,13 @@ export function UserProfilePage() {
         <button
           type="button"
           onClick={() => navigate(-1)}
-          aria-label="Go back"
+          aria-label={t('common.back')}
           className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] cursor-pointer"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
         <h1 className="truncate font-heading text-lg font-extrabold text-[var(--color-text)]">
-          {profile?.displayName ?? 'Profile'}
+          {profile?.displayName ?? t('nav.profileShort')}
         </h1>
       </header>
 
@@ -61,14 +63,14 @@ export function UserProfilePage() {
       ) : !profile ? (
         <div className="petdesk-card p-8 text-center">
           <p className="font-heading text-base font-bold text-[var(--color-text)]">
-            User not found
+            {t('userProfile.notFound')}
           </p>
           <button
             type="button"
             onClick={() => navigate('/feed')}
             className="petdesk-pill mt-4 bg-[var(--color-primary)] px-5 py-2 text-sm font-bold text-white cursor-pointer"
           >
-            Back to Community
+            {t('userProfile.backToCommunity')}
           </button>
         </div>
       ) : (
@@ -99,12 +101,12 @@ export function UserProfilePage() {
                 {profile.isFollowing ? (
                   <>
                     <UserCheck className="h-3.5 w-3.5" />
-                    Following
+                    {t('userProfile.following')}
                   </>
                 ) : (
                   <>
                     <UserPlus className="h-3.5 w-3.5" />
-                    Follow
+                    {t('userProfile.follow')}
                   </>
                 )}
               </button>
@@ -115,25 +117,31 @@ export function UserProfilePage() {
                 <p className="font-heading text-base font-bold text-[var(--color-primary)]">
                   {profile.postsCount}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Posts</p>
+                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                  {t('profile.stats.posts')}
+                </p>
               </div>
               <div>
                 <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
                   {profile.followersCount}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Followers</p>
+                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                  {t('profile.stats.followers')}
+                </p>
               </div>
               <div>
                 <p className="font-heading text-base font-bold text-[var(--color-text)]">
                   {profile.followingCount}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Following</p>
+                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                  {t('profile.stats.following')}
+                </p>
               </div>
             </div>
           </section>
 
           <h3 className="my-4 font-heading text-sm font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-            Posts by {profile.displayName}
+            {t('userProfile.postsHeading', { name: profile.displayName })}
           </h3>
 
           {postsQuery.isLoading ? (
@@ -143,10 +151,7 @@ export function UserProfilePage() {
           ) : posts.length === 0 ? (
             <div className="petdesk-card p-8 text-center">
               <p className="font-heading text-sm font-bold text-[var(--color-text)]">
-                No posts yet
-              </p>
-              <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                {profile.displayName} hasn&apos;t shared any community posts yet.
+                {t('userProfile.noPosts')}
               </p>
             </div>
           ) : (
@@ -169,7 +174,9 @@ export function UserProfilePage() {
                     onClick={() => void postsQuery.fetchNextPage()}
                     className="petdesk-pill border-2 border-[var(--color-border)] bg-white px-6 py-2 text-sm font-semibold text-[var(--color-text)] transition hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
                   >
-                    {postsQuery.isFetchingNextPage ? 'Loading...' : 'Load more posts'}
+                    {postsQuery.isFetchingNextPage
+                      ? t('common.loading')
+                      : t('userProfile.loadMorePosts')}
                   </button>
                 </div>
               )}

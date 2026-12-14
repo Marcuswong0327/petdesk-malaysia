@@ -3,6 +3,7 @@ import { useSearchParams } from 'react-router-dom'
 import { Bell, Loader2, PenSquare, Search, X } from 'lucide-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
 import { api } from '../lib/api'
@@ -17,6 +18,7 @@ import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 
 export function FeedPage() {
   const { user } = useAuth()
+  const { t } = useLanguage()
   const { openSheet } = useQuickAction()
   const { unreadCount, openDrawer } = useNotifications()
   const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
@@ -82,21 +84,21 @@ export function FeedPage() {
               setSubmittedQuery('')
             }
           }}
-          aria-label="Toggle search"
+          aria-label={t('feed.toggleSearchAria')}
           className="flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] cursor-pointer"
         >
           {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
         </button>
 
         <h1 className="font-heading text-lg font-extrabold text-[var(--color-text)]">
-          Community
+          {t('nav.community')}
         </h1>
 
         <div className="flex items-center gap-2">
           <button
             type="button"
             onClick={openDrawer}
-            aria-label="Open notifications"
+            aria-label={t('feed.openNotificationsAria')}
             className="motion-press relative flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] cursor-pointer"
           >
             <Bell className="h-5 w-5" />
@@ -110,7 +112,7 @@ export function FeedPage() {
           <button
             type="button"
             onClick={() => setComposeOpen(true)}
-            aria-label="Create post"
+            aria-label={t('feed.createPostAria')}
             className="motion-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
           >
             <PenSquare className="h-5 w-5" />
@@ -124,14 +126,14 @@ export function FeedPage() {
             type="search"
             value={searchInput}
             onChange={(e) => setSearchInput(e.target.value)}
-            placeholder="Search pet questions, tips, or posts..."
+            placeholder={t('feed.searchPlaceholder')}
             className="petdesk-pill flex-1 border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
           />
           <button
             type="submit"
             className="petdesk-pill bg-[var(--color-primary)] px-5 py-2.5 text-sm font-semibold text-white cursor-pointer"
           >
-            Search
+            {t('common.search')}
           </button>
         </form>
       )}
@@ -161,7 +163,7 @@ export function FeedPage() {
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-[var(--color-primary)]'
           }`}
         >
-          All Posts
+          {t('feed.allPosts')}
         </button>
         <button
           type="button"
@@ -172,7 +174,7 @@ export function FeedPage() {
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-[var(--color-primary)]'
           }`}
         >
-          Following
+          {t('feed.following')}
         </button>
         {submittedQuery && (
           <button
@@ -183,7 +185,7 @@ export function FeedPage() {
             }}
             className="ml-auto text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
           >
-            Clear &ldquo;{submittedQuery}&rdquo;
+            {t('feed.clearSearch', { query: submittedQuery })}
           </button>
         )}
       </div>
@@ -196,26 +198,24 @@ export function FeedPage() {
       ) : feedQuery.isError ? (
         <div className="petdesk-card p-6 text-center">
           <p className="text-sm font-semibold text-red-500">
-            {feedQuery.error instanceof Error ? feedQuery.error.message : 'Could not load feed'}
+            {feedQuery.error instanceof Error ? feedQuery.error.message : t('feed.loadError')}
           </p>
         </div>
       ) : posts.length === 0 ? (
         <div className="petdesk-card flex flex-col items-center p-8 text-center">
           <PetEmptyStateEmoji kind="feed" className="mb-3 h-16 w-16" />
           <p className="font-heading text-base font-bold text-[var(--color-text)]">
-            {tab === 'following' ? 'No posts from people you follow yet' : 'No community posts yet'}
+            {tab === 'following' ? t('feed.emptyFollowingTitle') : t('feed.emptyAllTitle')}
           </p>
           <p className="mt-1 text-sm text-[var(--color-text-muted)]">
-            {tab === 'following'
-              ? 'Open any post in All Posts and tap Follow to see their updates here.'
-              : 'Be the first to share a photo or ask a pet care question!'}
+            {tab === 'following' ? t('feed.emptyFollowingBody') : t('feed.emptyAllBody')}
           </p>
           <button
             type="button"
             onClick={() => setComposeOpen(true)}
             className="motion-press petdesk-pill mt-4 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-bold text-white cursor-pointer"
           >
-            Create First Post
+            {t('feed.createFirstPost')}
           </button>
         </div>
       ) : (
@@ -239,7 +239,7 @@ export function FeedPage() {
                 onClick={() => void feedQuery.fetchNextPage()}
                 className="petdesk-pill border-2 border-[var(--color-border)] bg-white px-6 py-2 text-sm font-semibold text-[var(--color-text)] transition hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
               >
-                {feedQuery.isFetchingNextPage ? 'Loading...' : 'Load more posts'}
+                {feedQuery.isFetchingNextPage ? t('common.loading') : t('feed.loadMorePosts')}
               </button>
             </div>
           )}

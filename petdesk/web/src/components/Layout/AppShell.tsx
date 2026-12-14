@@ -21,6 +21,7 @@ import {
   NavProfileActiveIcon,
 } from '../Icons/PetColorIcons'
 import { useAuth } from '../../contexts/AuthContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
@@ -38,6 +39,7 @@ const NAV_LINK_BASE =
 
 export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { user } = useAuth()
+  const { t } = useLanguage()
   const { openSheet, sheetOpen } = useQuickAction()
   const { unreadCount, openDrawer, foregroundToast, dismissForegroundToast } = useNotifications()
   const location = useLocation()
@@ -70,7 +72,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 Pet<span className="text-[var(--color-primary)]">Desk</span>
               </p>
               <p className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-                Pet Parents Community
+                {t('nav.tagline')}
               </p>
             </div>
           </div>
@@ -93,7 +95,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <MessageSquareHeart className="h-5 w-5 shrink-0" />
                   )}
-                  Community
+                  {t('nav.community')}
                 </>
               )}
             </NavLink>
@@ -115,7 +117,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <CalendarDays className="h-5 w-5 shrink-0" />
                   )}
-                  Calendar
+                  {t('nav.calendar')}
                 </>
               )}
             </NavLink>
@@ -137,7 +139,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <Images className="h-5 w-5 shrink-0" />
                   )}
-                  Growth Gallery
+                  {t('nav.growthGallery')}
                 </>
               )}
             </NavLink>
@@ -159,10 +161,10 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                       isActive ? 'motion-pop text-[var(--color-primary)]' : ''
                     }`}
                   />
-                  <span className="flex-1">Rewards</span>
+                  <span className="flex-1">{t('nav.rewards')}</span>
                   {(user?.pointsBalance ?? 0) > 0 && (
                     <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--color-primary)]">
-                      {user?.pointsBalance} pts
+                      {t('common.ptsValue', { count: user?.pointsBalance ?? 0 })}
                     </span>
                   )}
                 </>
@@ -186,7 +188,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <UserRound className="h-5 w-5 shrink-0" />
                   )}
-                  Profile &amp; Saved
+                  {t('nav.profileSaved')}
                 </>
               )}
             </NavLink>
@@ -198,7 +200,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             >
               <span className="flex items-center gap-3">
                 <Bell className="h-5 w-5" />
-                Notifications
+                {t('nav.notifications')}
               </span>
               {unreadCount > 0 && (
                 <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[11px] font-extrabold text-white">
@@ -266,12 +268,12 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             className="petdesk-pill motion-press mt-6 flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] px-4 py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] cursor-pointer"
           >
             <Plus className="h-5 w-5" />
-            Quick Log &amp; Reminder
+            {t('nav.quickLogReminder')}
           </button>
         </div>
 
         <p className="px-3 text-[11px] text-[var(--color-text-muted)]">
-          PetDesk v2.0 · Malaysia
+          {t('nav.footerVersion')}
         </p>
       </aside>
 
@@ -290,7 +292,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       {/* Mobile 5-Slot Bottom Nav (< 768px) */}
       {!hideMobileNav && (
         <nav
-          aria-label="Primary navigation"
+          aria-label={t('nav.primaryNavAria')}
           className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-2 py-2">
@@ -309,7 +311,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <MessageSquareHeart className="h-5 w-5" />
                   )}
-                  <span>Community</span>
+                  <span className="truncate">{t('nav.community')}</span>
                 </>
               )}
             </NavLink>
@@ -329,7 +331,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <CalendarDays className="h-5 w-5" />
                   )}
-                  <span>Calendar</span>
+                  <span className="truncate">{t('nav.calendar')}</span>
                 </>
               )}
             </NavLink>
@@ -338,7 +340,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               <button
                 type="button"
                 onClick={() => openSheet({ initialView: 'quick-logs' })}
-                aria-label="Open Quick Logs and Reminders"
+                aria-label={t('nav.openQuickLogsAria')}
                 className="motion-press -mt-7 flex h-14 w-14 items-center justify-center rounded-full bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-lg ring-4 ring-[var(--color-bg)] cursor-pointer"
               >
                 <Plus
@@ -364,7 +366,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <Images className="h-5 w-5" />
                   )}
-                  <span>Gallery</span>
+                  <span className="truncate">{t('nav.galleryShort')}</span>
                 </>
               )}
             </NavLink>
@@ -384,7 +386,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <UserRound className="h-5 w-5" />
                   )}
-                  <span>Profile</span>
+                  <span className="truncate">{t('nav.profileShort')}</span>
                 </>
               )}
             </NavLink>
@@ -426,7 +428,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <button
               type="button"
               onClick={dismissForegroundToast}
-              aria-label="Dismiss notification toast"
+              aria-label={t('nav.dismissToastAria')}
               className="motion-press rounded-full p-1 text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
             >
               <X className="h-4 w-4" />

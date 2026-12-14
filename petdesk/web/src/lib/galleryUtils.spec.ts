@@ -68,4 +68,13 @@ describe('Monthly Growth Gallery helpers', () => {
     expect(groups[1].ageBadge).toBe('2 mos old')
     expect(groups[1].photos).toHaveLength(1)
   })
+
+  it('formats month headings and pet ages in Chinese (zh) and Malay (ms)', () => {
+    expect(formatMonthHeading('2026-12', 'zh')).toBe('2026年12月')
+    expect(formatMonthHeading('2026-03', 'ms')).toBe('Mac 2026')
+    expect(formatPetAgeAtMonth('2026-12-10', '2026-12', 'zh')).toBe('刚出生')
+    expect(formatPetAgeAtMonth('2025-10-01', '2026-12', 'zh')).toBe('1岁2个月')
+    expect(formatPetAgeAtMonth('2026-12-10', '2026-12', 'ms')).toBe('Baru lahir')
+    expect(formatPetAgeAtMonth('2025-10-01', '2026-12', 'ms')).toBe('1 thn 2 bln')
+  })
 })

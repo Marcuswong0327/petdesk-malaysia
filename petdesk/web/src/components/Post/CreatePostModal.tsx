@@ -2,8 +2,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ImagePlus, Sparkles, X } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import type { TranslationKey } from '../../i18n'
 
 interface CreatePostModalProps {
   open: boolean
@@ -19,16 +21,17 @@ interface PendingPhoto {
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_PHOTOS = 6
 
-const CAPTION_PROMPTS = [
-  'Say hi to my furbaby! 🐾',
-  "Today's cutest moment ✨",
-  'Favorite treat time 🍖',
-  'Weekend walk vibes 🌿',
-  'Guess their breed & age!',
+const CAPTION_PROMPT_KEYS: readonly TranslationKey[] = [
+  'post.captionIdea1',
+  'post.captionIdea2',
+  'post.captionIdea3',
+  'post.captionIdea4',
+  'post.captionIdea5',
 ] as const
 
 export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   const { user } = useAuth()
+  const { t } = useLanguage()
   const { enqueuePostUpload } = useUploadQueue()
   const [content, setContent] = useState('')
   const [photos, setPhotos] = useState<PendingPhoto[]>([])
@@ -67,15 +70,15 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
     const next: PendingPhoto[] = []
     for (const file of files) {
       if (!ALLOWED_TYPES.has(file.type)) {
-        setErrorMsg('Photos only: please choose JPEG, PNG, or WebP images.')
+        setErrorMsg(t('post.photosOnlyError'))
         continue
       }
       if (file.size > 10 * 1024 * 1024) {
-        setErrorMsg('Each photo must be 10 MB or smaller.')
+        setErrorMsg(t('post.photoTooLargeError'))
         continue
       }
       if (photos.length + next.length >= MAX_PHOTOS) {
-        setErrorMsg(`You can attach up to ${MAX_PHOTOS} photos per post.`)
+        setErrorMsg(t('post.maxPhotosError', { max: MAX_PHOTOS }))
         break
       }
       next.push({
@@ -100,7 +103,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!content.trim() && photos.length === 0) {
-      setErrorMsg('Write something or attach at least one pet photo.')
+      setErrorMsg(t('post.emptyPostError'))
       return
     }
     if (!user) return
@@ -150,12 +153,12 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
             id="create-post-modal-title"
             className="font-heading text-lg font-bold text-[var(--color-text)]"
           >
-            Share with Community
+            {t('post.shareWithCommunity')}
           </h2>
           <button
             type="button"
             onClick={requestClose}
-            aria-label="Close composer"
+            aria-label={t('post.closeComposerAria')}
             className="motion-press rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-bg)] cursor-pointer"
           >
             <X className="h-5 w-5" />
@@ -170,7 +173,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
             onChange={(e) => setContent(e.target.value)}
             rows={4}
             maxLength={2000}
-            placeholder="Ask a pet-care question, share a milestone, or post a cute update..."
+            placeholder={t('post.composerPlaceholder')}
             className="w-full resize-none rounded-xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:border-[var(--color-primary)] focus:bg-white focus:outline-none"
           />
 
@@ -178,22 +181,27 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
           <div className="space-y-1.5">
             <p className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
               <Sparkles className="h-3 w-3 text-[var(--color-primary)]" />
-              Need a caption idea? Tap one:
+              {t('post.captionIdeasPrompt')}
             </p>
             <div className="flex flex-wrap gap-1.5">
-              {CAPTION_PROMPTS.map((prompt) => (
-                <button
-                  key={prompt}
-                  type="button"
-                  onClick={() => {
-                    setContent((prev) => (prev.trim() ? `${prev.trim()} ${prompt}` : prompt))
-                    textareaRef.current?.focus()
-                  }}
-                  className="motion-press petdesk-pill border border-[var(--color-divider)] bg-[var(--color-cream-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-                >
-                  {prompt}
-                </button>
-              ))}
+              {CAPTION_PROMPT_KEYS.map((promptKey) => {
+                const promptText = t(promptKey)
+                return (
+                  <button
+                    key={promptKey}
+                    type="button"
+                    onClick={() => {
+                      setContent((prev) =>
+                        prev.trim() ? `${prev.trim()} ${promptText}` : promptText,
+                      )
+                      textareaRef.current?.focus()
+                    }}
+                    className="motion-press petdesk-pill border border-[var(--color-divider)] bg-[var(--color-cream-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                  >
+                    {promptText}
+                  </button>
+                )
+              })}
             </div>
           </div>
 
@@ -205,7 +213,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
                   <button
                     type="button"
                     onClick={() => removePhoto(p.id)}
-                    aria-label="Remove photo"
+                    aria-label={t('post.removePhotoAria')}
                     className="absolute right-1.5 top-1.5 rounded-full bg-black/65 p-1 text-white hover:bg-black cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -224,7 +232,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
           <div className="flex items-center justify-between pt-1">
             <label className="motion-press petdesk-pill inline-flex items-center gap-2 border border-[var(--color-border)] bg-white px-3.5 py-2 text-xs font-semibold text-[var(--color-text)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer">
               <ImagePlus className="h-4 w-4 text-[var(--color-primary)]" />
-              <span>Photos ({photos.length}/{MAX_PHOTOS})</span>
+              <span>{t('post.photosCount', { count: photos.length, max: MAX_PHOTOS })}</span>
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -239,7 +247,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
               type="submit"
               className="motion-press petdesk-pill inline-flex items-center gap-2 bg-[var(--color-primary)] px-6 py-2.5 text-sm font-semibold text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
             >
-              Post
+              {t('post.submitPost')}
             </button>
           </div>
         </form>
