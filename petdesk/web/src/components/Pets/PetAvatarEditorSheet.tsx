@@ -17,7 +17,9 @@ import {
   snapshotQueryCaches,
 } from '../../lib/optimisticCache'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
+import { getLocalizedSpeciesLabel } from '../../i18n'
 import { PetSpeciesEmoji } from '../Icons/PetEmoji'
 import { MochiAvatarBuilder } from './MochiAvatarBuilder'
 
@@ -47,6 +49,7 @@ interface InnerProps {
 function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: InnerProps) {
   const isEditing = Boolean(pet)
   const queryClient = useQueryClient()
+  const { language, t } = useLanguage()
   const { showToast } = useToast()
 
   const [section, setSection] = useState<'avatar' | 'details'>(
@@ -87,7 +90,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
       const avatarUrl = serializeMochiAvatar(mochiConfig)
       const trimmedName = name.trim()
       if (!trimmedName) {
-        throw new Error('Pet name is required')
+        throw new Error(t('pets.nameRequired'))
       }
 
       if (pet) {
@@ -168,7 +171,9 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
         void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       }
       showToast(
-        pet ? `${savedPet.name}'s Mochi avatar updated!` : `Welcome ${savedPet.name} to PetDesk!`,
+        pet
+          ? t('pets.mochiUpdatedToast', { name: savedPet.name })
+          : t('pets.welcomePetToast', { name: savedPet.name }),
       )
       onSaved?.(savedPet)
       setClosing(true)
@@ -177,7 +182,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
       if (ctx?.snapshot) {
         restoreQueryCaches(queryClient, ctx.snapshot)
       }
-      setErrorMsg(err instanceof Error ? err.message : 'Could not save pet')
+      setErrorMsg(err instanceof Error ? err.message : t('pets.saveFailed'))
     },
   })
 
@@ -186,7 +191,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
     setErrorMsg(null)
     if (!name.trim()) {
       setSection('details')
-      setErrorMsg('Please enter your pet name first.')
+      setErrorMsg(t('pets.nameFirstError'))
       return
     }
     saveMutation.mutate()
@@ -196,7 +201,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
     <div
       role="dialog"
       aria-modal="true"
-      aria-label={isEditing ? `Customize ${pet?.name}` : 'Create Mochi Pet'}
+      aria-label={isEditing ? t('pets.customizeAria', { name: pet?.name ?? '' }) : t('pets.buildMochiPet')}
       className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/50 pt-[max(0.75rem,env(safe-area-inset-top))] sm:items-center sm:p-4 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
@@ -222,13 +227,15 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                 <Sparkles className="h-3.5 w-3.5" />
               </span>
               <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                {isEditing ? `${pet?.name}'s Mochi Studio` : 'Add New Pet'}
+                {isEditing
+                  ? t('pets.studioTitle', { name: pet?.name ?? '' })
+                  : t('pets.addNewPet')}
               </h2>
             </div>
             <button
               type="button"
               onClick={requestClose}
-              aria-label="Close Mochi studio"
+              aria-label={t('pets.closeStudioAria')}
               className="motion-press flex h-8 w-8 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text)] shadow-2xs cursor-pointer"
             >
               <X className="h-4 w-4" />
@@ -246,7 +253,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                   : 'text-[var(--color-text-soft)]'
               }`}
             >
-              Mochi Avatar
+              {t('pets.tabMochiAvatar')}
             </button>
             <button
               type="button"
@@ -257,7 +264,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                   : 'text-[var(--color-text-soft)]'
               }`}
             >
-              Pet Details
+              {t('pets.tabPetDetails')}
             </button>
           </div>
         </div>
@@ -287,7 +294,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
             <div key="details" className="motion-step-back space-y-4">
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Pet Name
+                  {t('pets.nameLabel')}
                 </label>
                 <input
                   type="text"
@@ -295,14 +302,14 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                   maxLength={60}
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  placeholder="e.g., Mochi, Chocolate, Oyen"
+                  placeholder={t('pets.namePlaceholder')}
                   className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Species
+                  {t('pets.speciesLabel')}
                 </label>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {SPECIES_OPTIONS.map((sp) => (
@@ -317,7 +324,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                       }`}
                     >
                       <PetSpeciesEmoji species={sp} className="h-4 w-4" />
-                      <span>{sp}</span>
+                      <span>{getLocalizedSpeciesLabel(language, sp)}</span>
                     </button>
                   ))}
                 </div>
@@ -325,21 +332,21 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Breed (optional)
+                  {t('pets.breedLabel')}
                 </label>
                 <input
                   type="text"
                   maxLength={80}
                   value={breed}
                   onChange={(e) => setBreed(e.target.value)}
-                  placeholder="e.g., Toy Poodle, British Shorthair"
+                  placeholder={t('pets.breedPlaceholder')}
                   className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 
               <div>
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
-                  Birthday / Adoption Date (optional)
+                  {t('pets.birthdateLabel')}
                 </label>
                 <input
                   type="date"
@@ -358,10 +365,10 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                 >
                   <div>
                     <p className="font-heading text-xs font-bold text-[var(--color-text)]">
-                      Customize Mochi Avatar
+                      {t('pets.customizeMochiCardTitle')}
                     </p>
                     <p className="text-[11px] text-[var(--color-text-muted)]">
-                      Pick ears, coat color, pattern, expression &amp; cute accessories
+                      {t('pets.customizeMochiCardBody')}
                     </p>
                   </div>
                   <Sparkles className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
@@ -380,7 +387,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
             className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
           >
             {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {isEditing ? 'Save Mochi Avatar' : 'Add Pet'}
+            {isEditing ? t('pets.saveMochiAvatar') : t('pets.addPet')}
           </button>
         </div>
       </div>

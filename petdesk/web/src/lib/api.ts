@@ -1,4 +1,6 @@
 import { compressPhotoFile } from './imageCompression'
+import type { LanguageCode } from './i18n'
+import type { ThemePreference } from './theme'
 
 export interface UserProfile {
   id: string
@@ -11,6 +13,8 @@ export interface UserProfile {
   followersCount: number
   followingCount: number
   plan?: string
+  locale?: LanguageCode
+  theme?: ThemePreference
   referralCode?: string | null
   referredById?: string | null
   pointsBalance?: number
@@ -276,6 +280,8 @@ export interface ClientStatusPayload {
   clientEnv?: 'ios-safari-browser' | 'ios-pwa' | 'android-browser' | 'android-pwa' | 'desktop' | 'unsupported'
   pushPermission?: 'default' | 'granted' | 'denied' | 'unsupported'
   pendingReferralCode?: string | null
+  preferredLocale?: LanguageCode
+  preferredTheme?: ThemePreference
 }
 
 export type NotificationType =
@@ -574,7 +580,12 @@ export const api = {
       body: JSON.stringify(payload),
     }),
   getMe: () => requestJson<{ user: UserProfile }>('/api/users/me'),
-  patchMe: (payload: { displayName?: string; bio?: string | null }) =>
+  patchMe: (payload: {
+    displayName?: string
+    bio?: string | null
+    locale?: LanguageCode
+    theme?: ThemePreference
+  }) =>
     requestJson<{ user: UserProfile }>('/api/users/me', {
       method: 'PATCH',
       body: JSON.stringify(payload),

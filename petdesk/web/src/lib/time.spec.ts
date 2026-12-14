@@ -11,5 +11,10 @@ describe('formatRelativeTime', () => {
 
     const twoHrsAgo = new Date(Date.now() - 2 * 3600 * 1000).toISOString()
     expect(formatRelativeTime(twoHrsAgo)).toBe('2h ago')
+
+    expect(formatRelativeTime(now, 'zh')).toBe('刚刚')
+    expect(formatRelativeTime(fiveMinAgo, 'zh')).toBe('5分钟前')
+    expect(formatRelativeTime(now, 'ms')).toBe('Baru sahaja')
+    expect(formatRelativeTime(twoHrsAgo, 'ms')).toBe('2j lalu')
   })
 })

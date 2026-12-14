@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { AuthProvider } from './contexts/AuthContext'
+import { LanguageProvider } from './contexts/LanguageContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { QuickActionProvider } from './contexts/QuickActionContext'
 import { NotificationProvider } from './contexts/NotificationContext'
@@ -25,23 +26,25 @@ const queryClient = new QueryClient({
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ThemeProvider>
-      <QueryClientProvider client={queryClient}>
-        <BrowserRouter>
-          <ToastProvider>
-            <AuthProvider>
-              <UploadQueueProvider>
-                <NotificationProvider>
-                  <QuickActionProvider>
-                    <AppErrorBoundary>
-                      <App />
-                    </AppErrorBoundary>
-                  </QuickActionProvider>
-                </NotificationProvider>
-              </UploadQueueProvider>
-            </AuthProvider>
-          </ToastProvider>
-        </BrowserRouter>
-      </QueryClientProvider>
+      <LanguageProvider>
+        <QueryClientProvider client={queryClient}>
+          <BrowserRouter>
+            <ToastProvider>
+              <AuthProvider>
+                <UploadQueueProvider>
+                  <NotificationProvider>
+                    <QuickActionProvider>
+                      <AppErrorBoundary>
+                        <App />
+                      </AppErrorBoundary>
+                    </QuickActionProvider>
+                  </NotificationProvider>
+                </UploadQueueProvider>
+              </AuthProvider>
+            </ToastProvider>
+          </BrowserRouter>
+        </QueryClientProvider>
+      </LanguageProvider>
     </ThemeProvider>
   </StrictMode>,
 )

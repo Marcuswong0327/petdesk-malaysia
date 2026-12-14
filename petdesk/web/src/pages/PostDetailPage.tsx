@@ -14,6 +14,7 @@ import {
 } from 'lucide-react'
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
 import { useToast } from '../contexts/ToastContext'
 import { api, type CommentItem as CommentDto } from '../lib/api'
 import { notifyRewardEarned } from '../lib/rewardToast'
@@ -46,6 +47,7 @@ export function PostDetailPage() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { user } = useAuth()
+  const { language, t } = useLanguage()
   const { showToast } = useToast()
   const { toggleLike, toggleStar, toggleFollow, deletePost, isDeletingPost } =
     useOptimisticSocialMutations()
@@ -155,7 +157,7 @@ export function PostDetailPage() {
         setCommentText(ctx.prevText)
         setReplyTarget(ctx.prevTarget)
       }
-      showToast(err instanceof Error ? err.message : 'Could not post reply — reverted.')
+      showToast(err instanceof Error ? err.message : t('toast.replyPostFailed'))
     },
   })
 
@@ -189,7 +191,7 @@ export function PostDetailPage() {
         },
         onError: (_err, _state, snap) => {
           restoreQueryCaches(queryClient, snap)
-          showToast('Could not update comment like — reverted.')
+          showToast(t('toast.commentLikeFailed'))
         },
       },
     )
@@ -225,7 +227,7 @@ export function PostDetailPage() {
       if (ctx?.snapshot) {
         restoreQueryCaches(queryClient, ctx.snapshot)
       }
-      showToast('Could not delete reply — restored.')
+      showToast(t('toast.replyDeleteFailed'))
     },
   })
 
@@ -248,7 +250,7 @@ export function PostDetailPage() {
           <button
             type="button"
             onClick={() => navigate(-1)}
-            aria-label="Go back"
+            aria-label={t('common.back')}
             className="motion-press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-bg)] text-[var(--color-text)] hover:text-[var(--color-primary)] cursor-pointer"
           >
             <ArrowLeft className="h-5 w-5" />
@@ -265,7 +267,7 @@ export function PostDetailPage() {
                   {post.author.displayName}
                 </p>
                 <p className="text-xs text-[var(--color-text-muted)]">
-                  {formatRelativeTime(post.createdAt)}
+                  {formatRelativeTime(post.createdAt, language)}
                 </p>
               </div>
             </Link>
@@ -285,12 +287,12 @@ export function PostDetailPage() {
             {post.isFollowingAuthor ? (
               <>
                 <UserCheck className="h-3.5 w-3.5" />
-                Following
+                {t('userProfile.following')}
               </>
             ) : (
               <>
                 <UserPlus className="h-3.5 w-3.5" />
-                Follow
+                {t('userProfile.follow')}
               </>
             )}
           </button>
@@ -305,7 +307,7 @@ export function PostDetailPage() {
                 onOptimisticDone: () => navigate('/feed', { replace: true }),
               })
             }
-            aria-label="Delete post"
+            aria-label={t('post.deleteAria')}
             className="rounded-full p-2 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
           >
             <Trash2 className="h-4 w-4" />
@@ -320,14 +322,14 @@ export function PostDetailPage() {
       ) : !post ? (
         <div className="petdesk-card p-8 text-center">
           <p className="font-heading text-base font-bold text-[var(--color-text)]">
-            Post not found
+            {t('post.notFound')}
           </p>
           <button
             type="button"
             onClick={() => navigate('/feed')}
             className="petdesk-pill mt-4 bg-[var(--color-primary)] px-5 py-2 text-sm font-bold text-white cursor-pointer"
           >
-            Back to Community
+            {t('userProfile.backToCommunity')}
           </button>
         </div>
       ) : (
@@ -346,7 +348,8 @@ export function PostDetailPage() {
           <section ref={commentsSectionRef} className="petdesk-card mt-4 p-5">
             <div className="flex items-center justify-between border-b border-[var(--color-divider)] pb-3">
               <h2 className="font-heading text-base font-bold text-[var(--color-text)]">
-                Replies <span className="text-[var(--color-primary)]">{post.commentCount}</span>
+                {t('post.repliesHeading')}{' '}
+                <span className="text-[var(--color-primary)]">{post.commentCount}</span>
               </h2>
             </div>
 
@@ -358,7 +361,7 @@ export function PostDetailPage() {
             >
               {user && <Avatar name={user.displayName} src={user.avatarUrl} size="sm" />}
               <span className="text-xs font-semibold text-[var(--color-text-muted)]">
-                Write a friendly reply, help each other out...
+                {t('post.replyPromptBar')}
               </span>
             </button>
 
@@ -370,7 +373,7 @@ export function PostDetailPage() {
                 </div>
               ) : comments.length === 0 ? (
                 <p className="py-8 text-center text-sm text-[var(--color-text-muted)]">
-                  No replies yet. Start the conversation below!
+                  {t('post.noRepliesYet')}
                 </p>
               ) : (
                 comments.map((comment) => (
@@ -397,7 +400,9 @@ export function PostDetailPage() {
                     onClick={() => void commentsQuery.fetchNextPage()}
                     className="petdesk-pill border border-[var(--color-border)] px-5 py-1.5 text-xs font-semibold text-[var(--color-text)] cursor-pointer"
                   >
-                    {commentsQuery.isFetchingNextPage ? 'Loading...' : 'Load more replies'}
+                    {commentsQuery.isFetchingNextPage
+                      ? t('common.loading')
+                      : t('post.loadMoreReplies')}
                   </button>
                 </div>
               )}
@@ -409,11 +414,11 @@ export function PostDetailPage() {
             <div className="mx-auto max-w-3xl px-3 py-2.5 sm:px-6">
               {replyTarget && (
                 <div className="mb-2 flex items-center justify-between rounded-lg bg-[var(--color-primary-soft)] px-3 py-1 text-xs font-semibold text-[var(--color-primary)]">
-                  <span>Replying to @{replyTarget.replyToName}</span>
+                  <span>{t('post.replyingTo', { name: replyTarget.replyToName })}</span>
                   <button
                     type="button"
                     onClick={() => setReplyTarget(null)}
-                    aria-label="Cancel reply"
+                    aria-label={t('post.cancelReplyAria')}
                     className="cursor-pointer"
                   >
                     <X className="h-3.5 w-3.5" />
@@ -431,8 +436,8 @@ export function PostDetailPage() {
                     maxLength={1000}
                     placeholder={
                       replyTarget
-                        ? `Reply to @${replyTarget.replyToName}...`
-                        : 'Write a friendly reply...'
+                        ? t('post.replyToPlaceholder', { name: replyTarget.replyToName })
+                        : t('post.replyPlaceholder')
                     }
                     className="petdesk-pill flex-1 bg-[var(--color-bg)] px-4 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-muted)] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[var(--color-primary)]"
                   />
@@ -440,7 +445,7 @@ export function PostDetailPage() {
                     <button
                       type="submit"
                       disabled={createCommentMutation.isPending}
-                      aria-label="Send reply"
+                      aria-label={t('post.sendReplyAria')}
                       className="motion-press motion-pop flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
                     >
                       <Send className="h-4 w-4" />
@@ -452,7 +457,7 @@ export function PostDetailPage() {
                 <button
                   type="button"
                   onClick={() => toggleLike(post)}
-                  aria-label="Like post"
+                  aria-label={t('post.likePostAria')}
                   className={`motion-press flex items-center gap-1 text-xs font-bold cursor-pointer ${
                     post.isLiked
                       ? 'text-[var(--color-like)]'
@@ -470,7 +475,7 @@ export function PostDetailPage() {
                 <button
                   type="button"
                   onClick={() => toggleStar(post)}
-                  aria-label="Collect post"
+                  aria-label={t('post.collectPostAria')}
                   className={`motion-press flex items-center gap-1 text-xs font-bold cursor-pointer ${
                     post.isStarred
                       ? 'text-[var(--color-accent-dark)]'
@@ -490,7 +495,7 @@ export function PostDetailPage() {
                   onClick={() =>
                     commentsSectionRef.current?.scrollIntoView({ behavior: 'smooth' })
                   }
-                  aria-label="Jump to comments"
+                  aria-label={t('post.jumpToCommentsAria')}
                   className="motion-press flex items-center gap-1 text-xs font-bold text-[var(--color-text-muted)] hover:text-[var(--color-primary)] cursor-pointer"
                 >
                   <MessageCircle className="h-5 w-5" />

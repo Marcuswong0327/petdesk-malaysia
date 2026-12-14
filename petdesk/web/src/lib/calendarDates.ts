@@ -1,3 +1,15 @@
+import { getIntlLocale, type LanguageCode } from './i18n'
+
+const WEEKDAY_SHORT: Record<LanguageCode, readonly string[]> = {
+  en: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'],
+  zh: ['周一', '周二', '周三', '周四', '周五', '周六', '周日'],
+  ms: ['Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab', 'Ahd'],
+}
+
+export function getWeekdayShortLabels(language: LanguageCode = 'en'): readonly string[] {
+  return WEEKDAY_SHORT[language] ?? WEEKDAY_SHORT.en
+}
+
 export function toLocalDateKey(date: Date): string {
   const y = date.getFullYear()
   const m = String(date.getMonth() + 1).padStart(2, '0')
@@ -49,15 +61,15 @@ export function getRangeBounds(days: Date[]): { from: string; to: string } {
   return { from: start.toISOString(), to: end.toISOString() }
 }
 
-export function formatShortTime(iso: string): string {
-  return new Date(iso).toLocaleTimeString('en-US', {
+export function formatShortTime(iso: string, language: LanguageCode = 'en'): string {
+  return new Date(iso).toLocaleTimeString(getIntlLocale(language), {
     hour: 'numeric',
     minute: '2-digit',
   })
 }
 
-export function formatDayHeading(date: Date): string {
-  return date.toLocaleDateString('en-US', {
+export function formatDayHeading(date: Date, language: LanguageCode = 'en'): string {
+  return date.toLocaleDateString(getIntlLocale(language), {
     weekday: 'short',
     day: 'numeric',
     month: 'short',
@@ -65,8 +77,8 @@ export function formatDayHeading(date: Date): string {
   })
 }
 
-export function formatMonthHeading(date: Date): string {
-  return date.toLocaleDateString('en-US', {
+export function formatMonthHeading(date: Date, language: LanguageCode = 'en'): string {
+  return date.toLocaleDateString(getIntlLocale(language), {
     month: 'long',
     year: 'numeric',
   })

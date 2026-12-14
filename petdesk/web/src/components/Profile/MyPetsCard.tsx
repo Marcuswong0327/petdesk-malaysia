@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import { Palette, Plus, Sparkles } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
 import { formatShortMonthYear } from '../../lib/galleryUtils'
+import { getLocalizedSpeciesLabel } from '../../i18n'
 import { hasCustomPetAvatar, type MochiAvatarConfig } from '../../lib/mochiAvatar'
 import { MochiAvatarSvg, PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
@@ -55,6 +57,7 @@ const SHOWCASE_MOCHIS: ReadonlyArray<{ id: string; config: MochiAvatarConfig }> 
 ]
 
 export function MyPetsCard() {
+  const { language, t } = useLanguage()
   const { pets, petsLoading, setSelectedPetId } = useQuickAction()
   const [editorState, setEditorState] = useState<{
     open: boolean
@@ -79,10 +82,10 @@ export function MyPetsCard() {
       <div className="flex items-center justify-between gap-3">
         <div>
           <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-            My Pets
+            {t('pets.title')}
           </h2>
           <p className="text-xs text-[var(--color-text-muted)]">
-            Customize each pet&apos;s Mochi avatar and details
+            {t('pets.subtitle')}
           </p>
         </div>
 
@@ -92,7 +95,7 @@ export function MyPetsCard() {
           className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
         >
           <Plus className="h-3.5 w-3.5" />
-          Add Pet
+          {t('pets.addPet')}
         </button>
       </div>
 
@@ -118,10 +121,10 @@ export function MyPetsCard() {
             ))}
           </div>
           <p className="mt-3 font-heading text-sm font-bold text-[var(--color-text)]">
-            Create your first Mochi Pet!
+            {t('pets.emptyTitle')}
           </p>
           <p className="mt-1 max-w-xs text-xs text-[var(--color-text-muted)]">
-            Mix ears, coat patterns, kawaii expressions, and accessories to match your furry friend.
+            {t('pets.emptyBody')}
           </p>
           <button
             type="button"
@@ -129,7 +132,7 @@ export function MyPetsCard() {
             className="motion-press petdesk-pill mt-3.5 inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
           >
             <Sparkles className="h-3.5 w-3.5" />
-            Build Mochi Pet
+            {t('pets.buildMochiPet')}
           </button>
         </div>
       ) : (
@@ -153,7 +156,7 @@ export function MyPetsCard() {
                     </p>
                     <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
                       <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
-                        {pet.species}
+                        {getLocalizedSpeciesLabel(language, pet.species)}
                       </span>
                       {pet.breed && (
                         <span className="truncate text-[11px] font-medium text-[var(--color-text-muted)]">
@@ -163,7 +166,7 @@ export function MyPetsCard() {
                     </div>
                     {pet.birthdate && (
                       <p className="mt-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        Born {formatShortMonthYear(pet.birthdate)}
+                        {t('pets.born', { date: formatShortMonthYear(pet.birthdate, language) })}
                       </p>
                     )}
                   </div>
@@ -172,11 +175,11 @@ export function MyPetsCard() {
                 <button
                   type="button"
                   onClick={() => openCustomizePet(pet)}
-                  aria-label={`Customize ${pet.name}'s Mochi avatar`}
+                  aria-label={t('pets.customizeAria', { name: pet.name })}
                   className="motion-press petdesk-pill inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
                 >
                   <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                  {hasCustom ? 'Style' : 'Create'}
+                  {hasCustom ? t('pets.style') : t('common.create')}
                 </button>
               </div>
             )

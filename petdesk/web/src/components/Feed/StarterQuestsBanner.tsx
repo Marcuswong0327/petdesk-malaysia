@@ -3,11 +3,13 @@ import { Link } from 'react-router-dom'
 import { CheckCircle2, ChevronRight, Flame, Gift, HelpCircle, Sparkles, X } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../../lib/api'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { RewardsGuideSheet } from '../Rewards/RewardsGuideSheet'
 
 const DISMISS_STORAGE_KEY = 'petdesk_starter_quests_banner_dismissed_v1'
 
 export function StarterQuestsBanner() {
+  const { t } = useLanguage()
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(DISMISS_STORAGE_KEY) === '1'
@@ -62,14 +64,16 @@ export function StarterQuestsBanner() {
               <div className="flex flex-wrap items-center gap-1.5">
                 <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
                   {starterAllDone
-                    ? 'Keep Your Daily Streak Alive! 🔥'
-                    : 'Earn FREE Shopee Pet Gifts & TnG e-Vouchers!'}
+                    ? t('starterBanner.keepStreakTitle')
+                    : t('starterBanner.earnGiftsTitle')}
                 </p>
               </div>
               <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
                 {starterAllDone
-                  ? 'Log 1 pet care entry or add/complete a reminder today to extend your 7-day streak bonus.'
-                  : `Finish your 5-step Starter Kit (+${overview?.starterKit.totalPossiblePoints ?? 150} pts), do daily pet habits (+10 pts/day), or invite friends (+1,450 pts at 10 friends)!`}
+                  ? t('starterBanner.keepStreakBody')
+                  : t('starterBanner.earnGiftsBody', {
+                      points: overview?.starterKit.totalPossiblePoints ?? 150,
+                    })}
               </p>
             </div>
           </div>
@@ -77,7 +81,7 @@ export function StarterQuestsBanner() {
           <button
             type="button"
             onClick={handleDismiss}
-            aria-label="Dismiss rewards tip"
+            aria-label={t('starterBanner.dismissAria')}
             className="motion-press flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[var(--color-text-muted)] hover:bg-black/5 hover:text-[var(--color-text)] dark:hover:bg-white/10 cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -89,10 +93,10 @@ export function StarterQuestsBanner() {
             <div className="mb-1.5 flex items-center justify-between text-[11px] font-bold">
               <span className="inline-flex items-center gap-1 text-[var(--color-text-soft)]">
                 <Sparkles className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                Starter Kit Progress ({starterDone}/{starterTotal} done)
+                {t('starterBanner.progress', { done: starterDone, total: starterTotal })}
               </span>
               <span className="text-[var(--color-primary)]">
-                +{overview.starterKit.bonusPoints} pts bonus at 5/5
+                {t('starterBanner.bonusAtComplete', { points: overview.starterKit.bonusPoints })}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-white/10">
@@ -113,14 +117,14 @@ export function StarterQuestsBanner() {
                 >
                   {task.completed && <CheckCircle2 className="h-2.5 w-2.5" />}
                   {task.key === 'ADD_HOMESCREEN'
-                    ? 'Home Screen'
+                    ? t('starterBanner.pillHomeScreen')
                     : task.key === 'ENABLE_NOTIFICATIONS'
-                      ? 'Push Alerts'
+                      ? t('starterBanner.pillPushAlerts')
                       : task.key === 'CREATE_PET'
-                        ? 'Add Pet'
+                        ? t('starterBanner.pillAddPet')
                         : task.key === 'FIRST_PHOTO_POST'
-                          ? 'Photo Post'
-                          : 'Like Post'}
+                          ? t('starterBanner.pillPhotoPost')
+                          : t('starterBanner.pillLikePost')}
                 </span>
               ))}
             </div>
@@ -132,7 +136,7 @@ export function StarterQuestsBanner() {
             to="/rewards"
             className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)]"
           >
-            View Quests &amp; Gifts
+            {t('starterBanner.viewQuestsGifts')}
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
           <button
@@ -141,7 +145,7 @@ export function StarterQuestsBanner() {
             className="petdesk-pill motion-press inline-flex items-center gap-1 border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
           >
             <HelpCircle className="h-3.5 w-3.5" />
-            How it works
+            {t('starterBanner.howItWorks')}
           </button>
         </div>
       </section>

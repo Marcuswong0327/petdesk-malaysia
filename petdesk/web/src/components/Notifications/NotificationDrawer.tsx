@@ -20,6 +20,7 @@ import {
 } from '../Icons/PetColorIcons'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import { api, type NotificationItem, type NotificationType } from '../../lib/api'
 import {
@@ -93,6 +94,7 @@ function renderTypeBadge(type: NotificationType) {
 export function NotificationDrawer() {
   const navigate = useNavigate()
   const queryClient = useQueryClient()
+  const { language, t } = useLanguage()
   const { showToast } = useToast()
   const {
     drawerOpen,
@@ -171,7 +173,7 @@ export function NotificationDrawer() {
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.snapshot) restoreQueryCaches(queryClient, ctx.snapshot)
-      showToast('Could not mark all notifications as read — reverted.')
+      showToast(t('notifications.markAllFailed'))
     },
   })
 
@@ -197,7 +199,7 @@ export function NotificationDrawer() {
     <div
       role="dialog"
       aria-modal="true"
-      aria-label="Notifications"
+      aria-label={t('nav.notifications')}
       className={`fixed inset-0 z-50 flex items-end justify-center overscroll-contain bg-black/45 pt-[max(0.75rem,env(safe-area-inset-top))] backdrop-blur-[2px] md:items-stretch md:justify-end md:pt-0 ${
         closing ? 'motion-backdrop-exit' : 'motion-backdrop-enter'
       }`}
@@ -229,10 +231,12 @@ export function NotificationDrawer() {
             </span>
             <div>
               <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                Notifications
+                {t('nav.notifications')}
               </h2>
               <p className="text-[11px] font-medium text-[var(--color-text-muted)]">
-                {unreadCount > 0 ? `${unreadCount} unread` : 'All caught up'}
+                {unreadCount > 0
+                  ? t('notifications.unreadCount', { count: unreadCount })
+                  : t('notifications.allCaughtUp')}
               </p>
             </div>
           </div>
@@ -246,13 +250,13 @@ export function NotificationDrawer() {
                 className="petdesk-pill motion-press inline-flex items-center gap-1 border border-[var(--color-border)] bg-white px-3 py-1.5 text-xs font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
               >
                 <CheckCheck className="h-3.5 w-3.5" />
-                Read all
+                {t('notifications.readAll')}
               </button>
             )}
             <button
               type="button"
               onClick={requestClose}
-              aria-label="Close notifications"
+              aria-label={t('notifications.closeAria')}
               className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--color-text-muted)] shadow-xs hover:text-[var(--color-text)] cursor-pointer"
             >
               <X className="h-4.5 w-4.5" />
@@ -270,10 +274,10 @@ export function NotificationDrawer() {
                 </span>
                 <div className="min-w-0">
                   <p className="text-xs font-bold text-[var(--color-text)]">
-                    Get alerts on your phone screen
+                    {t('notifications.setupBannerTitle')}
                   </p>
                   <p className="text-[11px] text-[var(--color-text-soft)]">
-                    Add PetDesk to Home Screen &amp; enable push alerts.
+                    {t('notifications.setupBannerBody')}
                   </p>
                 </div>
               </div>
@@ -285,7 +289,7 @@ export function NotificationDrawer() {
                 }}
                 className="petdesk-pill motion-press shrink-0 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
               >
-                Set Up
+                {t('notifications.setUp')}
               </button>
             </div>
           </div>
@@ -303,10 +307,10 @@ export function NotificationDrawer() {
                 <Bell className="h-6 w-6" />
               </div>
               <p className="font-heading text-sm font-bold text-[var(--color-text)]">
-                No notifications yet
+                {t('notifications.emptyTitle')}
               </p>
               <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-                Replies, likes, care reminders, and special PetDesk deals will show up here.
+                {t('notifications.emptyBody')}
               </p>
             </div>
           ) : (
@@ -354,7 +358,7 @@ export function NotificationDrawer() {
                         </p>
                         {isUnread && (
                           <span
-                            aria-label="Unread"
+                            aria-label={t('notifications.unreadAria')}
                             className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--color-primary)]"
                           />
                         )}
@@ -370,7 +374,7 @@ export function NotificationDrawer() {
                         />
                       )}
                       <p className="mt-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">
-                        {formatRelativeTime(item.createdAt)}
+                        {formatRelativeTime(item.createdAt, language)}
                       </p>
                     </div>
                   </button>
@@ -385,7 +389,9 @@ export function NotificationDrawer() {
                     onClick={() => void inboxQuery.fetchNextPage()}
                     className="petdesk-pill motion-press border border-[var(--color-border)] bg-white px-5 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
                   >
-                    {inboxQuery.isFetchingNextPage ? 'Loading...' : 'Load older alerts'}
+                    {inboxQuery.isFetchingNextPage
+                      ? t('common.loading')
+                      : t('notifications.loadOlder')}
                   </button>
                 </div>
               )}

@@ -34,81 +34,82 @@ import { RewardsGuideSheet } from '../components/Rewards/RewardsGuideSheet'
 import { RedeemConfirmSheet } from '../components/Rewards/RedeemConfirmSheet'
 import { RewardItemVisual } from '../components/Rewards/RewardItemVisual'
 import { navigateBackOrFallback } from '../lib/navigation'
+import { useLanguage } from '../contexts/LanguageContext'
+import {
+  getLocalizedDailyHabit,
+  getLocalizedLedgerTypeLabel,
+  getLocalizedRedemptionStatusLabel,
+  getLocalizedStarterTask,
+  type TranslationKey,
+} from '../i18n'
+import type { LanguageCode } from '../lib/i18n'
 
 type RewardsTab = 'quests' | 'referrals' | 'gifts'
 
-function getStarterActionLink(key: StarterTaskItem['key']): { to: string; label: string } {
+function getStarterActionLink(
+  key: StarterTaskItem['key'],
+): { to: string; labelKey: TranslationKey } {
   switch (key) {
     case 'ADD_HOMESCREEN':
-      return { to: '/profile', label: 'Setup Guide' }
+      return { to: '/profile', labelKey: 'rewards.actionSetupGuide' }
     case 'ENABLE_NOTIFICATIONS':
-      return { to: '/profile', label: 'Turn On' }
+      return { to: '/profile', labelKey: 'rewards.actionTurnOn' }
     case 'CREATE_PET':
-      return { to: '/calendar', label: 'Add Pet' }
+      return { to: '/calendar', labelKey: 'rewards.actionAddPet' }
     case 'FIRST_PHOTO_POST':
-      return { to: '/feed', label: 'Share Photo' }
+      return { to: '/feed', labelKey: 'rewards.actionSharePhoto' }
     case 'FIRST_LIKE':
-      return { to: '/feed', label: 'Browse Feed' }
+      return { to: '/feed', labelKey: 'rewards.actionBrowseFeed' }
   }
 }
 
-function getHabitActionLink(key: DailyHabitItem['key']): { to: string; label: string } {
+function getHabitActionLink(
+  key: DailyHabitItem['key'],
+): { to: string; labelKey: TranslationKey } {
   switch (key) {
     case 'CARE_LOG':
-      return { to: '/calendar', label: 'Log Care' }
+      return { to: '/calendar', labelKey: 'rewards.actionLogCare' }
     case 'REMINDER':
-      return { to: '/calendar', label: 'Reminders' }
+      return { to: '/calendar', labelKey: 'rewards.actionReminders' }
   }
 }
 
-function formatLedgerLabel(entry: PointLedgerItem): string {
+function formatLedgerLabel(entry: PointLedgerItem, language: LanguageCode): string {
   const meta = entry.metadata ?? {}
-  switch (entry.type) {
-    case 'ONBOARDING_TASK':
-      return typeof meta.title === 'string' ? `Starter Quest: ${meta.title}` : 'Starter Quest Completed'
-    case 'ONBOARDING_BONUS':
-      return 'Starter Kit 5/5 Completion Bonus'
-    case 'REFERRAL_QUALIFIED':
-      return 'Qualified Referred Friend Bonus'
-    case 'REFERRAL_MILESTONE':
-      return typeof meta.label === 'string'
-        ? `Referral Milestone: ${meta.label}`
-        : 'Referral Milestone Bonus'
-    case 'DAILY_HABIT':
-      return typeof meta.title === 'string' ? `Daily Habit: ${meta.title}` : 'Daily Pet Habit'
-    case 'DAILY_STREAK':
-      return typeof meta.streakCount === 'number'
-        ? `Daily Streak Bonus (Day ${meta.streakCount})`
-        : 'Daily Streak Bonus'
-    case 'REDEMPTION':
-      return typeof meta.itemTitle === 'string'
-        ? `Redeemed: ${meta.itemTitle}${typeof meta.code === 'string' ? ` (${meta.code})` : ''}`
-        : 'Gift Redemption'
-    case 'REDEMPTION_REFUND':
-      return typeof meta.code === 'string'
-        ? `Refunded Redemption (${meta.code})`
-        : 'Redemption Points Refunded'
-    default:
-      return 'Points Adjustment'
+  const baseLabel = getLocalizedLedgerTypeLabel(language, entry.type)
+  if (entry.type === 'REDEMPTION' && typeof meta.itemTitle === 'string') {
+    const codePart = typeof meta.code === 'string' ? ` (${meta.code})` : ''
+    return `${baseLabel}: ${meta.itemTitle}${codePart}`
   }
+  if (entry.type === 'REDEMPTION_REFUND' && typeof meta.code === 'string') {
+    return `${baseLabel} (${meta.code})`
+  }
+  if (entry.type === 'DAILY_STREAK' && typeof meta.streakCount === 'number') {
+    return language === 'zh'
+      ? `${baseLabel}（第 ${meta.streakCount} 天）`
+      : language === 'ms'
+        ? `${baseLabel} (Hari ${meta.streakCount})`
+        : `${baseLabel} (Day ${meta.streakCount})`
+  }
+  return baseLabel
 }
 
-function categoryBadgeStyle(category: RewardCategory): { bg: string; label: string } {
+function categoryBadgeStyle(category: RewardCategory): { bg: string; labelKey: TranslationKey } {
   switch (category) {
     case 'CAT':
       return {
         bg: 'bg-purple-50 text-purple-700 dark:bg-purple-500/20 dark:text-purple-300',
-        label: 'Cat',
+        labelKey: 'rewards.filterCat',
       }
     case 'DOG':
       return {
         bg: 'bg-sky-50 text-sky-700 dark:bg-sky-500/20 dark:text-sky-300',
-        label: 'Dog',
+        labelKey: 'rewards.filterDog',
       }
     default:
       return {
         bg: 'bg-teal-50 text-teal-700 dark:bg-teal-500/20 dark:text-teal-300',
-        label: 'Dogs & Cats',
+        labelKey: 'rewards.categoryDogsCats',
       }
   }
 }
@@ -128,6 +129,7 @@ function redemptionStatusBadge(status: string): string {
 
 export function RewardsPage() {
   const navigate = useNavigate()
+  const { language, intlLocale, t } = useLanguage()
   const [searchParams, setSearchParams] = useSearchParams()
   const rawTab = searchParams.get('tab')
   const activeTab: RewardsTab =
@@ -185,14 +187,14 @@ export function RewardsPage() {
         <button
           type="button"
           onClick={() => navigateBackOrFallback(navigate, '/feed')}
-          aria-label="Go back"
+          aria-label={t('common.back')}
           className="motion-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)] cursor-pointer"
         >
           <ArrowLeft className="h-5 w-5" />
         </button>
 
         <h1 className="font-heading text-lg font-extrabold text-[var(--color-text)]">
-          PetDesk Rewards
+          {t('rewards.pageTitle')}
         </h1>
 
         <button
@@ -201,7 +203,7 @@ export function RewardsPage() {
           className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-white px-3 py-2 text-xs font-bold text-[var(--color-primary)] shadow-xs hover:bg-[var(--color-primary-soft)] cursor-pointer"
         >
           <HelpCircle className="h-4 w-4" />
-          Guide
+          {t('rewards.guide')}
         </button>
       </header>
 
@@ -212,14 +214,14 @@ export function RewardsPage() {
       ) : overviewQuery.isError || !data ? (
         <div className="petdesk-card p-6 text-center">
           <p className="font-heading text-sm font-bold text-red-600">
-            Could not load your rewards dashboard right now.
+            {t('rewards.loadFailed')}
           </p>
           <button
             type="button"
             onClick={() => void overviewQuery.refetch()}
             className="petdesk-pill motion-press mt-3 bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white cursor-pointer"
           >
-            Try Again
+            {t('rewards.tryAgain')}
           </button>
         </div>
       ) : (
@@ -229,11 +231,11 @@ export function RewardsPage() {
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
                 <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-                  Your PetDesk Points
+                  {t('rewards.yourPoints')}
                 </p>
                 <div className="mt-1 flex items-baseline gap-2.5">
                   <p className="font-heading text-3xl font-extrabold tracking-tight">
-                    {data.pointsBalance.toLocaleString()} pts
+                    {t('common.ptsValue', { count: data.pointsBalance.toLocaleString(intlLocale) })}
                   </p>
                 </div>
               </div>
@@ -242,10 +244,12 @@ export function RewardsPage() {
                 <Flame className="h-4.5 w-4.5 text-yellow-200" />
                 <div>
                   <p className="font-heading text-sm font-extrabold leading-none">
-                    {data.streak.currentStreak}d Streak
+                    {t('rewards.streakLabel', { count: data.streak.currentStreak })}
                   </p>
                   <p className="mt-0.5 text-[10px] font-semibold text-white/85">
-                    {data.streak.activeToday ? 'Lit today ✓' : 'Do 1 habit today'}
+                    {data.streak.activeToday
+                      ? t('rewards.litToday')
+                      : t('rewards.doOneHabitToday')}
                   </p>
                 </div>
               </div>
@@ -256,8 +260,10 @@ export function RewardsPage() {
               <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
                 <span>
                   {data.pointsBalance >= cheapestCost
-                    ? 'You have enough points to claim a FREE gift! 🎁'
-                    : `${cheapestCost - data.pointsBalance} pts away from your first Shopee gift`}
+                    ? t('rewards.enoughPoints')
+                    : t('rewards.awayFromGift', {
+                        count: (cheapestCost - data.pointsBalance).toLocaleString(intlLocale),
+                      })}
                 </span>
                 <span>{progressToGiftPct}%</span>
               </div>
@@ -268,13 +274,13 @@ export function RewardsPage() {
                 />
               </div>
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/90">
-                <span>Redeem Shopee pet treats, toys &amp; Touch &apos;n Go e-Vouchers</span>
+                <span>{t('rewards.redeemSubtext')}</span>
                 <button
                   type="button"
                   onClick={() => setTab('gifts')}
                   className="motion-press inline-flex items-center gap-1 rounded-full bg-[#ffffff] px-3 py-1 text-[11px] font-extrabold text-[#E65C1A] shadow-2xs cursor-pointer"
                 >
-                  Browse Gifts
+                  {t('rewards.browseGifts')}
                   <ChevronRight className="h-3.5 w-3.5" />
                 </button>
               </div>
@@ -293,7 +299,7 @@ export function RewardsPage() {
               }`}
             >
               <Flame className="h-3.5 w-3.5" />
-              Quests
+              {t('rewards.tabQuests')}
             </button>
             <button
               type="button"
@@ -305,7 +311,7 @@ export function RewardsPage() {
               }`}
             >
               <Users className="h-3.5 w-3.5" />
-              Referrals
+              {t('rewards.tabReferrals')}
             </button>
             <button
               type="button"
@@ -317,7 +323,7 @@ export function RewardsPage() {
               }`}
             >
               <Gift className="h-3.5 w-3.5" />
-              Gifts
+              {t('rewards.tabGifts')}
             </button>
           </div>
 
@@ -333,16 +339,16 @@ export function RewardsPage() {
                     </span>
                     <div>
                       <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                        7-Day Habit Streak
+                        {t('rewards.streakCardTitle')}
                       </h2>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        Complete any 1 daily habit below to continue the flame!
+                        {t('rewards.streakCardSubtitle')}
                       </p>
                     </div>
                   </div>
                   {data.streak.activeToday ? (
                     <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                      Day {data.streak.cycleDay} Lit ✓
+                      {t('rewards.dayLit', { day: data.streak.cycleDay })}
                     </span>
                   ) : (
                     <button
@@ -350,7 +356,7 @@ export function RewardsPage() {
                       onClick={handleScrollToDailyHabits}
                       className="motion-press inline-flex items-center gap-1 rounded-full border border-amber-200 bg-amber-50 px-2.5 py-1 text-[11px] font-extrabold text-amber-800 hover:border-amber-300 hover:bg-amber-100 dark:border-amber-500/35 dark:bg-amber-500/20 dark:text-amber-300 dark:hover:bg-amber-500/30 cursor-pointer"
                     >
-                      Complete 1 habit today
+                      {t('rewards.completeOneHabitCta')}
                       <ArrowDown className="h-3 w-3 shrink-0" />
                     </button>
                   )}
@@ -382,7 +388,9 @@ export function RewardsPage() {
                                 : 'border-[var(--color-divider)] bg-[var(--color-cream-soft)]/50 text-[var(--color-text-muted)]'
                         }`}
                       >
-                        <p className="text-[10px] font-bold">D{dayNumber}</p>
+                        <p className="text-[10px] font-bold">
+                          {t('rewards.dayShort', { day: dayNumber })}
+                        </p>
                         <div className="my-1 flex justify-center">
                           {isCompleted ? (
                             <CheckCircle2 className="motion-pop h-4 w-4 text-amber-600 dark:text-amber-400" />
@@ -399,10 +407,10 @@ export function RewardsPage() {
                 </div>
 
                 <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-xl bg-[var(--color-cream-soft)] px-3 py-2 text-[11px] text-[var(--color-text-soft)]">
-                  <span>
-                    🏆 Best streak: <strong>{data.streak.longestStreak} days</strong>
+                  <span>{t('rewards.bestStreak', { days: data.streak.longestStreak })}</span>
+                  <span className="font-bold text-[var(--color-primary)]">
+                    {t('rewards.autoCredited')}
                   </span>
-                  <span className="font-bold text-[var(--color-primary)]">Auto-credited</span>
                 </div>
               </section>
 
@@ -416,21 +424,31 @@ export function RewardsPage() {
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div>
                     <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                      Today&apos;s Daily Pet Habits
+                      {t('rewards.dailyHabitsTitle')}
                     </h2>
                     <p className="text-xs text-[var(--color-text-muted)]">
-                      Earn up to <strong>+{data.dailyHabits.maxDailyPoints} pts/day</strong>{' '}
-                      automatically when you log pet care or manage reminders.
+                      {t('rewards.dailyHabitsSubtitle', {
+                        points: data.dailyHabits.maxDailyPoints,
+                      })}
                     </p>
                   </div>
                   <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--color-primary)]">
-                    {data.dailyHabits.completedCount}/{data.dailyHabits.totalCount} Today
+                    {t('rewards.todayProgress', {
+                      done: data.dailyHabits.completedCount,
+                      total: data.dailyHabits.totalCount,
+                    })}
                   </span>
                 </div>
 
                 <div className="mt-4 space-y-2.5">
                   {data.dailyHabits.items.map((habit) => {
                     const action = getHabitActionLink(habit.key)
+                    const localized = getLocalizedDailyHabit(
+                      language,
+                      habit.key,
+                      habit.title,
+                      habit.description,
+                    )
                     return (
                       <div
                         key={habit.key}
@@ -451,28 +469,28 @@ export function RewardsPage() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="text-xs font-extrabold text-[var(--color-text)]">
-                                {habit.title}
+                                {localized.title}
                               </p>
                               <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                                +{habit.points} pts
+                                +{t('common.ptsValue', { count: habit.points })}
                               </span>
                             </div>
                             <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                              {habit.description}
+                              {localized.description}
                             </p>
                           </div>
                         </div>
 
                         {habit.completedToday ? (
                           <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                            Done ✓
+                            {t('rewards.doneBadge')}
                           </span>
                         ) : (
                           <Link
                             to={action.to}
                             className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--color-text)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)]"
                           >
-                            {action.label}
+                            {t(action.labelKey)}
                             <ChevronRight className="h-3 w-3" />
                           </Link>
                         )}
@@ -491,12 +509,13 @@ export function RewardsPage() {
                     </span>
                     <div>
                       <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                        5-Step Starter Kit
+                        {t('rewards.starterKitTitle')}
                       </h2>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        One-time welcome rewards: earn{' '}
-                        <strong>{data.starterKit.totalPossiblePoints} pts</strong> (includes +
-                        {data.starterKit.bonusPoints} pts 5/5 bonus!).
+                        {t('rewards.starterKitSubtitle', {
+                          total: data.starterKit.totalPossiblePoints,
+                          bonus: data.starterKit.bonusPoints,
+                        })}
                       </p>
                     </div>
                   </div>
@@ -524,6 +543,12 @@ export function RewardsPage() {
                 <div className="mt-4 space-y-2.5">
                   {data.starterKit.tasks.map((task) => {
                     const action = getStarterActionLink(task.key)
+                    const localized = getLocalizedStarterTask(
+                      language,
+                      task.key,
+                      task.title,
+                      task.description,
+                    )
                     return (
                       <div
                         key={task.key}
@@ -544,28 +569,28 @@ export function RewardsPage() {
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
                               <p className="text-xs font-extrabold text-[var(--color-text)]">
-                                {task.title}
+                                {localized.title}
                               </p>
                               <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-extrabold text-[var(--color-primary)]">
-                                +{task.points} pts
+                                +{t('common.ptsValue', { count: task.points })}
                               </span>
                             </div>
                             <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                              {task.description}
+                              {localized.description}
                             </p>
                           </div>
                         </div>
 
                         {task.completed ? (
                           <span className="shrink-0 rounded-full bg-emerald-100 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                            Earned ✓
+                            {t('rewards.earnedBadge')}
                           </span>
                         ) : (
                           <Link
                             to={action.to}
                             className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1 bg-[var(--color-primary)] px-3 py-1.5 text-[11px] font-extrabold text-white hover:bg-[var(--color-primary-hover)]"
                           >
-                            {action.label}
+                            {t(action.labelKey)}
                             <ChevronRight className="h-3 w-3" />
                           </Link>
                         )}
@@ -591,10 +616,10 @@ export function RewardsPage() {
                       />
                       <div>
                         <p className="text-xs font-extrabold text-[var(--color-text)]">
-                          Starter Kit Completion Bonus (All 5/5)
+                          {t('rewards.starterBonusTitle')}
                         </p>
                         <p className="text-[11px] text-[var(--color-text-muted)]">
-                          Automatically credited the moment your 5th starter task is completed.
+                          {t('rewards.starterBonusDesc')}
                         </p>
                       </div>
                     </div>
@@ -606,8 +631,8 @@ export function RewardsPage() {
                       }`}
                     >
                       {data.starterKit.bonusAwarded
-                        ? 'Claimed ✓'
-                        : `+${data.starterKit.bonusPoints} pts`}
+                        ? t('rewards.claimedBadge')
+                        : `+${t('common.ptsValue', { count: data.starterKit.bonusPoints })}`}
                     </span>
                   </div>
                 </div>
@@ -624,16 +649,16 @@ export function RewardsPage() {
                   <div>
                     <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
                       <Users className="h-3 w-3" />
-                      Fastest Way to Free Gifts
+                      {t('rewards.fastestWayBadge')}
                     </span>
                     <h2 className="mt-1.5 font-heading text-base font-extrabold text-[var(--color-text)]">
-                      Invite 10 Friends → Earn 1,450 pts!
+                      {t('rewards.inviteTenTitle')}
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                      Every friend who signs up with your link &amp; finishes all 5 Starter Kit
-                      steps gets <strong>+{data.starterKit.totalPossiblePoints} pts</strong>, and you get{' '}
-                      <strong>+{data.referralProgress.pointsPerQualified} pts</strong> plus huge
-                      milestone bonuses below!
+                      {t('rewards.inviteTenBody', {
+                        friendPoints: data.starterKit.totalPossiblePoints,
+                        yourPoints: data.referralProgress.pointsPerQualified,
+                      })}
                     </p>
                   </div>
                 </div>
@@ -642,13 +667,12 @@ export function RewardsPage() {
                 <div className="mt-4">
                   <div className="mb-1.5 flex items-center justify-between text-xs font-bold">
                     <span className="text-[var(--color-text)]">
-                      Qualified Friends Progress:{' '}
-                      <strong className="text-[var(--color-primary)]">
-                        {data.referralProgress.qualifiedCount} / 10
-                      </strong>
+                      {t('rewards.qualifiedProgress', {
+                        count: data.referralProgress.qualifiedCount,
+                      })}
                     </span>
                     <span className="text-[var(--color-text-muted)]">
-                      10 qualified = Instant Shopee gift or TnG e-Voucher!
+                      {t('rewards.tenQualifiedHint')}
                     </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-cream-soft)]">
@@ -674,7 +698,7 @@ export function RewardsPage() {
                         }`}
                       >
                         <p className="text-[11px] font-extrabold text-[var(--color-text)]">
-                          {m.target} Friends
+                          {t('rewards.friendsCount', { count: m.target })}
                         </p>
                         <p
                           className={`mt-0.5 font-heading text-sm font-extrabold ${
@@ -683,10 +707,10 @@ export function RewardsPage() {
                               : 'text-[var(--color-primary)]'
                           }`}
                         >
-                          +{m.bonusPoints} pts
+                          +{t('common.ptsValue', { count: m.bonusPoints })}
                         </p>
                         <p className="mt-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
-                          {m.achieved ? 'Unlocked ✓' : 'Bonus'}
+                          {m.achieved ? t('rewards.unlockedBadge') : t('rewards.bonusLabel')}
                         </p>
                       </div>
                     ))}
@@ -695,11 +719,9 @@ export function RewardsPage() {
 
                 <div className="mt-3.5 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-[11px] leading-relaxed text-[var(--color-text-soft)]">
                   <strong className="text-[var(--color-text)]">
-                    What makes a friend &quot;Qualified&quot;?
+                    {t('rewards.qualifiedExplainerTitle')}
                   </strong>{' '}
-                  All 5 steps: <strong>Home Screen</strong> + <strong>Push Notifications</strong> +{' '}
-                  <strong>Create Pet</strong> + <strong>Photo Post + Caption</strong> +{' '}
-                  <strong>Like 1 Post</strong>.
+                  {t('rewards.qualifiedExplainerBody')}
                 </div>
               </section>
 
@@ -716,34 +738,32 @@ export function RewardsPage() {
                 <div className="flex items-center justify-between gap-2">
                   <h2 className="flex items-center gap-1.5 font-heading text-sm font-extrabold text-emerald-950 dark:text-emerald-200">
                     <MessageCircle className="h-4 w-4 text-emerald-600 dark:text-emerald-400" />
-                    How Shopee Gift &amp; Touch &apos;n Go Redemption Works
+                    {t('rewards.howRedemptionWorks')}
                   </h2>
                 </div>
                 <div className="mt-2.5 grid gap-2 sm:grid-cols-3">
                   <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
                     <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
-                      1. Pick &amp; Confirm
+                      {t('rewards.redeemStep1Title')}
                     </p>
                     <p className="mt-0.5 text-[var(--color-text-soft)]">
-                      Tap Redeem on any gift in stock. Points deduct automatically upon confirmation.
+                      {t('rewards.redeemStep1Body')}
                     </p>
                   </div>
                   <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
                     <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
-                      2. Send WhatsApp Code
+                      {t('rewards.redeemStep2Title')}
                     </p>
                     <p className="mt-0.5 text-[var(--color-text-soft)]">
-                      WhatsApp opens pre-filled with your gift &amp; code (e.g. PD-4K9A2) to our
-                      team.
+                      {t('rewards.redeemStep2Body')}
                     </p>
                   </div>
                   <div className="rounded-2xl bg-[var(--color-surface)] p-2.5 text-[11px] text-[var(--color-text)] shadow-2xs">
                     <p className="font-extrabold text-emerald-700 dark:text-emerald-400">
-                      3. Shopee Delivery / TnG
+                      {t('rewards.redeemStep3Title')}
                     </p>
                     <p className="mt-0.5 text-[var(--color-text-soft)]">
-                      We verify &amp; order straight from Shopee Malaysia to your address (or send
-                      your TnG e-Voucher)!
+                      {t('rewards.redeemStep3Body')}
                     </p>
                   </div>
                 </div>
@@ -763,12 +783,12 @@ export function RewardsPage() {
                     }`}
                   >
                     {cat === 'ALL'
-                      ? 'All Gifts'
+                      ? t('rewards.filterAllGifts')
                       : cat === 'CAT'
-                        ? 'Cat'
+                        ? t('rewards.filterCat')
                         : cat === 'DOG'
-                          ? 'Dog'
-                          : 'Universal / TnG'}
+                          ? t('rewards.filterDog')
+                          : t('rewards.filterUniversal')}
                   </button>
                 ))}
               </div>
@@ -798,7 +818,7 @@ export function RewardsPage() {
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${badge.bg}`}
                           >
-                            {badge.label}
+                            {t(badge.labelKey)}
                           </span>
                           <span
                             className={`text-[11px] font-bold ${
@@ -806,8 +826,11 @@ export function RewardsPage() {
                             }`}
                           >
                             {outOfStock
-                              ? 'Out of stock this month'
-                              : `${item.stockRemaining} of ${item.monthlyCap} left`}
+                              ? t('rewards.outOfStockMonth')
+                              : t('rewards.stockLeft', {
+                                  remaining: item.stockRemaining,
+                                  cap: item.monthlyCap,
+                                })}
                           </span>
                         </div>
 
@@ -821,7 +844,9 @@ export function RewardsPage() {
 
                       <div className="mt-4 flex items-center justify-between gap-2 border-t border-[var(--color-divider)] pt-3">
                         <p className="font-heading text-base font-extrabold text-[var(--color-primary)]">
-                          {item.pointsCost.toLocaleString()} pts
+                          {t('common.ptsValue', {
+                            count: item.pointsCost.toLocaleString(intlLocale),
+                          })}
                         </p>
 
                         <button
@@ -836,10 +861,10 @@ export function RewardsPage() {
                         >
                           <Gift className="h-3.5 w-3.5" />
                           {outOfStock
-                            ? 'Sold Out'
+                            ? t('rewards.soldOut')
                             : canAfford
-                              ? 'Redeem'
-                              : `Need ${shortfall} pts`}
+                              ? t('rewards.redeem')
+                              : t('rewards.needPts', { count: shortfall })}
                         </button>
                       </div>
                     </article>
@@ -852,14 +877,13 @@ export function RewardsPage() {
                 <div className="flex items-center gap-2">
                   <PackageCheck className="h-4.5 w-4.5 text-[var(--color-secondary-hover)]" />
                   <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                    My Redemptions
+                    {t('rewards.myRedemptions')}
                   </h2>
                 </div>
 
                 {data.redemptions.length === 0 ? (
                   <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                    No redemptions yet. Once you exchange points for a gift, your code, tracking
-                    number, and WhatsApp link will appear here.
+                    {t('rewards.noRedemptions')}
                   </p>
                 ) : (
                   <div className="mt-3 space-y-2.5">
@@ -874,9 +898,10 @@ export function RewardsPage() {
                               {r.item.title}
                             </p>
                             <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                              Code: <strong className="text-[var(--color-text)]">{r.code}</strong>{' '}
-                              · -{r.pointsSpent} pts ·{' '}
-                              {new Date(r.createdAt).toLocaleDateString()}
+                              {t('rewards.codeLabel')}{' '}
+                              <strong className="text-[var(--color-text)]">{r.code}</strong> · -
+                              {t('common.ptsValue', { count: r.pointsSpent })} ·{' '}
+                              {new Date(r.createdAt).toLocaleDateString(intlLocale)}
                             </p>
                           </div>
                           <span
@@ -884,18 +909,18 @@ export function RewardsPage() {
                               r.status,
                             )}`}
                           >
-                            {r.status}
+                            {getLocalizedRedemptionStatusLabel(language, r.status)}
                           </span>
                         </div>
 
                         {r.trackingNumber && (
                           <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-1.5 text-[11px] font-bold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
-                            Tracking / Reference: {r.trackingNumber}
+                            {t('rewards.trackingLabel', { tracking: r.trackingNumber })}
                           </p>
                         )}
                         {r.adminNote && (
                           <p className="mt-1.5 text-[11px] text-[var(--color-text-soft)]">
-                            Note: {r.adminNote}
+                            {t('rewards.noteLabel', { note: r.adminNote })}
                           </p>
                         )}
 
@@ -908,7 +933,7 @@ export function RewardsPage() {
                               className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[#25D366] px-3.5 py-1.5 text-[11px] font-extrabold text-white shadow-2xs hover:brightness-95"
                             >
                               <MessageCircle className="h-3.5 w-3.5" />
-                              Re-open WhatsApp Message
+                              {t('rewards.reopenWhatsapp')}
                               <ExternalLink className="h-3 w-3" />
                             </a>
                           </div>
@@ -924,13 +949,13 @@ export function RewardsPage() {
                 <div className="flex items-center gap-2">
                   <History className="h-4.5 w-4.5 text-[var(--color-primary)]" />
                   <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                    Recent Points Activity
+                    {t('rewards.recentActivity')}
                   </h2>
                 </div>
 
                 {data.recentLedger.length === 0 ? (
                   <p className="mt-2 text-xs text-[var(--color-text-muted)]">
-                    Complete your first Starter Quest or Daily Habit to start earning points!
+                    {t('rewards.noActivity')}
                   </p>
                 ) : (
                   <div className="mt-3 divide-y divide-[var(--color-divider)]">
@@ -941,11 +966,11 @@ export function RewardsPage() {
                       >
                         <div className="min-w-0">
                           <p className="truncate text-xs font-bold text-[var(--color-text)]">
-                            {formatLedgerLabel(entry)}
+                            {formatLedgerLabel(entry, language)}
                           </p>
                           <p className="mt-0.5 flex items-center gap-1 text-[10px] text-[var(--color-text-muted)]">
                             <Clock className="h-3 w-3" />
-                            {new Date(entry.createdAt).toLocaleString()}
+                            {new Date(entry.createdAt).toLocaleString(intlLocale)}
                           </p>
                         </div>
                         <span
@@ -955,7 +980,7 @@ export function RewardsPage() {
                               : 'text-red-600 dark:text-red-400'
                           }`}
                         >
-                          {entry.delta >= 0 ? `+${entry.delta}` : entry.delta} pts
+                          {entry.delta >= 0 ? `+${entry.delta}` : entry.delta} {t('common.pts')}
                         </span>
                       </div>
                     ))}

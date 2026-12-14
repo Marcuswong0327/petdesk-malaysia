@@ -13,44 +13,47 @@ import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, type NotificationPreferences } from '../../lib/api'
 import { sharedToggleQueue } from '../../lib/latestIntentQueue'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
+import type { TranslationKey } from '../../i18n'
 
 interface ToggleConfig {
   key: keyof NotificationPreferences
-  label: string
-  description: string
+  labelKey: TranslationKey
+  descriptionKey: TranslationKey
 }
 
 const PREF_TOGGLES: ToggleConfig[] = [
   {
     key: 'notifyReplies',
-    label: 'Comments & Replies',
-    description: 'When someone comments on your post or replies to your thread',
+    labelKey: 'notifSettings.repliesLabel',
+    descriptionKey: 'notifSettings.repliesDesc',
   },
   {
     key: 'notifyLikes',
-    label: 'Likes',
-    description: 'When pet parents like your posts or comments',
+    labelKey: 'notifSettings.likesLabel',
+    descriptionKey: 'notifSettings.likesDesc',
   },
   {
     key: 'notifyFollows',
-    label: 'New Followers',
-    description: 'When someone starts following your pet profile',
+    labelKey: 'notifSettings.followsLabel',
+    descriptionKey: 'notifSettings.followsDesc',
   },
   {
     key: 'notifyReminders',
-    label: 'Pet Care Reminders',
-    description: 'Alerts when scheduled vaccines, meds, or vet visits are due',
+    labelKey: 'notifSettings.remindersLabel',
+    descriptionKey: 'notifSettings.remindersDesc',
   },
   {
     key: 'notifyPromotions',
-    label: 'Promotions, Gifts & Deals',
-    description: 'Special PetDesk announcements, free samples, and partner discounts',
+    labelKey: 'notifSettings.promotionsLabel',
+    descriptionKey: 'notifSettings.promotionsDesc',
   },
 ]
 
 export function NotificationSettingsCard() {
   const queryClient = useQueryClient()
+  const { t } = useLanguage()
   const { openSetupSheet, permissionState, isInstalledPwa } = useNotifications()
   const { showToast } = useToast()
   const [showPreferences, setShowPreferences] = useState(false)
@@ -108,7 +111,7 @@ export function NotificationSettingsCard() {
                 }
               : old,
           )
-          showToast('Could not save notification preference — reverted.')
+          showToast(t('notifSettings.saveFailed'))
         },
       },
     )
@@ -127,12 +130,14 @@ export function NotificationSettingsCard() {
           </span>
           <div>
             <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-              Notifications &amp; Phone Alerts
+              {t('notifSettings.title')}
             </h2>
             <p className="text-xs text-[var(--color-text-muted)]">
               {deviceCount > 0
-                ? `${deviceCount} device${deviceCount > 1 ? 's' : ''} connected for push alerts`
-                : 'Add PetDesk to your home screen for lock-screen alerts'}
+                ? deviceCount === 1
+                  ? t('notifSettings.devicesConnectedSingle')
+                  : t('notifSettings.devicesConnectedPlural', { count: deviceCount })
+                : t('notifSettings.noDevicesSubtitle')}
             </p>
           </div>
         </div>
@@ -147,7 +152,9 @@ export function NotificationSettingsCard() {
           ) : (
             <Smartphone className="h-3.5 w-3.5" />
           )}
-          {permissionState === 'granted' ? 'Phone Alert Setup' : 'Add to Home Screen & Enable'}
+          {permissionState === 'granted'
+            ? t('notifSettings.setupButtonGranted')
+            : t('notifSettings.setupButtonEnable')}
         </button>
       </div>
 
@@ -160,7 +167,7 @@ export function NotificationSettingsCard() {
         >
           <SlidersHorizontal className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
           <span className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
-            Alert Preferences
+            {t('notifSettings.alertPreferences')}
           </span>
           {enabledCount !== null && (
             <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-primary)]">
@@ -184,20 +191,23 @@ export function NotificationSettingsCard() {
               <div className="divide-y divide-[var(--color-divider)]">
                 {PREF_TOGGLES.map((item) => {
                   const enabled = prefs[item.key]
+                  const label = t(item.labelKey)
                   return (
                     <div
                       key={item.key}
                       className="flex items-center justify-between gap-3 py-3 first:pt-1 last:pb-0"
                     >
                       <div className="min-w-0">
-                        <p className="text-sm font-bold text-[var(--color-text)]">{item.label}</p>
-                        <p className="text-xs text-[var(--color-text-muted)]">{item.description}</p>
+                        <p className="text-sm font-bold text-[var(--color-text)]">{label}</p>
+                        <p className="text-xs text-[var(--color-text-muted)]">
+                          {t(item.descriptionKey)}
+                        </p>
                       </div>
                       <button
                         type="button"
                         role="switch"
                         aria-checked={enabled}
-                        aria-label={`Toggle ${item.label}`}
+                        aria-label={t('notifSettings.toggleAria', { label })}
                         onClick={() => handleTogglePreference(item.key, enabled)}
                         className={`motion-press relative inline-flex h-7 w-12 shrink-0 items-center rounded-full p-0.5 transition-colors cursor-pointer ${
                           enabled ? 'bg-[var(--color-secondary)]' : 'bg-[var(--color-border)]'
@@ -221,8 +231,7 @@ export function NotificationSettingsCard() {
       {permissionState === 'denied' && (
         <p className="mt-3 flex items-center gap-1.5 rounded-xl bg-amber-50 px-3 py-2 text-xs font-medium text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
           <BellRing className="h-3.5 w-3.5 shrink-0" />
-          Browser notifications are currently blocked. Allow notifications for PetDesk in your
-          browser site settings to receive lock-screen pushes.
+          {t('notifSettings.blockedWarning')}
         </p>
       )}
     </section>

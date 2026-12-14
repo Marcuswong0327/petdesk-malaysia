@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { AlertCircle, Heart, Loader2, MessageCircle, RotateCw, Star, Trash2, X } from 'lucide-react'
 import type { PostItem } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/time'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { Avatar } from '../Common/Avatar'
 import { PhotoGrid } from './PhotoGrid'
@@ -21,6 +22,7 @@ export function PostCard({
   onToggleStar,
   onDelete,
 }: PostCardProps) {
+  const { language, t } = useLanguage()
   const { retryUpload, dismissUpload } = useUploadQueue()
   const isOwner = post.authorId === currentUserId
   const authorProfileHref = isOwner ? '/profile' : `/users/${post.authorId}`
@@ -54,7 +56,7 @@ export function PostCard({
               {post.author.displayName}
             </p>
             <p className="text-xs text-[var(--color-text-muted)]">
-              {isUploading ? 'Posting now…' : formatRelativeTime(post.createdAt)}
+              {isUploading ? t('post.postingNow') : formatRelativeTime(post.createdAt, language)}
             </p>
           </div>
         </Link>
@@ -62,12 +64,12 @@ export function PostCard({
         {isUploading ? (
           <span className="inline-flex items-center gap-1.5 rounded-full bg-[var(--color-primary-soft)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-primary)]">
             <Loader2 className="h-3 w-3 animate-spin" />
-            Uploading
+            {t('post.uploading')}
           </span>
         ) : isFailed ? (
           <span className="inline-flex items-center gap-1 rounded-full bg-red-50 px-2.5 py-1 text-[11px] font-bold text-red-600">
             <AlertCircle className="h-3 w-3" />
-            Failed
+            {t('post.failed')}
           </span>
         ) : (
           isOwner &&
@@ -75,7 +77,7 @@ export function PostCard({
             <button
               type="button"
               onClick={() => onDelete(post.id)}
-              aria-label="Delete post"
+              aria-label={t('post.deleteAria')}
               className="rounded-full p-1.5 text-[var(--color-text-muted)] transition hover:bg-red-50 hover:text-red-500 cursor-pointer"
             >
               <Trash2 className="h-4 w-4" />
@@ -95,7 +97,7 @@ export function PostCard({
       {isFailed && optimistic ? (
         <div className="mt-3.5 flex items-center justify-between gap-2 rounded-xl bg-red-50 px-3 py-2 text-xs text-red-700">
           <span className="min-w-0 truncate font-semibold">
-            {optimistic.error || 'Could not publish post'}
+            {optimistic.error || t('post.couldNotPublish')}
           </span>
           <div className="flex shrink-0 items-center gap-1.5">
             <button
@@ -104,12 +106,12 @@ export function PostCard({
               className="motion-press petdesk-pill inline-flex items-center gap-1 bg-red-600 px-3 py-1 text-[11px] font-bold text-white hover:bg-red-700 cursor-pointer"
             >
               <RotateCw className="h-3 w-3" />
-              Retry
+              {t('common.retry')}
             </button>
             <button
               type="button"
               onClick={() => dismissUpload(optimistic.tempId)}
-              aria-label="Dismiss failed upload"
+              aria-label={t('post.dismissFailedUploadAria')}
               className="motion-press rounded-full p-1 text-red-500 hover:bg-red-100 cursor-pointer"
             >
               <X className="h-3.5 w-3.5" />

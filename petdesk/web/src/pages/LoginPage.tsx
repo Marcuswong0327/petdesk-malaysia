@@ -3,7 +3,9 @@ import { Navigate, useLocation } from 'react-router-dom'
 import { ExternalLink, Gift, Loader2, PawPrint, Sparkles } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
 import { api } from '../lib/api'
+import { LANGUAGE_OPTIONS } from '../lib/i18n'
 import { isEmbeddedInAppBrowser } from '../lib/authFlow'
 import {
   capturePendingReferralCode,
@@ -14,6 +16,7 @@ import {
 
 export function LoginPage() {
   const { isAuthenticated, isLoading, authMode, authError, signInWithGoogle, signInDemo } = useAuth()
+  const { language, setLanguage, t } = useLanguage()
   const location = useLocation()
   const [submitting, setSubmitting] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
@@ -51,7 +54,7 @@ export function LoginPage() {
     try {
       await signInWithGoogle()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Google Sign-In failed. Please try again.')
+      setErrorMsg(err instanceof Error ? err.message : t('login.googleFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -63,7 +66,7 @@ export function LoginPage() {
     try {
       await signInDemo()
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Could not connect to API.')
+      setErrorMsg(err instanceof Error ? err.message : t('login.apiFailed'))
     } finally {
       setSubmitting(false)
     }
@@ -72,26 +75,53 @@ export function LoginPage() {
   return (
     <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg)] p-4">
       <div className="w-full max-w-md rounded-3xl border border-[var(--color-divider)] bg-white p-8 shadow-sm">
-        <div className="flex items-center gap-3">
-          <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-cream)] shadow-sm">
-            <PawPrint className="h-6 w-6" />
-          </span>
-          <div>
-            <p className="font-heading text-2xl font-extrabold text-[var(--color-text)]">
-              Pet<span className="text-[var(--color-primary)]">Desk</span>
-            </p>
-            <p className="text-xs font-semibold text-[var(--color-text-muted)]">
-              Pet Parents Community &amp; Care Hub
-            </p>
+        <div className="flex items-start justify-between gap-2">
+          <div className="flex items-center gap-3">
+            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary)] text-[var(--color-cream)] shadow-sm">
+              <PawPrint className="h-6 w-6" />
+            </span>
+            <div>
+              <p className="font-heading text-2xl font-extrabold text-[var(--color-text)]">
+                Pet<span className="text-[var(--color-primary)]">Desk</span>
+              </p>
+              <p className="text-xs font-semibold text-[var(--color-text-muted)]">
+                {t('login.tagline')}
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-label={t('settings.language.aria')}
+            className="flex shrink-0 items-center gap-0.5 rounded-full bg-[var(--color-cream-soft)] p-0.5"
+          >
+            {LANGUAGE_OPTIONS.map((opt) => {
+              const isActive = language === opt.value
+              return (
+                <button
+                  key={opt.value}
+                  type="button"
+                  role="radio"
+                  aria-checked={isActive}
+                  onClick={() => setLanguage(opt.value)}
+                  className={`motion-press rounded-full px-2 py-1 text-[11px] font-bold transition cursor-pointer ${
+                    isActive
+                      ? 'bg-[var(--color-primary)] text-white shadow-xs'
+                      : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
+                  }`}
+                >
+                  {opt.shortLabel}
+                </button>
+              )
+            })}
           </div>
         </div>
 
         <h1 className="mt-8 font-heading text-3xl font-bold leading-tight text-[var(--color-text)]">
-          Welcome, Pet Parent
+          {t('login.welcome')}
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-[var(--color-text-muted)]">
-          Ready to join? Share photos, ask Q&amp;A with fellow pet owners, and save helpful care
-          tips in one click.
+          {t('login.subtitle')}
         </p>
 
         {activeReferralCode && (
@@ -102,12 +132,13 @@ export function LoginPage() {
             <div className="min-w-0">
               <p className="text-xs font-extrabold text-[var(--color-text)]">
                 {referralLookupQuery.data
-                  ? `Invited by ${referralLookupQuery.data.referrerName}`
-                  : 'Referral invite detected'}
+                  ? t('login.invitedBy', { name: referralLookupQuery.data.referrerName })
+                  : t('login.referralDetected')}
               </p>
               <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
-                Code <span className="font-extrabold text-[var(--color-primary)]">{activeReferralCode}</span> will
-                apply automatically when you sign in.
+                {t('login.referralAutoApplyPrefix')}{' '}
+                <span className="font-extrabold text-[var(--color-primary)]">{activeReferralCode}</span>{' '}
+                {t('login.referralAutoApplySuffix')}
               </p>
             </div>
           </div>
@@ -117,8 +148,10 @@ export function LoginPage() {
           <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
             <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
             <p className="leading-relaxed">
-              Google Sign-In can be blocked inside in-app browsers. Tap the menu (<strong>⋮</strong>{' '}
-              or <strong>Share</strong>) and choose <strong>Open in Chrome / Safari</strong>.
+              {t('login.inAppWarningBeforeMenu')}
+              <strong>⋮</strong> {t('login.inAppWarningOr')}{' '}
+              <strong>{t('login.inAppWarningShare')}</strong>
+              {t('login.inAppWarningChoose')} <strong>{t('login.inAppWarningBrowser')}</strong>.
             </p>
           </div>
         )}
@@ -158,7 +191,7 @@ export function LoginPage() {
                 />
               </svg>
             )}
-            <span>Continue with Google</span>
+            <span>{t('login.continueWithGoogle')}</span>
           </button>
 
           {authMode === 'dev-demo' && (
@@ -169,13 +202,13 @@ export function LoginPage() {
               className="petdesk-pill motion-press flex h-11 w-full items-center justify-center gap-2 bg-[var(--color-secondary)] px-5 text-xs font-bold text-white transition hover:opacity-95 disabled:opacity-60 cursor-pointer"
             >
               <Sparkles className="h-4 w-4" />
-              <span>Local Dev Preview (Harman &amp; Milo)</span>
+              <span>{t('login.devDemoButton')}</span>
             </button>
           )}
         </div>
 
         <p className="mt-6 text-center text-[11px] text-[var(--color-text-muted)]">
-          One-click Google sign-in powered by Firebase Auth.
+          {t('login.footerNote')}
         </p>
       </div>
     </div>

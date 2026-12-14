@@ -4,6 +4,7 @@ import { ChevronDown, ChevronUp, Heart, Trash2 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type CommentItem as CommentDto } from '../../lib/api'
 import { formatRelativeTime } from '../../lib/time'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { Avatar } from '../Common/Avatar'
 
 interface CommentItemProps {
@@ -23,6 +24,7 @@ export function CommentItem({
   onToggleLike,
   onDelete,
 }: CommentItemProps) {
+  const { language, t } = useLanguage()
   const [expanded, setExpanded] = useState(false)
 
   const expandedRepliesQuery = useQuery({
@@ -58,7 +60,7 @@ export function CommentItem({
               </Link>
               {comment.authorId === postAuthorId && (
                 <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
-                  Author
+                  {t('comment.authorBadge')}
                 </span>
               )}
             </div>
@@ -82,7 +84,7 @@ export function CommentItem({
           </p>
 
           <div className="mt-1.5 flex items-center gap-4 text-xs text-[var(--color-text-muted)]">
-            <span>{formatRelativeTime(comment.createdAt)}</span>
+            <span>{formatRelativeTime(comment.createdAt, language)}</span>
             <button
               type="button"
               onClick={() =>
@@ -94,7 +96,7 @@ export function CommentItem({
               }
               className="font-semibold text-[var(--color-text-soft)] hover:text-[var(--color-primary)] cursor-pointer"
             >
-              Reply
+              {t('comment.reply')}
             </button>
             {comment.authorId === currentUserId && (
               <button
@@ -103,7 +105,7 @@ export function CommentItem({
                 className="flex items-center gap-1 hover:text-red-500 cursor-pointer"
               >
                 <Trash2 className="h-3 w-3" />
-                Delete
+                {t('common.delete')}
               </button>
             )}
           </div>
@@ -130,7 +132,7 @@ export function CommentItem({
                           </Link>
                           {reply.authorId === postAuthorId && (
                             <span className="rounded-full bg-[var(--color-primary-soft)] px-1.5 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
-                              Author
+                              {t('comment.authorBadge')}
                             </span>
                           )}
                         </div>
@@ -163,7 +165,7 @@ export function CommentItem({
                         {reply.content}
                       </p>
                       <div className="mt-1 flex items-center gap-3 text-[11px] text-[var(--color-text-muted)]">
-                        <span>{formatRelativeTime(reply.createdAt)}</span>
+                        <span>{formatRelativeTime(reply.createdAt, language)}</span>
                         <button
                           type="button"
                           onClick={() =>
@@ -175,7 +177,7 @@ export function CommentItem({
                           }
                           className="font-semibold hover:text-[var(--color-primary)] cursor-pointer"
                         >
-                          Reply
+                          {t('comment.reply')}
                         </button>
                         {reply.authorId === currentUserId && (
                           <button
@@ -183,7 +185,7 @@ export function CommentItem({
                             onClick={() => onDelete(reply.id)}
                             className="hover:text-red-500 cursor-pointer"
                           >
-                            Delete
+                            {t('common.delete')}
                           </button>
                         )}
                       </div>
@@ -199,7 +201,9 @@ export function CommentItem({
                   className="flex items-center gap-1 text-xs font-semibold text-[var(--color-primary)] hover:underline cursor-pointer"
                 >
                   <ChevronDown className="h-3.5 w-3.5" />
-                  View {remainingReplies} more {remainingReplies === 1 ? 'reply' : 'replies'}
+                  {remainingReplies === 1
+                    ? t('comment.viewOneMoreReply')
+                    : t('comment.viewMoreReplies', { count: remainingReplies })}
                 </button>
               )}
 
@@ -210,7 +214,7 @@ export function CommentItem({
                   className="flex items-center gap-1 text-xs font-semibold text-[var(--color-text-muted)] hover:text-[var(--color-text)] cursor-pointer"
                 >
                   <ChevronUp className="h-3.5 w-3.5" />
-                  Hide extra replies
+                  {t('comment.hideExtraReplies')}
                 </button>
               )}
             </div>

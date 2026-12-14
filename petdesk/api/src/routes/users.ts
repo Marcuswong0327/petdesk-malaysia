@@ -13,6 +13,7 @@ import { buildNewFollowerNotification } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 import { runPostResponseTask } from '../lib/backgroundTasks.js'
 import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRules.js'
+import { SUPPORTED_LOCALES, SUPPORTED_THEMES } from '../lib/userPreferences.js'
 import { recordUserClientStatus } from '../services/referralService.js'
 import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
@@ -26,6 +27,8 @@ const patchMeSchema = z.object({
   displayName: z.string().trim().min(1).max(60).optional(),
   bio: z.string().trim().max(240).nullable().optional(),
   avatarUrl: z.string().url().max(1000).nullable().optional(),
+  locale: z.enum(SUPPORTED_LOCALES).optional(),
+  theme: z.enum(SUPPORTED_THEMES).optional(),
 })
 
 const pageQuerySchema = z.object({
@@ -75,6 +78,8 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
           ...(parsed.data.displayName !== undefined ? { displayName: parsed.data.displayName } : {}),
           ...(parsed.data.bio !== undefined ? { bio: parsed.data.bio } : {}),
           ...(parsed.data.avatarUrl !== undefined ? { avatarUrl: parsed.data.avatarUrl } : {}),
+          ...(parsed.data.locale !== undefined ? { locale: parsed.data.locale } : {}),
+          ...(parsed.data.theme !== undefined ? { theme: parsed.data.theme } : {}),
         },
         select: USER_SELECT,
       }),

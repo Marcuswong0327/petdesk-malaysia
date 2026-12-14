@@ -11,15 +11,21 @@ import {
   type MochiAvatarConfig,
 } from '../../lib/mochiAvatar'
 import { MochiAvatarSvg } from './PetAvatar'
+import { useLanguage } from '../../contexts/LanguageContext'
+import {
+  getLocalizedMochiLabel,
+  getLocalizedSpeciesLabel,
+  type TranslationKey,
+} from '../../i18n'
 
 type BuilderTab = 'ears' | 'coat' | 'pattern' | 'face' | 'accessory'
 
-const BUILDER_TABS: ReadonlyArray<{ id: BuilderTab; label: string }> = [
-  { id: 'ears', label: 'Ears' },
-  { id: 'coat', label: 'Coat' },
-  { id: 'pattern', label: 'Pattern' },
-  { id: 'face', label: 'Face' },
-  { id: 'accessory', label: 'Extras' },
+const BUILDER_TABS: ReadonlyArray<{ id: BuilderTab; labelKey: TranslationKey }> = [
+  { id: 'ears', labelKey: 'mochi.tabEars' },
+  { id: 'coat', labelKey: 'mochi.tabCoat' },
+  { id: 'pattern', labelKey: 'mochi.tabPattern' },
+  { id: 'face', labelKey: 'mochi.tabFace' },
+  { id: 'accessory', labelKey: 'mochi.tabExtras' },
 ]
 
 export interface MochiAvatarBuilderProps {
@@ -37,6 +43,7 @@ export function MochiAvatarBuilder({
   species,
   compact = false,
 }: MochiAvatarBuilderProps) {
+  const { language, t } = useLanguage()
   const [activeTab, setActiveTab] = useState<BuilderTab>('ears')
   const [popKey, setPopKey] = useState(0)
 
@@ -68,7 +75,11 @@ export function MochiAvatarBuilder({
         >
           <MochiAvatarSvg
             config={value}
-            title={petName ? `${petName} Mochi preview` : 'Mochi pet avatar preview'}
+            title={
+              petName
+                ? t('mochi.previewTitle', { name: petName })
+                : t('mochi.previewDefaultTitle')
+            }
           />
         </div>
 
@@ -85,7 +96,7 @@ export function MochiAvatarBuilder({
             className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] cursor-pointer"
           >
             <Shuffle className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-            Surprise Me
+            {t('mochi.surpriseMe')}
           </button>
           {species && (
             <button
@@ -93,7 +104,7 @@ export function MochiAvatarBuilder({
               onClick={handleMatchSpecies}
               className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-semibold text-[var(--color-text-soft)] hover:border-[var(--color-secondary)] cursor-pointer"
             >
-              Match {species} Ears
+              {t('mochi.matchEars', { species: getLocalizedSpeciesLabel(language, species) })}
             </button>
           )}
         </div>
@@ -102,7 +113,7 @@ export function MochiAvatarBuilder({
       {/* Category Pill Tabs */}
       <div
         role="tablist"
-        aria-label="Mochi avatar traits"
+        aria-label={t('mochi.traitsAria')}
         className="flex gap-1.5 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
         {BUILDER_TABS.map((tab) => {
@@ -120,7 +131,7 @@ export function MochiAvatarBuilder({
                   : 'border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-soft)] hover:border-[var(--color-primary)]'
               }`}
             >
-              {tab.label}
+              {t(tab.labelKey)}
             </button>
           )
         })}
@@ -147,7 +158,7 @@ export function MochiAvatarBuilder({
                     <MochiAvatarSvg config={{ ...value, ears: opt.id }} />
                   </span>
                   <span className="text-[11px] font-bold text-[var(--color-text)]">
-                    {opt.label}
+                    {getLocalizedMochiLabel(language, 'ears', opt.id, opt.label)}
                   </span>
                 </button>
               )
@@ -164,7 +175,9 @@ export function MochiAvatarBuilder({
                   key={palette.id}
                   type="button"
                   onClick={() => applyChange({ ...value, coat: palette.id })}
-                  aria-label={`Coat color ${palette.label}`}
+                  aria-label={t('mochi.coatColorAria', {
+                    label: getLocalizedMochiLabel(language, 'coat', palette.id, palette.label),
+                  })}
                   className={`motion-press flex flex-col items-center gap-1 rounded-2xl border px-1.5 py-2 cursor-pointer ${
                     selected
                       ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] shadow-2xs'
@@ -188,7 +201,7 @@ export function MochiAvatarBuilder({
                     )}
                   </span>
                   <span className="max-w-full truncate text-[10px] font-bold text-[var(--color-text)]">
-                    {palette.label}
+                    {getLocalizedMochiLabel(language, 'coat', palette.id, palette.label)}
                   </span>
                 </button>
               )
@@ -215,7 +228,7 @@ export function MochiAvatarBuilder({
                     <MochiAvatarSvg config={{ ...value, pattern: opt.id }} />
                   </span>
                   <span className="text-[11px] font-bold text-[var(--color-text)]">
-                    {opt.label}
+                    {getLocalizedMochiLabel(language, 'pattern', opt.id, opt.label)}
                   </span>
                 </button>
               )
@@ -242,7 +255,7 @@ export function MochiAvatarBuilder({
                     <MochiAvatarSvg config={{ ...value, face: opt.id }} />
                   </span>
                   <span className="max-w-full truncate text-[10px] font-bold text-[var(--color-text)]">
-                    {opt.label}
+                    {getLocalizedMochiLabel(language, 'face', opt.id, opt.label)}
                   </span>
                 </button>
               )
@@ -269,7 +282,7 @@ export function MochiAvatarBuilder({
                     <MochiAvatarSvg config={{ ...value, accessory: opt.id }} />
                   </span>
                   <span className="max-w-full truncate text-[10px] font-bold text-[var(--color-text)]">
-                    {opt.label}
+                    {getLocalizedMochiLabel(language, 'accessory', opt.id, opt.label)}
                   </span>
                 </button>
               )

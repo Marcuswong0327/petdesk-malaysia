@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import {
   applyThemeToDocument,
   getSystemPrefersDark,
@@ -15,6 +15,7 @@ interface ThemeContextValue {
   preference: ThemePreference
   resolvedTheme: ResolvedTheme
   setPreference: (next: ThemePreference) => void
+  hydrateFromAccount: (raw: string | null | undefined) => void
 }
 
 const ThemeContext = createContext<ThemeContextValue | null>(null)
@@ -29,11 +30,19 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
   const resolvedTheme = resolveTheme(preference, systemPrefersDark)
 
-  const setPreference = (next: ThemePreference) => {
+  const setPreference = useCallback((next: ThemePreference) => {
     setPreferenceState(next)
     writeStoredThemePreference(next)
     applyThemeToDocument(resolveTheme(next, getSystemPrefersDark()))
-  }
+  }, [])
+
+  const hydrateFromAccount = useCallback((raw: string | null | undefined) => {
+    if (!raw) return
+    const parsed = parseThemePreference(raw)
+    setPreferenceState((prev) => (prev === parsed ? prev : parsed))
+    writeStoredThemePreference(parsed)
+    applyThemeToDocument(resolveTheme(parsed, getSystemPrefersDark()))
+  }, [])
 
   // External sync: keep <html> class, color-scheme, and meta[name="theme-color"] updated
   useEffect(() => {
@@ -69,7 +78,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   }, [])
 
   return (
-    <ThemeContext.Provider value={{ preference, resolvedTheme, setPreference }}>
+    <ThemeContext.Provider
+      value={{ preference, resolvedTheme, setPreference, hydrateFromAccount }}
+    >
       {children}
     </ThemeContext.Provider>
   )

@@ -19,6 +19,17 @@
           root.style.colorScheme = isDark ? 'dark' : 'light'
           var meta = document.querySelector('meta[name="theme-color"]')
           if (meta) meta.setAttribute('content', isDark ? '#151210' : '#F5842B')
+          var savedLang = localStorage.getItem('petdesk_language_v1')
+          if (savedLang === 'zh') {
+            root.lang = 'zh-Hans'
+            root.dataset.lang = 'zh'
+          } else if (savedLang === 'ms') {
+            root.lang = 'ms'
+            root.dataset.lang = 'ms'
+          } else {
+            root.lang = 'en'
+            root.dataset.lang = 'en'
+          }
         } catch (e) {}
       })()
     </script>

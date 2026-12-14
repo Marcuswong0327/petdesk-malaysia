@@ -20,6 +20,7 @@ import {
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
 import { buildReferralLink, normalizeReferralCode } from '../../lib/referral'
+import { useLanguage } from '../../contexts/LanguageContext'
 import { Avatar } from '../Common/Avatar'
 
 function ReferredStatusPill({
@@ -55,6 +56,7 @@ function ReferredStatusPill({
 
 export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsLink?: boolean }) {
   const queryClient = useQueryClient()
+  const { intlLocale, t } = useLanguage()
   const [inputCode, setInputCode] = useState('')
   const [applyError, setApplyError] = useState<string | null>(null)
   const [applySuccess, setApplySuccess] = useState<string | null>(null)
@@ -98,7 +100,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
     mutationFn: (code: string) => api.applyReferralCode(code),
     onSuccess: async (res) => {
       setApplyError(null)
-      setApplySuccess(`Linked! You were referred by ${res.referredBy.displayName}.`)
+      setApplySuccess(t('referral.linkedSuccess', { name: res.referredBy.displayName }))
       setInputCode('')
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['referrals', 'me'] }),
@@ -107,7 +109,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
     },
     onError: (err) => {
       setApplySuccess(null)
-      setApplyError(err instanceof Error ? err.message : 'Could not apply referral code.')
+      setApplyError(err instanceof Error ? err.message : t('referral.applyFailed'))
     },
   })
 
@@ -130,8 +132,8 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
     if (!myCode || !myLink || typeof navigator.share !== 'function') return
     try {
       await navigator.share({
-        title: 'Join me on PetDesk!',
-        text: `Track pet care reminders & share pet moments with me on PetDesk. Use my referral code ${myCode}:`,
+        title: t('referral.shareTitle'),
+        text: t('referral.shareText', { code: myCode }),
         url: myLink,
       })
     } catch {
@@ -145,7 +147,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
     setApplySuccess(null)
     const clean = normalizeReferralCode(inputCode)
     if (clean.length < 3) {
-      setApplyError('Please enter a valid referral code.')
+      setApplyError(t('referral.invalidCodeError'))
       return
     }
     applyMutation.mutate(clean)
@@ -162,10 +164,10 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
           </span>
           <div>
             <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-              Referral Code &amp; Invite Link
+              {t('referral.title')}
             </h2>
             <p className="text-xs text-[var(--color-text-muted)]">
-              Share your unique code or short link to invite fellow pet parents
+              {t('referral.subtitle')}
             </p>
           </div>
         </div>
@@ -174,7 +176,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
             to="/rewards?tab=referrals"
             className="petdesk-pill motion-press inline-flex items-center gap-1 bg-[var(--color-primary-soft)] px-3 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] hover:bg-[var(--color-primary)] hover:text-white"
           >
-            Milestones
+            {t('referral.milestones')}
             <ChevronRight className="h-3.5 w-3.5" />
           </Link>
         )}
@@ -192,10 +194,10 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
               <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
                 <div>
                   <p className="text-sm font-bold text-[var(--color-text)]">
-                    Create your unique referral code
+                    {t('referral.createTitle')}
                   </p>
                   <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                    Generates both your personal code and a short invite link you can share anywhere.
+                    {t('referral.createBody')}
                   </p>
                 </div>
                 <button
@@ -209,7 +211,9 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   ) : (
                     <Sparkles className="h-3.5 w-3.5" />
                   )}
-                  {generateMutation.isPending ? 'Generating...' : 'Generate Referral Code'}
+                  {generateMutation.isPending
+                    ? t('referral.generating')
+                    : t('referral.generateButton')}
                 </button>
               </div>
             ) : (
@@ -219,7 +223,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   <div className="min-w-0">
                     <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                       <Ticket className="h-3 w-3 text-[var(--color-primary)]" />
-                      Your Referral Code
+                      {t('referral.yourCode')}
                     </p>
                     <p className="truncate font-heading text-base font-extrabold tracking-wider text-[var(--color-text)]">
                       {myCode}
@@ -235,7 +239,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                     ) : (
                       <Copy className="h-3.5 w-3.5" />
                     )}
-                    {copiedTarget === 'code' ? 'Copied' : 'Copy'}
+                    {copiedTarget === 'code' ? t('common.copied') : t('common.copy')}
                   </button>
                 </div>
 
@@ -245,7 +249,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                     <div className="min-w-0">
                       <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                         <Link2 className="h-3 w-3 text-[var(--color-secondary-hover)]" />
-                        Your Referral Link
+                        {t('referral.yourLink')}
                       </p>
                       <p className="truncate text-xs font-semibold text-[var(--color-text-soft)]">
                         {myLink}
@@ -262,13 +266,13 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                         ) : (
                           <Copy className="h-3.5 w-3.5" />
                         )}
-                        {copiedTarget === 'link' ? 'Copied' : 'Copy'}
+                        {copiedTarget === 'link' ? t('common.copied') : t('common.copy')}
                       </button>
                       {canShare && (
                         <button
                           type="button"
                           onClick={() => void handleNativeShare()}
-                          aria-label="Share referral link"
+                          aria-label={t('referral.shareLinkAria')}
                           className="petdesk-pill motion-press inline-flex items-center justify-center bg-[var(--color-primary)] p-2 text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
                         >
                           <Share2 className="h-3.5 w-3.5" />
@@ -286,7 +290,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                         {data.stats.signupsCount}
                       </p>
                       <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        Signups
+                        {t('referral.statSignups')}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/75 px-2 py-2">
@@ -294,7 +298,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                         {data.stats.addedToHomeScreenCount}
                       </p>
                       <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        Home Screen
+                        {t('referral.statHomeScreen')}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/75 px-2 py-2">
@@ -302,7 +306,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                         {data.stats.notificationsOnCount}
                       </p>
                       <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        Notifications
+                        {t('referral.statNotifications')}
                       </p>
                     </div>
                     <div className="rounded-xl bg-white/75 px-2 py-2">
@@ -310,7 +314,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                         {data.stats.qualifiedCount}
                       </p>
                       <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        Qualified
+                        {t('referral.statQualified')}
                       </p>
                     </div>
                   </div>
@@ -322,7 +326,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
               <p className="mt-2 text-xs font-semibold text-red-600">
                 {generateMutation.error instanceof Error
                   ? generateMutation.error.message
-                  : 'Failed to generate referral code.'}
+                  : t('referral.generateFailed')}
               </p>
             )}
           </div>
@@ -339,7 +343,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                 >
                   <Users className="h-4 w-4 shrink-0 text-[var(--color-primary)]" />
                   <span className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
-                    My Referred Users
+                    {t('referral.myReferredUsers')}
                   </span>
                   <span className="rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[11px] font-extrabold text-[var(--color-primary)]">
                     {data?.stats.signupsCount ?? referredUsers.length}
@@ -355,13 +359,13 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   type="button"
                   onClick={handleRefreshReferredUsers}
                   disabled={isRefreshingTracker}
-                  aria-label="Refresh referred users progress"
+                  aria-label={t('referral.refreshTrackerAria')}
                   className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-white px-2.5 py-1 text-[11px] font-bold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
                 >
                   <RefreshCw
                     className={`h-3 w-3 ${isRefreshingTracker ? 'animate-spin' : ''}`}
                   />
-                  Refresh
+                  {t('common.refresh')}
                 </button>
               </div>
 
@@ -375,16 +379,15 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                     <p className="rounded-xl bg-red-50 px-3 py-2 text-xs font-semibold text-red-600">
                       {referredUsersQuery.error instanceof Error
                         ? referredUsersQuery.error.message
-                        : 'Could not load your referred users.'}
+                        : t('referral.loadReferredFailed')}
                     </p>
                   ) : referredUsers.length === 0 ? (
                     <div className="rounded-xl bg-[var(--color-surface)] px-4 py-5 text-center">
                       <p className="text-xs font-bold text-[var(--color-text)]">
-                        No referred users yet
+                        {t('referral.noReferredTitle')}
                       </p>
                       <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                        Share your referral code or link above. People who sign up with it will
-                        appear here so you can check their progress anytime.
+                        {t('referral.noReferredBody')}
                       </p>
                     </div>
                   ) : (
@@ -406,10 +409,11 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                                   {referredUser.displayName}
                                 </p>
                                 <p className="text-[11px] text-[var(--color-text-muted)]">
-                                  Signed up{' '}
-                                  {new Date(
-                                    referredUser.referredAt ?? referredUser.createdAt,
-                                  ).toLocaleDateString()}
+                                  {t('referral.signedUpDate', {
+                                    date: new Date(
+                                      referredUser.referredAt ?? referredUser.createdAt,
+                                    ).toLocaleDateString(intlLocale),
+                                  })}
                                 </p>
                               </div>
                             </div>
@@ -420,31 +424,33 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                                   : 'bg-[var(--color-cream-soft)] text-[var(--color-text-soft)]'
                               }`}
                             >
-                              {referredUser.isQualified ? 'Qualified ✓' : 'In Progress'}
+                              {referredUser.isQualified
+                                ? t('referral.statusQualified')
+                                : t('referral.statusInProgress')}
                             </span>
                           </div>
 
                           <div className="mt-2 flex flex-wrap gap-1.5">
-                            <ReferredStatusPill ok label="Signed Up" />
+                            <ReferredStatusPill ok label={t('referral.pillSignedUp')} />
                             <ReferredStatusPill
                               ok={referredUser.addedToHomeScreen}
-                              label="Home Screen"
+                              label={t('referral.statHomeScreen')}
                             />
                             <ReferredStatusPill
                               ok={referredUser.notificationsOn}
-                              label="Notifications"
+                              label={t('referral.statNotifications')}
                             />
                             <ReferredStatusPill
                               ok={referredUser.createdPet}
-                              label="Created Pet"
+                              label={t('referral.pillCreatedPet')}
                             />
                             <ReferredStatusPill
                               ok={referredUser.postedPhotoWithCaption}
-                              label="Photo + Caption"
+                              label={t('referral.pillPhotoCaption')}
                             />
                             <ReferredStatusPill
                               ok={referredUser.likedPost}
-                              label="Liked Post"
+                              label={t('referral.pillLikedPost')}
                             />
                           </div>
                         </div>
@@ -462,9 +468,10 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
               <div className="flex items-center gap-2.5 rounded-xl bg-emerald-50 px-3.5 py-2.5 text-xs font-semibold text-emerald-800 dark:bg-emerald-500/15 dark:text-emerald-300">
                 <CheckCircle2 className="h-4 w-4 shrink-0" />
                 <span>
-                  Referred by{' '}
-                  <strong className="font-extrabold">{data.referredBy.displayName}</strong> (
-                  <span className="font-extrabold">{data.referredBy.referralCode}</span>)
+                  {t('referral.referredByBanner', {
+                    name: data.referredBy.displayName,
+                    code: data.referredBy.referralCode,
+                  })}
                 </span>
               </div>
             ) : data?.canApplyReferral ? (
@@ -473,7 +480,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   htmlFor="referral-code-input"
                   className="block text-xs font-bold text-[var(--color-text)]"
                 >
-                  Have a referral code?
+                  {t('referral.haveCodeLabel')}
                 </label>
                 <div className="flex gap-2">
                   <input
@@ -485,7 +492,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                       setInputCode(e.target.value.toUpperCase())
                       if (applyError) setApplyError(null)
                     }}
-                    placeholder="Enter code (e.g. SARAH100)"
+                    placeholder={t('referral.enterCodePlaceholder')}
                     className="petdesk-pill min-w-0 flex-1 border border-[var(--color-border)] bg-white px-4 py-2 text-sm font-semibold uppercase tracking-wide text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
                   />
                   <button
@@ -493,7 +500,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                     disabled={applyMutation.isPending || inputCode.trim().length < 3}
                     className="petdesk-pill motion-press shrink-0 bg-[var(--color-secondary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-secondary-hover)] disabled:opacity-50 cursor-pointer"
                   >
-                    {applyMutation.isPending ? 'Applying...' : 'Apply'}
+                    {applyMutation.isPending ? t('referral.applying') : t('referral.apply')}
                   </button>
                 </div>
                 {applyError && (
@@ -509,7 +516,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
               </form>
             ) : (
               <p className="rounded-xl bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-text-muted)]">
-                Referral codes can only be applied to new accounts within 24 hours of sign-up.
+                {t('referral.windowExpiredNote')}
               </p>
             )}
           </div>

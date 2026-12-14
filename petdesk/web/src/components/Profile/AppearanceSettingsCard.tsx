@@ -1,29 +1,39 @@
 import { Monitor, Moon, Sun, type LucideIcon } from 'lucide-react'
 import { PaletteColorIcon } from '../Icons/PetColorIcons'
 import { useTheme } from '../../contexts/ThemeContext'
+import { useLanguage } from '../../contexts/LanguageContext'
+import { usePreferenceSync } from '../../hooks/usePreferenceSync'
 import type { ThemePreference } from '../../lib/theme'
+import type { TranslationKey } from '../../i18n'
 
 interface ThemeOption {
   value: ThemePreference
-  label: string
+  labelKey: TranslationKey
   icon: LucideIcon
 }
 
 const THEME_OPTIONS: ThemeOption[] = [
-  { value: 'light', label: 'Light', icon: Sun },
-  { value: 'dark', label: 'Dark', icon: Moon },
-  { value: 'system', label: 'System', icon: Monitor },
+  { value: 'light', labelKey: 'settings.appearance.light', icon: Sun },
+  { value: 'dark', labelKey: 'settings.appearance.dark', icon: Moon },
+  { value: 'system', labelKey: 'settings.appearance.system', icon: Monitor },
 ]
 
 export function AppearanceSettingsCard() {
-  const { preference, resolvedTheme, setPreference } = useTheme()
+  const { preference, resolvedTheme } = useTheme()
+  const { t } = useLanguage()
+  const { selectTheme } = usePreferenceSync()
 
   const statusText =
     preference === 'system'
-      ? `Follows your device (${resolvedTheme === 'dark' ? 'Dark' : 'Light'})`
+      ? t('settings.appearance.statusSystem', {
+          theme:
+            resolvedTheme === 'dark'
+              ? t('settings.appearance.dark')
+              : t('settings.appearance.light'),
+        })
       : preference === 'dark'
-        ? 'Cozy dark theme active'
-        : 'Warm light theme active'
+        ? t('settings.appearance.statusDark')
+        : t('settings.appearance.statusLight')
 
   return (
     <section className="petdesk-card mt-4 p-5">
@@ -33,7 +43,7 @@ export function AppearanceSettingsCard() {
         </span>
         <div className="min-w-0">
           <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-            Appearance
+            {t('settings.appearance.title')}
           </h2>
           <p className="text-xs text-[var(--color-text-muted)]">{statusText}</p>
         </div>
@@ -41,7 +51,7 @@ export function AppearanceSettingsCard() {
 
       <div
         role="radiogroup"
-        aria-label="Appearance theme"
+        aria-label={t('settings.appearance.aria')}
         className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-1.5"
       >
         {THEME_OPTIONS.map((option) => {
@@ -53,7 +63,7 @@ export function AppearanceSettingsCard() {
               type="button"
               role="radio"
               aria-checked={isActive}
-              onClick={() => setPreference(option.value)}
+              onClick={() => selectTheme(option.value)}
               className={`motion-press flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition cursor-pointer ${
                 isActive
                   ? 'bg-[var(--color-primary)] text-white shadow-xs'
@@ -64,7 +74,7 @@ export function AppearanceSettingsCard() {
                 key={isActive ? `${option.value}-active` : option.value}
                 className={`h-4 w-4 shrink-0 ${isActive ? 'motion-pop' : ''}`}
               />
-              <span>{option.label}</span>
+              <span>{t(option.labelKey)}</span>
             </button>
           )
         })}

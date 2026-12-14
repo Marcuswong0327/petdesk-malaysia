@@ -5,6 +5,7 @@ import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetCo
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
+import { useLanguage } from '../contexts/LanguageContext'
 import { useToast } from '../contexts/ToastContext'
 import { api } from '../lib/api'
 import {
@@ -19,12 +20,14 @@ import { Avatar } from '../components/Common/Avatar'
 import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
+import { LanguageSettingsCard } from '../components/Profile/LanguageSettingsCard'
 import { MyPetsCard } from '../components/Profile/MyPetsCard'
 import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard'
 import { RewardsEntryCard } from '../components/Profile/RewardsEntryCard'
 
 export function ProfilePage() {
   const { user, signOut } = useAuth()
+  const { t } = useLanguage()
   const queryClient = useQueryClient()
   const { showToast } = useToast()
   const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
@@ -75,7 +78,7 @@ export function ProfilePage() {
       if (ctx?.snapshot) {
         restoreQueryCaches(queryClient, ctx.snapshot)
       }
-      showToast(err instanceof Error ? err.message : 'Could not update profile — reverted.')
+      showToast(err instanceof Error ? err.message : t('profile.updateFailed'))
     },
   })
 
@@ -147,7 +150,7 @@ export function ProfilePage() {
                 className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-white px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
               >
                 <Edit3 className="h-3.5 w-3.5" />
-                Edit
+                {t('profile.edit')}
               </button>
               <button
                 type="button"
@@ -155,7 +158,7 @@ export function ProfilePage() {
                 className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-red-200 bg-red-50 px-3.5 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 cursor-pointer"
               >
                 <LogOut className="h-3.5 w-3.5" />
-                Sign Out
+                {t('profile.signOut')}
               </button>
             </div>
           </div>
@@ -165,19 +168,25 @@ export function ProfilePage() {
               <p className="font-heading text-base font-bold text-[var(--color-primary)]">
                 {user.postsCount}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Posts</p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                {t('profile.stats.posts')}
+              </p>
             </div>
             <div>
               <p className="font-heading text-base font-bold text-[var(--color-accent-dark)]">
                 {user.savedCount ?? 0}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Saved</p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                {t('profile.stats.saved')}
+              </p>
             </div>
             <div>
               <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
                 {user.followersCount}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Followers</p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                {t('profile.stats.followers')}
+              </p>
             </div>
             <Link
               to="/feed?tab=following"
@@ -186,7 +195,9 @@ export function ProfilePage() {
               <p className="font-heading text-base font-bold text-[var(--color-text)]">
                 {user.followingCount}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">Following</p>
+              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                {t('profile.stats.following')}
+              </p>
             </Link>
           </div>
 
@@ -194,7 +205,7 @@ export function ProfilePage() {
             <form onSubmit={handleSaveProfile} className="mt-4 space-y-3 border-t border-[var(--color-divider)] pt-4">
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[var(--color-text-soft)]">
-                  Display Name
+                  {t('profile.displayName')}
                 </label>
                 <input
                   type="text"
@@ -207,14 +218,14 @@ export function ProfilePage() {
               </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[var(--color-text-soft)]">
-                  Bio
+                  {t('profile.bio')}
                 </label>
                 <textarea
                   rows={2}
                   maxLength={240}
                   value={bio}
                   onChange={(e) => setBio(e.target.value)}
-                  placeholder="Tell fellow pet parents about your furry companions..."
+                  placeholder={t('profile.bioPlaceholder')}
                   className="w-full rounded-2xl border border-[var(--color-border)] p-3 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
@@ -224,14 +235,14 @@ export function ProfilePage() {
                   onClick={() => setEditing(false)}
                   className="petdesk-pill px-4 py-2 text-xs font-bold text-[var(--color-text-muted)] cursor-pointer"
                 >
-                  Cancel
+                  {t('common.cancel')}
                 </button>
                 <button
                   type="submit"
                   disabled={updateProfileMutation.isPending}
                   className="petdesk-pill bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white cursor-pointer"
                 >
-                  {updateProfileMutation.isPending ? 'Saving...' : 'Save Changes'}
+                  {updateProfileMutation.isPending ? t('common.saving') : t('common.saveChanges')}
                 </button>
               </div>
             </form>
@@ -251,6 +262,9 @@ export function ProfilePage() {
       {/* Appearance (Light / Dark / System) */}
       {user && <AppearanceSettingsCard />}
 
+      {/* Language (English / 中文 / Bahasa Melayu) */}
+      {user && <LanguageSettingsCard />}
+
       {/* Notification Preferences & Home Screen Setup */}
       {user && <NotificationSettingsCard />}
 
@@ -266,7 +280,7 @@ export function ProfilePage() {
           }`}
         >
           <PostNoteColorIcon className="h-4.5 w-4.5 shrink-0" />
-          My Posts
+          {t('profile.tabs.myPosts')}
         </button>
         <button
           type="button"
@@ -278,7 +292,7 @@ export function ProfilePage() {
           }`}
         >
           <StarCollectionIcon className="h-4.5 w-4.5 shrink-0" />
-          Saved Collections
+          {t('profile.tabs.savedCollections')}
         </button>
       </div>
 
@@ -291,13 +305,13 @@ export function ProfilePage() {
           <PetEmptyStateEmoji kind={activeTab === 'saved' ? 'saved' : 'posts'} className="mb-3 h-14 w-14" />
           <p className="font-heading text-sm font-bold text-[var(--color-text)]">
             {activeTab === 'saved'
-              ? 'No collected posts yet'
-              : 'You have not shared any posts yet'}
+              ? t('profile.empty.savedTitle')
+              : t('profile.empty.postsTitle')}
           </p>
           <p className="mt-1 text-xs text-[var(--color-text-muted)]">
             {activeTab === 'saved'
-              ? 'Tap the Star icon on any helpful community post to save it here.'
-              : 'Head to Community to ask a question or share a pet photo!'}
+              ? t('profile.empty.savedBody')
+              : t('profile.empty.postsBody')}
           </p>
         </div>
       ) : (

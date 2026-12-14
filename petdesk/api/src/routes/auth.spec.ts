@@ -52,6 +52,8 @@ const BASE_USER = {
   followersCount: 0,
   followingCount: 0,
   plan: 'FREE',
+  locale: 'en',
+  theme: 'system',
   referralCode: null,
   referredById: null,
   pointsBalance: 0,
@@ -134,5 +136,45 @@ describe('POST /api/auth/sync pending referral attribution', () => {
     expect(mockTryAutoApplyPendingReferral).toHaveBeenCalledWith('user-1', 'SARAH100')
     expect(body.isNewUser).toBe(true)
     expect(body.referralApplied).toBe(true)
+  })
+
+  it('forwards preferredLocale and preferredTheme to upsertUserFromIdentity for new-user seeding', async () => {
+    mockUpsertUserFromIdentity.mockResolvedValueOnce({
+      user: { ...BASE_USER, locale: 'zh', theme: 'dark' },
+      isNewUser: true,
+    })
+
+    const { body, next } = await invokeSyncHandler({
+      preferredLocale: 'zh',
+      preferredTheme: 'dark',
+    })
+
+    expect(next).not.toHaveBeenCalled()
+    expect(mockUpsertUserFromIdentity).toHaveBeenCalledWith(
+      expect.objectContaining({ firebaseUid: 'fb-1' }),
+      expect.anything(),
+      { locale: 'zh', theme: 'dark' },
+    )
+    expect((body.user as { locale: string; theme: string }).locale).toBe('zh')
+    expect((body.user as { locale: string; theme: string }).theme).toBe('dark')
+  })
+
+  it('ignores invalid preferredLocale / preferredTheme values safely on sync', async () => {
+    mockUpsertUserFromIdentity.mockResolvedValueOnce({
+      user: BASE_USER,
+      isNewUser: false,
+    })
+
+    const { next } = await invokeSyncHandler({
+      preferredLocale: 'fr',
+      preferredTheme: 'neon',
+    })
+
+    expect(next).not.toHaveBeenCalled()
+    expect(mockUpsertUserFromIdentity).toHaveBeenCalledWith(
+      expect.objectContaining({ firebaseUid: 'fb-1' }),
+      expect.anything(),
+      undefined,
+    )
   })
 })
