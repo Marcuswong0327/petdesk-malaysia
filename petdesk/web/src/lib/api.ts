@@ -298,7 +298,12 @@ export type NotificationType =
   | 'NEWS'
 
 export type BroadcastCategory = 'PROMO' | 'GIFT' | 'DEAL' | 'NEWS'
-export type BroadcastAudience = 'TEST_SELF' | 'ALL_OPTED_IN' | 'INACTIVE_3D' | 'INACTIVE_7D'
+export type BroadcastAudience =
+  | 'TEST_SELF'
+  | 'TEST_GROUP'
+  | 'ALL_OPTED_IN'
+  | 'INACTIVE_3D'
+  | 'INACTIVE_7D'
 export type BroadcastLocale = 'en' | 'zh' | 'ms'
 
 export interface BroadcastLocalizedCopy {
@@ -878,19 +883,26 @@ export const api = {
       `/api/admin/broadcasts?${qs.toString()}`,
     )
   },
-  getBroadcastAudiencePreview: (audience: BroadcastAudience) =>
-    requestJson<{
+  getBroadcastAudiencePreview: (audience: BroadcastAudience, testEmails?: readonly string[]) => {
+    const qs = new URLSearchParams({ audience })
+    if (audience === 'TEST_GROUP' && testEmails && testEmails.length > 0) {
+      qs.set('testEmails', testEmails.join(','))
+    }
+    return requestJson<{
       audience: BroadcastAudience
       userCount: number
       pushDeviceCount: number
       localeBreakdown: BroadcastLocaleBreakdown
-    }>(`/api/admin/broadcasts/audience-preview?audience=${encodeURIComponent(audience)}`),
+      unmatchedEmails: string[]
+    }>(`/api/admin/broadcasts/audience-preview?${qs.toString()}`)
+  },
   sendAdminBroadcast: (payload: {
     category: BroadcastCategory
     title: string
     body: string
     translations?: BroadcastTranslations
     testLocale?: BroadcastLocale
+    testEmails?: string[]
     targetUrl: string
     imageUrl?: string | null
     audience: BroadcastAudience

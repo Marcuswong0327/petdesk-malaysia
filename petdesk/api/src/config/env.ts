@@ -20,6 +20,7 @@ const envSchema = z.object({
   R2_BUCKET_NAME: z.string().optional(),
   R2_PUBLIC_BASE_URL: z.string().optional(),
   ADMIN_EMAILS: z.string().optional(),
+  BROADCAST_TEST_EMAILS: z.string().optional(),
   ADMIN_API_KEY: z.string().optional(),
   ENABLE_REMINDER_SCHEDULER: z
     .string()

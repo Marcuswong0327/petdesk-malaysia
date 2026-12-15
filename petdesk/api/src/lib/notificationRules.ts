@@ -24,11 +24,14 @@ export type BroadcastCategory = (typeof BROADCAST_CATEGORIES)[number]
 
 export const BROADCAST_AUDIENCES = [
   'TEST_SELF',
+  'TEST_GROUP',
   'ALL_OPTED_IN',
   'INACTIVE_3D',
   'INACTIVE_7D',
 ] as const
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number]
+
+export const MAX_BROADCAST_TEST_EMAILS = 50
 
 export const BROADCAST_LOCALES = ['en', 'zh', 'ms'] as const
 export type BroadcastLocale = (typeof BROADCAST_LOCALES)[number]
@@ -79,6 +82,31 @@ const INVALID_FCM_ERROR_CODES = new Set([
   'messaging/registration-token-not-registered',
   'messaging/invalid-registration-token',
 ])
+
+export function normalizeEmailList(
+  input: string | readonly string[] | undefined,
+  maxCount = MAX_BROADCAST_TEST_EMAILS,
+): string[] {
+  if (!input) return []
+  const rawTokens = Array.isArray(input)
+    ? input.flatMap((entry) => String(entry).split(/[\s,;]+/))
+    : String(input).split(/[\s,;]+/)
+
+  const seen = new Set<string>()
+  const result: string[] = []
+  for (const token of rawTokens) {
+    const clean = token.trim().toLowerCase()
+    if (!clean || seen.has(clean)) continue
+    seen.add(clean)
+    result.push(clean)
+    if (result.length >= maxCount) break
+  }
+  return result
+}
+
+export function parseBroadcastTestEmails(raw: string | undefined): string[] {
+  return normalizeEmailList(raw, MAX_BROADCAST_TEST_EMAILS)
+}
 
 export function parseAdminEmails(raw: string | undefined): Set<string> {
   if (!raw) return new Set()

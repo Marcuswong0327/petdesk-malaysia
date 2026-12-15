@@ -203,6 +203,56 @@ export const BROADCAST_TEMPLATES: readonly BroadcastTemplate[] = [
   },
 ] as const
 
+export const MAX_BROADCAST_TEST_EMAILS = 50
+
+const SIMPLE_EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+
+export function parseBroadcastEmailInput(
+  rawInput: string,
+  existingEmails: readonly string[] = [],
+  maxCount = MAX_BROADCAST_TEST_EMAILS,
+): {
+  validEmails: string[]
+  invalidTokens: string[]
+  truncatedCount: number
+} {
+  const seen = new Set<string>()
+  const validEmails: string[] = []
+  const invalidTokens: string[] = []
+  let truncatedCount = 0
+
+  for (const existing of existingEmails) {
+    const clean = existing.trim().toLowerCase()
+    if (!clean || seen.has(clean)) continue
+    seen.add(clean)
+    if (validEmails.length < maxCount) {
+      validEmails.push(clean)
+    }
+  }
+
+  const tokens = rawInput
+    .split(/[\s,;]+/)
+    .map((t) => t.trim())
+    .filter(Boolean)
+
+  for (const token of tokens) {
+    const clean = token.toLowerCase()
+    if (!SIMPLE_EMAIL_REGEX.test(clean)) {
+      invalidTokens.push(token)
+      continue
+    }
+    if (seen.has(clean)) continue
+    seen.add(clean)
+    if (validEmails.length >= maxCount) {
+      truncatedCount += 1
+      continue
+    }
+    validEmails.push(clean)
+  }
+
+  return { validEmails, invalidTokens, truncatedCount }
+}
+
 export function getDestinationBadgeForUrl(url: string): string | null {
   const trimmed = url.trim()
   const preset = BROADCAST_DESTINATIONS.find((item) => item.url === trimmed)
