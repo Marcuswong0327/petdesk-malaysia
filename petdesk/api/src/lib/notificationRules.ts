@@ -30,6 +30,48 @@ export const BROADCAST_AUDIENCES = [
 ] as const
 export type BroadcastAudience = (typeof BROADCAST_AUDIENCES)[number]
 
+export const BROADCAST_LOCALES = ['en', 'zh', 'ms'] as const
+export type BroadcastLocale = (typeof BROADCAST_LOCALES)[number]
+
+export interface BroadcastLocalizedCopy {
+  title: string
+  body: string
+}
+
+export type BroadcastTranslations = Partial<Record<'zh' | 'ms', BroadcastLocalizedCopy>>
+
+export function normalizeBroadcastLocale(rawLocale: string | null | undefined): BroadcastLocale {
+  const normalized = rawLocale?.trim().toLowerCase()
+  if (normalized === 'zh') return 'zh'
+  if (normalized === 'ms') return 'ms'
+  return 'en'
+}
+
+export function resolveBroadcastCopyForLocale(
+  fallback: BroadcastLocalizedCopy,
+  translations: BroadcastTranslations | undefined,
+  rawLocale: string | null | undefined,
+): { locale: BroadcastLocale; title: string; body: string } {
+  const locale = normalizeBroadcastLocale(rawLocale)
+  if (locale === 'zh' || locale === 'ms') {
+    const localized = translations?.[locale]
+    const localizedTitle = localized?.title?.trim() ?? ''
+    const localizedBody = localized?.body?.trim() ?? ''
+    if (localizedTitle && localizedBody) {
+      return {
+        locale,
+        title: localizedTitle,
+        body: localizedBody,
+      }
+    }
+  }
+  return {
+    locale: 'en',
+    title: fallback.title.trim(),
+    body: fallback.body.trim(),
+  }
+}
+
 export const PUSH_PLATFORMS = ['web-ios', 'web-android', 'web-desktop', 'web'] as const
 export type PushPlatform = (typeof PUSH_PLATFORMS)[number]
 

@@ -4,6 +4,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import {
   Bell,
   CalendarDays,
+  ChevronRight,
   Gift,
   Images,
   Megaphone,
@@ -24,6 +25,7 @@ import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
 import { NotificationDrawer } from '../Notifications/NotificationDrawer'
 import { PushOnboardingSheet } from '../Notifications/PushOnboardingSheet'
@@ -41,7 +43,8 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { user } = useAuth()
   const { t } = useLanguage()
   const { openSheet, sheetOpen } = useQuickAction()
-  const { unreadCount, openDrawer, foregroundToast, dismissForegroundToast } = useNotifications()
+  const { unreadCount, openDrawer, closeDrawer, foregroundToast, dismissForegroundToast } =
+    useNotifications()
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -394,9 +397,9 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
         </nav>
       )}
 
-      {/* Live foreground FCM toast */}
+      {/* Live foreground FCM pop-out banner (always above drawers/sheets so users can tap immediately) */}
       {foregroundToast && (
-        <div className="motion-dropdown-enter fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-50 mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 shadow-xl sm:left-auto">
+        <div className="motion-dropdown-enter fixed right-3 top-[max(0.75rem,env(safe-area-inset-top))] left-3 z-[60] mx-auto max-w-sm rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 shadow-xl sm:left-auto">
           <div className="flex items-start gap-3">
             <img
               src="/icons/icon-192.png"
@@ -406,19 +409,23 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <button
               type="button"
               onClick={() => {
-                const target = foregroundToast.url || '/feed'
+                const resolved = normalizeNotificationTargetUrl(foregroundToast.url)
                 dismissForegroundToast()
-                if (/^https:\/\//i.test(target)) {
-                  window.open(target, '_blank', 'noopener,noreferrer')
+                closeDrawer()
+                if (resolved.externalUrl) {
+                  window.open(resolved.externalUrl, '_blank', 'noopener,noreferrer')
                 } else {
-                  navigate(target)
+                  navigate(resolved.internalPath ?? '/feed')
                 }
               }}
-              className="min-w-0 flex-1 text-left cursor-pointer"
+              className="motion-press min-w-0 flex-1 text-left cursor-pointer"
             >
-              <p className="text-xs font-extrabold text-[var(--color-text)]">
-                {foregroundToast.title}
-              </p>
+              <div className="flex items-center gap-1">
+                <p className="truncate text-xs font-extrabold text-[var(--color-text)]">
+                  {foregroundToast.title}
+                </p>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0 text-[var(--color-primary)]" />
+              </div>
               {foregroundToast.body && (
                 <p className="mt-0.5 line-clamp-2 text-xs text-[var(--color-text-soft)]">
                   {foregroundToast.body}

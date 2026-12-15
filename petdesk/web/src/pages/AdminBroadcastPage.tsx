@@ -4,8 +4,11 @@ import { Navigate } from 'react-router-dom'
 import {
   BellRing,
   CalendarClock,
+  Check,
   CheckCircle2,
+  Clock,
   Gift,
+  Globe,
   Loader2,
   Megaphone,
   Send,
@@ -13,6 +16,7 @@ import {
   Sparkles,
   Tag,
   Users,
+  Wand2,
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
@@ -20,7 +24,16 @@ import {
   api,
   type BroadcastAudience,
   type BroadcastCategory,
+  type BroadcastLocale,
+  type BroadcastTranslations,
 } from '../lib/api'
+import {
+  BROADCAST_DESTINATIONS,
+  BROADCAST_TEMPLATES,
+  getDestinationBadgeForUrl,
+  type BroadcastTemplate,
+  type BroadcastTemplatePhase,
+} from '../lib/broadcastTemplates'
 import { formatRelativeTime } from '../lib/time'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
 import { AppShell } from '../components/Layout/AppShell'
@@ -30,10 +43,10 @@ const CATEGORIES: Array<{
   label: string
   hint: string
 }> = [
+  { value: 'NEWS', label: 'News & Habit', hint: 'Care nudges, tips & community' },
+  { value: 'GIFT', label: 'Free Gift', hint: 'Rewards, giveaways & samples' },
   { value: 'PROMO', label: 'Promotion', hint: 'Sales, codes & launches' },
-  { value: 'GIFT', label: 'Free Gift', hint: 'Giveaways & sample packs' },
   { value: 'DEAL', label: 'Partner Deal', hint: 'Vet, groomer & food offers' },
-  { value: 'NEWS', label: 'News', hint: 'Community updates & tips' },
 ]
 
 const AUDIENCES: Array<{
@@ -63,17 +76,31 @@ const AUDIENCES: Array<{
   },
 ]
 
+const LOCALE_TABS: Array<{ value: BroadcastLocale; label: string; short: string }> = [
+  { value: 'en', label: 'English (Default)', short: 'EN' },
+  { value: 'zh', label: '中文', short: '中文' },
+  { value: 'ms', label: 'Bahasa Melayu', short: 'BM' },
+]
+
+type LocalizedDraft = Record<BroadcastLocale, { title: string; body: string }>
+
+const EMPTY_DRAFT: LocalizedDraft = {
+  en: { title: '', body: '' },
+  zh: { title: '', body: '' },
+  ms: { title: '', body: '' },
+}
+
 function categoryBadgeStyle(category: BroadcastCategory): string {
   switch (category) {
     case 'GIFT':
-      return 'bg-pink-100 text-pink-700'
+      return 'bg-pink-100 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300'
     case 'DEAL':
-      return 'bg-teal-100 text-[var(--color-secondary-hover)]'
+      return 'bg-teal-100 text-[var(--color-secondary-hover)] dark:bg-teal-500/20 dark:text-teal-300'
     case 'PROMO':
-      return 'bg-amber-100 text-[var(--color-accent-dark)]'
+      return 'bg-amber-100 text-[var(--color-accent-dark)] dark:bg-amber-500/20 dark:text-amber-300'
     case 'NEWS':
     default:
-      return 'bg-orange-100 text-[var(--color-primary)]'
+      return 'bg-orange-100 text-[var(--color-primary)] dark:bg-orange-500/20 dark:text-orange-300'
   }
 }
 
@@ -81,10 +108,12 @@ export function AdminBroadcastPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
-  const [category, setCategory] = useState<BroadcastCategory>('PROMO')
-  const [title, setTitle] = useState('')
-  const [body, setBody] = useState('')
-  const [targetUrl, setTargetUrl] = useState('/feed')
+  const [templatePhase, setTemplatePhase] = useState<BroadcastTemplatePhase>('habit')
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
+  const [activeLocale, setActiveLocale] = useState<BroadcastLocale>('en')
+  const [category, setCategory] = useState<BroadcastCategory>('NEWS')
+  const [draft, setDraft] = useState<LocalizedDraft>(EMPTY_DRAFT)
+  const [targetUrl, setTargetUrl] = useState('/calendar?action=quick-log')
   const [imageUrl, setImageUrl] = useState('')
   const [audience, setAudience] = useState<BroadcastAudience>('TEST_SELF')
   const [confirmOpen, setConfirmOpen] = useState(false)
@@ -104,25 +133,48 @@ export function AdminBroadcastPage() {
     enabled: Boolean(user?.isAdmin),
   })
 
+  const buildTranslationsPayload = (): BroadcastTranslations | undefined => {
+    const translations: BroadcastTranslations = {}
+    const zhTitle = draft.zh.title.trim()
+    const zhBody = draft.zh.body.trim()
+    if (zhTitle && zhBody) {
+      translations.zh = { title: zhTitle, body: zhBody }
+    }
+    const msTitle = draft.ms.title.trim()
+    const msBody = draft.ms.body.trim()
+    if (msTitle && msBody) {
+      translations.ms = { title: msTitle, body: msBody }
+    }
+    return Object.keys(translations).length > 0 ? translations : undefined
+  }
+
   const sendMutation = useMutation({
-    mutationFn: () =>
-      api.sendAdminBroadcast({
+    mutationFn: () => {
+      const translations = buildTranslationsPayload()
+      return api.sendAdminBroadcast({
         category,
-        title: title.trim(),
-        body: body.trim(),
+        title: draft.en.title.trim(),
+        body: draft.en.body.trim(),
+        ...(translations ? { translations } : {}),
+        ...(audience === 'TEST_SELF' ? { testLocale: activeLocale } : {}),
         targetUrl: targetUrl.trim() || '/feed',
         imageUrl: imageUrl.trim() ? imageUrl.trim() : null,
         audience,
-      }),
+      })
+    },
     onSuccess: async (res) => {
       setConfirmOpen(false)
       setErrorBanner(null)
+      const localeNote =
+        audience === 'TEST_SELF'
+          ? ` [${LOCALE_TABS.find((t) => t.value === activeLocale)?.short ?? 'EN'} preview]`
+          : ''
       setSuccessBanner(
-        `Sent "${res.campaign.title}" to ${res.campaign.recipientCount} pet parent(s) (${res.campaign.pushSentCount}/${res.campaign.pushAttemptedCount} phone pushes delivered).`,
+        `Sent "${res.campaign.title}"${localeNote} to ${res.campaign.recipientCount} pet parent(s) (${res.campaign.pushSentCount}/${res.campaign.pushAttemptedCount} phone pushes delivered).`,
       )
       if (audience !== 'TEST_SELF') {
-        setTitle('')
-        setBody('')
+        setDraft(EMPTY_DRAFT)
+        setSelectedTemplateId(null)
         setImageUrl('')
       }
       await Promise.all([
@@ -154,10 +206,61 @@ export function AdminBroadcastPage() {
     return <Navigate to="/feed" replace />
   }
 
+  const applyTemplate = (tpl: BroadcastTemplate) => {
+    setSelectedTemplateId(tpl.id)
+    setCategory(tpl.category)
+    setTargetUrl(tpl.targetUrl)
+    setDraft({
+      en: { ...tpl.copy.en },
+      zh: { ...tpl.copy.zh },
+      ms: { ...tpl.copy.ms },
+    })
+    setErrorBanner(null)
+    setSuccessBanner(null)
+  }
+
+  const updateCurrentLocaleField = (field: 'title' | 'body', value: string) => {
+    setDraft((prev) => ({
+      ...prev,
+      [activeLocale]: {
+        ...prev[activeLocale],
+        [field]: value,
+      },
+    }))
+  }
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setSuccessBanner(null)
     setErrorBanner(null)
+
+    const enTitle = draft.en.title.trim()
+    const enBody = draft.en.body.trim()
+    if (enTitle.length < 2 || enBody.length < 2) {
+      setActiveLocale('en')
+      setErrorBanner('Please enter an English Push Title and Message Body (used as the default fallback).')
+      return
+    }
+
+    for (const loc of ['zh', 'ms'] as const) {
+      const t = draft[loc].title.trim()
+      const b = draft[loc].body.trim()
+      if ((t && !b) || (!t && b)) {
+        setActiveLocale(loc)
+        setErrorBanner(
+          `Please complete both title and body for ${loc === 'zh' ? '中文' : 'Bahasa Melayu'} — or leave both blank to fall back to English.`,
+        )
+        return
+      }
+      if (t && (t.length < 2 || b.length < 2)) {
+        setActiveLocale(loc)
+        setErrorBanner(
+          `${loc === 'zh' ? '中文' : 'Bahasa Melayu'} title and body must each be at least 2 characters.`,
+        )
+        return
+      }
+    }
+
     if (audience === 'TEST_SELF') {
       sendMutation.mutate()
     } else {
@@ -165,10 +268,22 @@ export function AdminBroadcastPage() {
     }
   }
 
-  const previewTitle = title.trim() || 'Free Pet Treat Box This Weekend!'
-  const previewBody =
-    body.trim() ||
-    'Tap to claim your complimentary salmon chew sample pack exclusively for PetDesk Malaysia parents.'
+  const visibleTemplates = BROADCAST_TEMPLATES.filter((t) => t.phase === templatePhase)
+  const currentDraft = draft[activeLocale]
+  const zhReady = Boolean(draft.zh.title.trim() && draft.zh.body.trim())
+  const msReady = Boolean(draft.ms.title.trim() && draft.ms.body.trim())
+  const enReady = Boolean(draft.en.title.trim() && draft.en.body.trim())
+
+  const previewFallbackTitle =
+    draft.en.title.trim() || 'Did your furbaby eat yet? 🐾'
+  const previewFallbackBody =
+    draft.en.body.trim() ||
+    'Tap to log today’s meal or walk in 5 seconds and earn +5 pts toward free pet treats!'
+  const previewTitle = currentDraft.title.trim() || previewFallbackTitle
+  const previewBody = currentDraft.body.trim() || previewFallbackBody
+  const activeLocaleLabel =
+    LOCALE_TABS.find((tab) => tab.value === activeLocale)?.short ?? 'EN'
+  const activeDestinationBadge = getDestinationBadgeForUrl(targetUrl)
 
   return (
     <AppShell>
@@ -183,7 +298,7 @@ export function AdminBroadcastPage() {
               Broadcast Studio
             </h1>
             <p className="text-xs font-medium text-[var(--color-text-muted)]">
-              Send manual phone push &amp; in-app announcements for promos, gifts, deals &amp; news
+              Send localized EN / 中文 / BM phone pushes with 1-tap deep links into Quick Logs &amp; Reminders
             </p>
           </div>
         </div>
@@ -192,7 +307,7 @@ export function AdminBroadcastPage() {
           type="button"
           disabled={reminderDispatchMutation.isPending}
           onClick={() => reminderDispatchMutation.mutate()}
-          className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-white px-3.5 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
+          className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
         >
           {reminderDispatchMutation.isPending ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" />
@@ -204,29 +319,139 @@ export function AdminBroadcastPage() {
       </header>
 
       {successBanner && (
-        <div className="mb-4 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-800">
+        <div className="mb-4 flex items-start gap-2 rounded-2xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs font-semibold text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300">
           <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
           <span>{successBanner}</span>
         </div>
       )}
 
       {errorBanner && (
-        <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-700">
+        <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 p-3.5 text-xs font-semibold text-red-700 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300">
           {errorBanner}
         </div>
       )}
 
-      {/* Live Phone Lock-Screen Preview */}
-      <section className="petdesk-card mb-4 overflow-hidden bg-gradient-to-br from-[#3B2F2F] via-[#4C3B36] to-[#2B2120] p-4 text-white">
-        <div className="mb-2.5 flex items-center justify-between text-[11px] font-semibold text-white/75">
-          <span className="inline-flex items-center gap-1.5">
-            <Smartphone className="h-3.5 w-3.5" />
-            Live Lock-Screen Push Preview
-          </span>
-          <span>Now</span>
+      {/* 1-Click Retention Templates (Phase 1 Habit/Rewards -> Phase 2 Community) */}
+      <section className="petdesk-card mb-4 p-4 sm:p-5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2">
+            <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+              <Wand2 className="h-4 w-4" />
+            </span>
+            <div>
+              <h2 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
+                1-Click Growth Templates (EN · 中文 · BM)
+              </h2>
+              <p className="text-[11px] text-[var(--color-text-muted)]">
+                Tap a card to pre-fill all 3 languages + the right 88% sheet deep link
+              </p>
+            </div>
+          </div>
+
+          <div
+            role="tablist"
+            aria-label="Template phase"
+            className="flex rounded-full bg-[var(--color-cream-soft)] p-0.5"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={templatePhase === 'habit'}
+              onClick={() => setTemplatePhase('habit')}
+              className={`motion-press rounded-full px-3 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
+                templatePhase === 'habit'
+                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
+                  : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
+              }`}
+            >
+              Phase 1: Habit &amp; Rewards
+            </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={templatePhase === 'community'}
+              onClick={() => setTemplatePhase('community')}
+              className={`motion-press rounded-full px-3 py-1.5 text-[11px] font-extrabold transition cursor-pointer ${
+                templatePhase === 'community'
+                  ? 'bg-[var(--color-primary)] text-white shadow-xs'
+                  : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
+              }`}
+            >
+              Phase 2: Community
+            </button>
+          </div>
         </div>
 
-        <div className="rounded-2xl bg-white/95 p-3.5 text-[var(--color-text)] shadow-lg backdrop-blur">
+        <div className="mt-3 grid gap-2.5 sm:grid-cols-2">
+          {visibleTemplates.map((tpl) => {
+            const isSelected = selectedTemplateId === tpl.id
+            const destBadge = getDestinationBadgeForUrl(tpl.targetUrl)
+            return (
+              <button
+                key={tpl.id}
+                type="button"
+                onClick={() => applyTemplate(tpl)}
+                className={`motion-press flex flex-col justify-between rounded-2xl border-2 p-3 text-left transition cursor-pointer ${
+                  isSelected
+                    ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
+                    : 'border-[var(--color-divider)] bg-[var(--color-bg)] hover:border-[var(--color-border)]'
+                }`}
+              >
+                <div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                      <Clock className="h-3 w-3" />
+                      {tpl.recommendedTimeMyt}
+                    </span>
+                    {destBadge && (
+                      <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-extrabold text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">
+                        {destBadge}
+                      </span>
+                    )}
+                  </div>
+                  <p className="mt-2 text-xs font-extrabold text-[var(--color-text)]">
+                    {tpl.copy.en.title}
+                  </p>
+                  <p className="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[var(--color-text-soft)]">
+                    {tpl.copy.en.body}
+                  </p>
+                </div>
+                <p className="mt-2 text-[10px] font-bold text-[var(--color-primary)]">
+                  {isSelected ? 'Loaded in composer ✓' : 'Use template (EN + 中文 + BM) →'}
+                </p>
+              </button>
+            )
+          })}
+        </div>
+      </section>
+
+      {/* Live Phone Lock-Screen & Pop-Out Preview */}
+      <section className="petdesk-card mb-4 overflow-hidden bg-gradient-to-br from-[#3B2F2F] via-[#4C3B36] to-[#2B2120] p-4 text-white">
+        <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] font-semibold text-white/80">
+          <span className="inline-flex items-center gap-1.5">
+            <Smartphone className="h-3.5 w-3.5" />
+            Live Phone Push Preview ({activeLocaleLabel})
+          </span>
+          <div className="flex items-center gap-1 rounded-full bg-black/25 p-0.5">
+            {LOCALE_TABS.map((tab) => {
+              const active = activeLocale === tab.value
+              return (
+                <button
+                  key={tab.value}
+                  type="button"
+                  onClick={() => setActiveLocale(tab.value)}
+                  className={`motion-press rounded-full px-2.5 py-0.5 text-[10px] font-extrabold transition cursor-pointer ${
+                    active ? 'bg-[#ffffff] text-[#2B2120]' : 'text-white/75 hover:text-white'
+                  }`}
+                >
+                  {tab.short}
+                </button>
+              )
+            })}
+          </div>
+        </div>
+
+        <div className="rounded-2xl bg-[#ffffff]/95 p-3.5 text-[#2B2120] shadow-lg backdrop-blur">
           <div className="flex items-start gap-3">
             <img
               src="/icons/icon-192.png"
@@ -235,17 +460,22 @@ export function AdminBroadcastPage() {
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--color-primary)]">
+                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#F26B21]">
                   PetDesk · {category}
                 </p>
-                <span className="text-[10px] font-medium text-[var(--color-text-muted)]">now</span>
+                <span className="text-[10px] font-medium text-[#7A6A63]">now</span>
               </div>
-              <p className="mt-0.5 text-sm font-extrabold leading-snug text-[var(--color-text)]">
+              <p className="mt-0.5 text-sm font-extrabold leading-snug text-[#2B2120]">
                 {previewTitle}
               </p>
-              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[var(--color-text-soft)]">
+              <p className="mt-0.5 line-clamp-2 text-xs leading-relaxed text-[#5C4D46]">
                 {previewBody}
               </p>
+              {activeDestinationBadge && (
+                <p className="mt-1.5 text-[10px] font-bold text-[#0F766E]">
+                  Tap opens → {activeDestinationBadge} ({targetUrl})
+                </p>
+              )}
               {imageUrl.trim().startsWith('https://') && (
                 <img
                   src={imageUrl.trim()}
@@ -273,12 +503,12 @@ export function AdminBroadcastPage() {
                 className={`motion-press rounded-2xl border-2 px-3 py-2.5 text-left transition cursor-pointer ${
                   category === item.value
                     ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)]'
-                    : 'border-[var(--color-divider)] bg-white hover:border-[var(--color-border)]'
+                    : 'border-[var(--color-divider)] bg-[var(--color-surface)] hover:border-[var(--color-border)]'
                 }`}
               >
                 <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--color-text)]">
                   {item.value === 'GIFT' ? (
-                    <Gift className="h-3.5 w-3.5 text-pink-600" />
+                    <Gift className="h-3.5 w-3.5 text-pink-600 dark:text-pink-400" />
                   ) : item.value === 'DEAL' || item.value === 'PROMO' ? (
                     <Tag className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                   ) : (
@@ -292,67 +522,149 @@ export function AdminBroadcastPage() {
           </div>
         </div>
 
-        <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs font-bold text-[var(--color-text-soft)]">
-              Push Title
-            </label>
-            <span className="text-[11px] text-[var(--color-text-muted)]">{title.length}/80</span>
+        {/* Multi-Language Editor Switcher */}
+        <div className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5 text-xs font-extrabold text-[var(--color-text)]">
+              <Globe className="h-4 w-4 text-[var(--color-primary)]" />
+              Message Language
+            </div>
+            <div className="flex flex-wrap gap-1.5">
+              {LOCALE_TABS.map((tab) => {
+                const isSelected = activeLocale === tab.value
+                const isComplete =
+                  tab.value === 'en' ? enReady : tab.value === 'zh' ? zhReady : msReady
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    onClick={() => setActiveLocale(tab.value)}
+                    className={`motion-press inline-flex items-center gap-1 rounded-full border px-3 py-1 text-xs font-bold transition cursor-pointer ${
+                      isSelected
+                        ? 'border-[var(--color-primary)] bg-[var(--color-primary)] text-white'
+                        : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)] hover:border-[var(--color-primary)]'
+                    }`}
+                  >
+                    <span>{tab.label}</span>
+                    {isComplete && <Check className="h-3 w-3" />}
+                  </button>
+                )
+              })}
+            </div>
           </div>
-          <input
-            type="text"
-            required
-            maxLength={80}
-            value={title}
-            onChange={(e) => setTitle(e.target.value)}
-            placeholder="e.g., Free Pet Treat Box This Weekend!"
-            className="petdesk-pill w-full border border-[var(--color-border)] bg-white px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-          />
+
+          <div className="space-y-3">
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-[var(--color-text-soft)]">
+                  Push Title ({activeLocaleLabel})
+                  {activeLocale !== 'en' && (
+                    <span className="ml-1 font-normal text-[var(--color-text-muted)]">
+                      — optional, falls back to English if blank
+                    </span>
+                  )}
+                </label>
+                <span className="text-[11px] text-[var(--color-text-muted)]">
+                  {currentDraft.title.length}/80
+                </span>
+              </div>
+              <input
+                type="text"
+                required={activeLocale === 'en'}
+                maxLength={80}
+                value={currentDraft.title}
+                onChange={(e) => updateCurrentLocaleField('title', e.target.value)}
+                placeholder={
+                  activeLocale === 'en'
+                    ? 'e.g., Did your furbaby eat yet? 🐾'
+                    : activeLocale === 'zh'
+                      ? '例如：今天给毛孩打卡了吗？🐾'
+                      : 'cth: Dah beri si bulus makan? 🐾'
+                }
+                className="petdesk-pill w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <div className="mb-1 flex items-center justify-between">
+                <label className="text-xs font-bold text-[var(--color-text-soft)]">
+                  Message Body ({activeLocaleLabel})
+                </label>
+                <span className="text-[11px] text-[var(--color-text-muted)]">
+                  {currentDraft.body.length}/240
+                </span>
+              </div>
+              <textarea
+                required={activeLocale === 'en'}
+                rows={3}
+                maxLength={240}
+                value={currentDraft.body}
+                onChange={(e) => updateCurrentLocaleField('body', e.target.value)}
+                placeholder={
+                  activeLocale === 'en'
+                    ? 'Write a short, warm message that makes pet parents tap...'
+                    : activeLocale === 'zh'
+                      ? '输入简短亲切的中文推送内容（留空则自动发送英文版）...'
+                      : 'Tulis mesej ringkas dalam Bahasa Melayu (kosongkan untuk guna Bahasa Inggeris)...'
+                }
+                className="w-full rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface)] p-3.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              />
+            </div>
+          </div>
         </div>
 
+        {/* Tap Destination Quick Picker + Custom URL */}
         <div>
-          <div className="mb-1 flex items-center justify-between">
-            <label className="text-xs font-bold text-[var(--color-text-soft)]">
-              Message Body
-            </label>
-            <span className="text-[11px] text-[var(--color-text-muted)]">{body.length}/240</span>
+          <label className="mb-2 block text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-soft)]">
+            Where Tapping the Notification Opens
+          </label>
+          <div className="mb-2.5 flex flex-wrap gap-1.5">
+            {BROADCAST_DESTINATIONS.map((dest) => {
+              const isSelected = targetUrl.trim() === dest.url
+              return (
+                <button
+                  key={dest.id}
+                  type="button"
+                  title={dest.hint}
+                  onClick={() => setTargetUrl(dest.url)}
+                  className={`motion-press rounded-full border px-3 py-1.5 text-xs font-bold transition cursor-pointer ${
+                    isSelected
+                      ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                      : 'border-[var(--color-divider)] bg-[var(--color-surface)] text-[var(--color-text-soft)] hover:border-[var(--color-border)] hover:text-[var(--color-text)]'
+                  }`}
+                >
+                  {dest.label}
+                </button>
+              )
+            })}
           </div>
-          <textarea
-            required
-            rows={3}
-            maxLength={240}
-            value={body}
-            onChange={(e) => setBody(e.target.value)}
-            placeholder="Write a short, exciting message that makes pet parents tap..."
-            className="w-full rounded-2xl border border-[var(--color-border)] bg-white p-3.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-          />
-        </div>
 
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[var(--color-text-soft)]">
-              Tap Destination URL
-            </label>
-            <input
-              type="text"
-              required
-              value={targetUrl}
-              onChange={(e) => setTargetUrl(e.target.value)}
-              placeholder="/feed or https://..."
-              className="petdesk-pill w-full border border-[var(--color-border)] bg-white px-4 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-bold text-[var(--color-text-soft)]">
-              Banner Image URL (optional, https://)
-            </label>
-            <input
-              type="url"
-              value={imageUrl}
-              onChange={(e) => setImageUrl(e.target.value)}
-              placeholder="https://media.your-domain.com/promo.jpg"
-              className="petdesk-pill w-full border border-[var(--color-border)] bg-white px-4 py-2 text-sm focus:border-[var(--color-primary)] focus:outline-none"
-            />
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[var(--color-text-soft)]">
+                Tap Destination URL
+              </label>
+              <input
+                type="text"
+                required
+                value={targetUrl}
+                onChange={(e) => setTargetUrl(e.target.value)}
+                placeholder="/calendar?action=quick-log or https://..."
+                className="petdesk-pill w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              />
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-bold text-[var(--color-text-soft)]">
+                Banner Image URL (optional, https://)
+              </label>
+              <input
+                type="url"
+                value={imageUrl}
+                onChange={(e) => setImageUrl(e.target.value)}
+                placeholder="https://media.your-domain.com/promo.jpg"
+                className="petdesk-pill w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+              />
+            </div>
           </div>
         </div>
 
@@ -369,8 +681,8 @@ export function AdminBroadcastPage() {
                 onClick={() => setAudience(item.value)}
                 className={`motion-press rounded-2xl border-2 p-3 text-left transition cursor-pointer ${
                   audience === item.value
-                    ? 'border-[var(--color-secondary)] bg-teal-50/60'
-                    : 'border-[var(--color-divider)] bg-white hover:border-[var(--color-border)]'
+                    ? 'border-[var(--color-secondary)] bg-teal-50/60 dark:bg-teal-500/15'
+                    : 'border-[var(--color-divider)] bg-[var(--color-surface)] hover:border-[var(--color-border)]'
                 }`}
               >
                 <p className="text-xs font-extrabold text-[var(--color-text)]">{item.label}</p>
@@ -381,7 +693,7 @@ export function AdminBroadcastPage() {
             ))}
           </div>
 
-          <div className="mt-3 flex items-center justify-between rounded-2xl bg-[var(--color-cream-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)]">
+          <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--color-cream-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)]">
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-4 w-4 text-[var(--color-primary)]" />
               Estimated Reach
@@ -389,10 +701,19 @@ export function AdminBroadcastPage() {
             {previewQuery.isLoading ? (
               <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
             ) : (
-              <span>
-                <strong>{previewQuery.data?.userCount ?? 0}</strong> pet parent(s) ·{' '}
-                <strong>{previewQuery.data?.pushDeviceCount ?? 0}</strong> registered phone(s)
-              </span>
+              <div className="flex flex-wrap items-center gap-2 text-right">
+                <span>
+                  <strong>{previewQuery.data?.userCount ?? 0}</strong> pet parent(s) ·{' '}
+                  <strong>{previewQuery.data?.pushDeviceCount ?? 0}</strong> registered phone(s)
+                </span>
+                {previewQuery.data?.localeBreakdown && (
+                  <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-text-soft)]">
+                    EN: {previewQuery.data.localeBreakdown.en} · 中文:{' '}
+                    {previewQuery.data.localeBreakdown.zh} · BM:{' '}
+                    {previewQuery.data.localeBreakdown.ms}
+                  </span>
+                )}
+              </div>
             )}
           </div>
         </div>
@@ -408,7 +729,9 @@ export function AdminBroadcastPage() {
             ) : (
               <Send className="h-4 w-4" />
             )}
-            {audience === 'TEST_SELF' ? 'Send Test to Myself' : 'Review & Send Broadcast'}
+            {audience === 'TEST_SELF'
+              ? `Send Test to Myself (${activeLocaleLabel})`
+              : 'Review & Send Broadcast'}
           </button>
         </div>
       </form>
@@ -421,7 +744,7 @@ export function AdminBroadcastPage() {
             aria-modal="true"
             className="motion-backdrop-enter fixed inset-0 z-50 flex items-center justify-center overscroll-contain bg-black/50 px-4 pt-[max(1rem,env(safe-area-inset-top))] pb-[max(1rem,env(safe-area-inset-bottom))] backdrop-blur-[2px]"
           >
-            <div className="motion-modal-enter max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-[24px] bg-white p-5 shadow-2xl">
+            <div className="motion-modal-enter max-h-full w-full max-w-sm overflow-y-auto overscroll-contain rounded-[24px] bg-[var(--color-surface)] p-5 shadow-2xl">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
                   <BellRing className="h-5 w-5" />
@@ -435,10 +758,36 @@ export function AdminBroadcastPage() {
                   </p>
                 </div>
               </div>
-              <p className="mt-3 rounded-xl bg-[var(--color-bg)] p-3 text-xs text-[var(--color-text-soft)]">
-                <strong className="block text-[var(--color-text)]">{title}</strong>
-                {body}
-              </p>
+              <div className="mt-3 space-y-2 rounded-xl bg-[var(--color-bg)] p-3 text-xs text-[var(--color-text-soft)]">
+                <div>
+                  <span className="text-[10px] font-extrabold uppercase text-[var(--color-primary)]">
+                    EN (Default)
+                  </span>
+                  <strong className="block text-[var(--color-text)]">{draft.en.title}</strong>
+                  {draft.en.body}
+                </div>
+                {zhReady && (
+                  <div className="border-t border-[var(--color-divider)] pt-2">
+                    <span className="text-[10px] font-extrabold uppercase text-[var(--color-primary)]">
+                      中文
+                    </span>
+                    <strong className="block text-[var(--color-text)]">{draft.zh.title}</strong>
+                    {draft.zh.body}
+                  </div>
+                )}
+                {msReady && (
+                  <div className="border-t border-[var(--color-divider)] pt-2">
+                    <span className="text-[10px] font-extrabold uppercase text-[var(--color-primary)]">
+                      Bahasa Melayu
+                    </span>
+                    <strong className="block text-[var(--color-text)]">{draft.ms.title}</strong>
+                    {draft.ms.body}
+                  </div>
+                )}
+                <p className="border-t border-[var(--color-divider)] pt-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                  Destination: <span className="text-[var(--color-text)]">{targetUrl}</span>
+                </p>
+              </div>
               <div className="mt-4 flex justify-end gap-2">
                 <button
                   type="button"
@@ -459,7 +808,7 @@ export function AdminBroadcastPage() {
               </div>
             </div>
           </div>,
-          document.body
+          document.body,
         )}
 
       {/* Past Broadcast History */}
@@ -473,39 +822,47 @@ export function AdminBroadcastPage() {
           </div>
         ) : (historyQuery.data?.items.length ?? 0) === 0 ? (
           <p className="mt-3 text-xs text-[var(--color-text-muted)]">
-            No manual broadcasts sent yet. Try sending a &ldquo;Test on Myself First&rdquo; announcement above!
+            No manual broadcasts sent yet. Pick a template above and try &ldquo;Test on Myself First&rdquo;!
           </p>
         ) : (
           <div className="mt-3 space-y-2.5">
-            {historyQuery.data?.items.map((item) => (
-              <div
-                key={item.id}
-                className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5"
-              >
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-2">
-                    <span
-                      className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${categoryBadgeStyle(item.category)}`}
-                    >
-                      {item.category}
-                    </span>
-                    <span className="rounded-full bg-white px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
-                      {item.audience}
+            {historyQuery.data?.items.map((item) => {
+              const destBadge = getDestinationBadgeForUrl(item.targetUrl)
+              return (
+                <div
+                  key={item.id}
+                  className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-bg)] p-3.5"
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${categoryBadgeStyle(item.category)}`}
+                      >
+                        {item.category}
+                      </span>
+                      <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+                        {item.audience}
+                      </span>
+                      {destBadge && (
+                        <span className="rounded-full bg-teal-100 px-2 py-0.5 text-[10px] font-bold text-teal-800 dark:bg-teal-500/20 dark:text-teal-300">
+                          {destBadge}
+                        </span>
+                      )}
+                    </div>
+                    <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
+                      {formatRelativeTime(item.createdAt)}
                     </span>
                   </div>
-                  <span className="text-[11px] font-medium text-[var(--color-text-muted)]">
-                    {formatRelativeTime(item.createdAt)}
-                  </span>
+                  <p className="mt-1.5 text-sm font-bold text-[var(--color-text)]">{item.title}</p>
+                  <p className="mt-0.5 text-xs text-[var(--color-text-soft)]">{item.body}</p>
+                  <p className="mt-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                    In-App: {item.recipientCount} · Phone Push: {item.pushSentCount}/
+                    {item.pushAttemptedCount} delivered
+                    {item.pushFailedCount > 0 ? ` (${item.pushFailedCount} failed)` : ''}
+                  </p>
                 </div>
-                <p className="mt-1.5 text-sm font-bold text-[var(--color-text)]">{item.title}</p>
-                <p className="mt-0.5 text-xs text-[var(--color-text-soft)]">{item.body}</p>
-                <p className="mt-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                  In-App: {item.recipientCount} · Phone Push: {item.pushSentCount}/
-                  {item.pushAttemptedCount} delivered
-                  {item.pushFailedCount > 0 ? ` (${item.pushFailedCount} failed)` : ''}
-                </p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>

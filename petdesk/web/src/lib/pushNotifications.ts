@@ -221,7 +221,7 @@ export async function subscribeForegroundPush(
     return onMessage(messaging, (payload: MessagePayload) => {
       const title = payload.notification?.title || payload.data?.title || 'PetDesk'
       const body = payload.notification?.body || payload.data?.body || ''
-      const url = payload.data?.url || '/feed'
+      const url = payload.data?.url || payload.fcmOptions?.link || '/feed'
       const type = payload.data?.type || 'NEWS'
       onReceive({ title, body, url, type })
     })

@@ -2,6 +2,7 @@ import {
   createContext,
   useContext,
   useEffect,
+  useRef,
   useState,
   type ReactNode,
 } from 'react'
@@ -9,6 +10,7 @@ import { useNavigate } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from './AuthContext'
 import { api } from '../lib/api'
+import { normalizeNotificationTargetUrl } from '../lib/quickActionDeepLink'
 import {
   enableWebPushNotifications,
   getBrowserNotificationPermission,
@@ -81,6 +83,8 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
   const [isEnablingPush, setIsEnablingPush] = useState(false)
   const [lastPushFeedback, setLastPushFeedback] = useState<EnableWebPushResult | null>(null)
   const [foregroundToast, setForegroundToast] = useState<ForegroundPushMessage | null>(null)
+  const lastForegroundSigRef = useRef<{ sig: string; at: number } | null>(null)
+  const handledNavIdsRef = useRef<Set<string>>(new Set())
 
   const pushEnvironment = probeCurrentBrowserEnvironment()
   const isInstalledPwa =
@@ -111,13 +115,34 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
     let active = true
     let unsubscribe = () => {}
 
-    void subscribeForegroundPush((msg) => {
-      if (!active) return
-      setForegroundToast(msg)
+    const showForegroundPush = (msg: ForegroundPushMessage) => {
+      const normalized = normalizeNotificationTargetUrl(msg.url)
+      const resolvedUrl = normalized.internalPath ?? normalized.externalUrl ?? '/feed'
+      const sig = `${msg.type}|${msg.title}|${msg.body}|${resolvedUrl}`
+      const now = Date.now()
+      if (
+        lastForegroundSigRef.current &&
+        lastForegroundSigRef.current.sig === sig &&
+        now - lastForegroundSigRef.current.at < 2500
+      ) {
+        return
+      }
+      lastForegroundSigRef.current = { sig, at: now }
+      setForegroundToast({
+        title: msg.title || 'PetDesk',
+        body: msg.body || '',
+        url: resolvedUrl,
+        type: msg.type || 'NEWS',
+      })
       void queryClient.invalidateQueries({ queryKey: ['notifications'] })
       if (msg.type === 'REMINDER_DUE') {
         void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       }
+    }
+
+    void subscribeForegroundPush((msg) => {
+      if (!active) return
+      showForegroundPush(msg)
     }).then((unsub) => {
       if (active) {
         unsubscribe = unsub
@@ -126,47 +151,84 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       }
     })
 
+    const postToServiceWorker = (message: Record<string, unknown>) => {
+      const swContainer = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined
+      if (!swContainer) return
+      if (swContainer.controller) {
+        try {
+          swContainer.controller.postMessage(message)
+          return
+        } catch {
+          // Fall through to ready registration
+        }
+      }
+      void swContainer.ready
+        .then((reg) => {
+          reg.active?.postMessage(message)
+        })
+        .catch(() => {})
+    }
+
     const handleSwMessage = (event: MessageEvent) => {
       if (!active || !event.data || typeof event.data !== 'object') return
       const data = event.data as {
         type?: string
         url?: string
+        navId?: string
         payload?: ForegroundPushMessage
       }
 
       if (data.type === 'PETDESK_PUSH_RECEIVED' && data.payload) {
-        setForegroundToast({
+        showForegroundPush({
           title: data.payload.title || 'PetDesk',
           body: data.payload.body || '',
           url: data.payload.url || '/feed',
           type: data.payload.type || 'NEWS',
         })
-        void queryClient.invalidateQueries({ queryKey: ['notifications'] })
-        if (data.payload.type === 'REMINDER_DUE') {
-          void queryClient.invalidateQueries({ queryKey: ['calendar'] })
-        }
         return
       }
 
       if (data.type === 'PETDESK_NAVIGATE' && typeof data.url === 'string') {
-        const target = data.url.trim()
+        if (data.navId) {
+          postToServiceWorker({ type: 'PETDESK_NAV_ACK', navId: data.navId })
+          if (handledNavIdsRef.current.has(data.navId)) {
+            return
+          }
+          handledNavIdsRef.current.add(data.navId)
+          if (handledNavIdsRef.current.size > 20) {
+            const first = handledNavIdsRef.current.values().next().value
+            if (first) handledNavIdsRef.current.delete(first)
+          }
+        }
+
+        const resolved = normalizeNotificationTargetUrl(data.url)
         setDrawerOpen(false)
         setManualSetupOpen(false)
-        if (target.startsWith('/') && !target.startsWith('//')) {
-          navigate(target)
+        setForegroundToast(null)
+        if (resolved.externalUrl) {
+          window.open(resolved.externalUrl, '_blank', 'noopener,noreferrer')
         } else {
-          navigate('/feed')
+          navigate(resolved.internalPath ?? '/feed')
         }
       }
     }
 
+    const notifySwReady = () => {
+      if (!active) return
+      if (typeof document !== 'undefined' && document.visibilityState === 'hidden') return
+      postToServiceWorker({ type: 'PETDESK_SW_READY' })
+    }
+
     const swContainer = typeof navigator !== 'undefined' ? navigator.serviceWorker : undefined
     swContainer?.addEventListener('message', handleSwMessage)
+    document.addEventListener('visibilitychange', notifySwReady)
+    notifySwReady()
 
     return () => {
       active = false
       unsubscribe()
       swContainer?.removeEventListener('message', handleSwMessage)
+      document.removeEventListener('visibilitychange', notifySwReady)
     }
   }, [isAuthenticated, navigate, queryClient])
 

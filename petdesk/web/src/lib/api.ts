@@ -299,6 +299,20 @@ export type NotificationType =
 
 export type BroadcastCategory = 'PROMO' | 'GIFT' | 'DEAL' | 'NEWS'
 export type BroadcastAudience = 'TEST_SELF' | 'ALL_OPTED_IN' | 'INACTIVE_3D' | 'INACTIVE_7D'
+export type BroadcastLocale = 'en' | 'zh' | 'ms'
+
+export interface BroadcastLocalizedCopy {
+  title: string
+  body: string
+}
+
+export type BroadcastTranslations = Partial<Record<'zh' | 'ms', BroadcastLocalizedCopy>>
+
+export interface BroadcastLocaleBreakdown {
+  en: number
+  zh: number
+  ms: number
+}
 
 export interface NotificationItem {
   id: string
@@ -865,13 +879,18 @@ export const api = {
     )
   },
   getBroadcastAudiencePreview: (audience: BroadcastAudience) =>
-    requestJson<{ audience: BroadcastAudience; userCount: number; pushDeviceCount: number }>(
-      `/api/admin/broadcasts/audience-preview?audience=${encodeURIComponent(audience)}`,
-    ),
+    requestJson<{
+      audience: BroadcastAudience
+      userCount: number
+      pushDeviceCount: number
+      localeBreakdown: BroadcastLocaleBreakdown
+    }>(`/api/admin/broadcasts/audience-preview?audience=${encodeURIComponent(audience)}`),
   sendAdminBroadcast: (payload: {
     category: BroadcastCategory
     title: string
     body: string
+    translations?: BroadcastTranslations
+    testLocale?: BroadcastLocale
     targetUrl: string
     imageUrl?: string | null
     audience: BroadcastAudience

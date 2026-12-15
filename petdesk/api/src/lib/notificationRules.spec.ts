@@ -11,7 +11,9 @@ import {
   isAdminEmail,
   isInvalidFcmErrorCode,
   isValidTargetUrl,
+  normalizeBroadcastLocale,
   parseAdminEmails,
+  resolveBroadcastCopyForLocale,
   resolveCommentNotificationTargets,
   resolveWebpushLink,
   sanitizeTargetUrl,
@@ -38,6 +40,8 @@ describe('notificationRules', () => {
     expect(sanitizeTargetUrl('')).toBe('/feed')
 
     expect(isValidTargetUrl('/calendar')).toBe(true)
+    expect(isValidTargetUrl('/calendar?action=quick-log')).toBe(true)
+    expect(isValidTargetUrl('/calendar?action=reminder')).toBe(true)
     expect(isValidTargetUrl('https://petdesk.my/promo')).toBe(true)
     expect(isValidTargetUrl('javascript:alert(1)')).toBe(false)
     expect(isValidTargetUrl('//evil.com')).toBe(false)
@@ -149,6 +153,9 @@ describe('notificationRules', () => {
 
   it('resolves webpush fcmOptions.link to a valid HTTPS URL or omits it when non-HTTPS', () => {
     expect(resolveWebpushLink('/calendar', 'https://petdesk.my')).toBe('https://petdesk.my/calendar')
+    expect(resolveWebpushLink('/calendar?action=quick-log', 'https://petdesk.my')).toBe(
+      'https://petdesk.my/calendar?action=quick-log',
+    )
     expect(resolveWebpushLink('/posts/p1?ref=push', 'http://localhost:5173, https://petdesk.my/')).toBe(
       'https://petdesk.my/posts/p1?ref=push',
     )
@@ -169,5 +176,49 @@ describe('notificationRules', () => {
     expect(getInactiveCutoffDate('INACTIVE_7D', now)?.toISOString()).toBe(
       '2026-12-03T12:00:00.000Z',
     )
+  })
+
+  it('normalizes broadcast locales and resolves localized copy with English fallback', () => {
+    expect(normalizeBroadcastLocale('zh')).toBe('zh')
+    expect(normalizeBroadcastLocale('MS')).toBe('ms')
+    expect(normalizeBroadcastLocale('en')).toBe('en')
+    expect(normalizeBroadcastLocale('ja')).toBe('en')
+    expect(normalizeBroadcastLocale(null)).toBe('en')
+
+    const fallback = { title: 'Log today for +5 pts', body: 'Keep your furbaby streak alive!' }
+    const translations = {
+      zh: { title: ' 今天打卡赚 +5 积分 ', body: ' 保持毛孩的连续记录！ ' },
+      ms: { title: 'Log hari ini untuk +5 mata', body: 'Kekalkan streak si bulus anda!' },
+    }
+
+    expect(resolveBroadcastCopyForLocale(fallback, translations, 'zh')).toEqual({
+      locale: 'zh',
+      title: '今天打卡赚 +5 积分',
+      body: '保持毛孩的连续记录！',
+    })
+    expect(resolveBroadcastCopyForLocale(fallback, translations, 'ms')).toEqual({
+      locale: 'ms',
+      title: 'Log hari ini untuk +5 mata',
+      body: 'Kekalkan streak si bulus anda!',
+    })
+    expect(resolveBroadcastCopyForLocale(fallback, translations, 'en')).toEqual({
+      locale: 'en',
+      title: 'Log today for +5 pts',
+      body: 'Keep your furbaby streak alive!',
+    })
+
+    // Partial or blank translation falls back to English
+    expect(
+      resolveBroadcastCopyForLocale(fallback, { zh: { title: '   ', body: '只有正文' } }, 'zh'),
+    ).toEqual({
+      locale: 'en',
+      title: 'Log today for +5 pts',
+      body: 'Keep your furbaby streak alive!',
+    })
+    expect(resolveBroadcastCopyForLocale(fallback, undefined, 'ms')).toEqual({
+      locale: 'en',
+      title: 'Log today for +5 pts',
+      body: 'Keep your furbaby streak alive!',
+    })
   })
 })

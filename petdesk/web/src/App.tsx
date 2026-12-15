@@ -8,6 +8,10 @@ import {
   isValidReferralCode,
   normalizeReferralCode,
 } from './lib/referral'
+import {
+  capturePendingAuthRedirect,
+  clearPendingAuthRedirect,
+} from './lib/quickActionDeepLink'
 import { LoginPage } from './pages/LoginPage'
 import { FeedPage } from './pages/FeedPage'
 import { PostDetailPage } from './pages/PostDetailPage'
@@ -59,6 +63,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   }
 
   if (!isAuthenticated) {
+    capturePendingAuthRedirect(`${location.pathname}${location.search}`)
     const refCode = extractReferralCodeFromUrl(location.pathname, location.search)
     return (
       <Navigate
@@ -74,6 +79,12 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 export default function App() {
   const location = useLocation()
   const { isAuthenticated, isLoading } = useAuth()
+
+  // External sync: clear any consumed post-login redirect once on an authenticated route
+  useEffect(() => {
+    if (isLoading || !isAuthenticated || location.pathname === '/login') return
+    clearPendingAuthRedirect()
+  }, [isAuthenticated, isLoading, location.pathname])
 
   // External sync: capture ?ref=CODE on any landing URL for signed-out visitors only
   useEffect(() => {

@@ -23,6 +23,7 @@ import { useNotifications } from '../../contexts/NotificationContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import { api, type NotificationItem, type NotificationType } from '../../lib/api'
+import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
 import {
   patchAllNotificationsRead,
   patchNotificationRead,
@@ -199,11 +200,12 @@ export function NotificationDrawer() {
     }
     setClosing(false)
     closeDrawer()
-    if (/^https:\/\//i.test(item.targetUrl)) {
-      window.open(item.targetUrl, '_blank', 'noopener,noreferrer')
+    const resolved = normalizeNotificationTargetUrl(item.targetUrl)
+    if (resolved.externalUrl) {
+      window.open(resolved.externalUrl, '_blank', 'noopener,noreferrer')
       return
     }
-    navigate(item.targetUrl || '/feed')
+    navigate(resolved.internalPath ?? '/feed')
   }
 
   return createPortal(
