@@ -189,6 +189,108 @@
   transform: translate3d(0, -64px, 0) scale(0.92);
 }
 
+/* Cute Mochi Avatar Loading Splash Motion (GPU transform & opacity only) */
+@keyframes pd-pet-hop {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1.04, 0.95);
+  }
+  18% {
+    transform: translate3d(0, -14px, 0) scale(0.96, 1.05) rotate(-2deg);
+  }
+  38% {
+    transform: translate3d(0, 0, 0) scale(1.05, 0.94);
+  }
+  54% {
+    transform: translate3d(0, -8px, 0) scale(0.98, 1.03) rotate(2deg);
+  }
+  72% {
+    transform: translate3d(0, 0, 0) scale(1.02, 0.98);
+  }
+}
+
+@keyframes pd-pet-shadow {
+  0%,
+  100% {
+    transform: scale(1);
+    opacity: 0.22;
+  }
+  18% {
+    transform: scale(0.72);
+    opacity: 0.1;
+  }
+  38% {
+    transform: scale(1.04);
+    opacity: 0.24;
+  }
+  54% {
+    transform: scale(0.84);
+    opacity: 0.14;
+  }
+  72% {
+    transform: scale(1);
+    opacity: 0.2;
+  }
+}
+
+@keyframes pd-pet-aura {
+  0%,
+  100% {
+    transform: scale(0.96);
+    opacity: 0.72;
+  }
+  50% {
+    transform: scale(1.08);
+    opacity: 1;
+  }
+}
+
+@keyframes pd-pet-sparkle {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.75);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.1);
+    opacity: 1;
+  }
+}
+
+@keyframes pd-loading-dot {
+  0%,
+  80%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(0.86);
+    opacity: 0.45;
+  }
+  40% {
+    transform: translate3d(0, -6px, 0) scale(1.12);
+    opacity: 1;
+  }
+}
+
+.motion-pet-hop {
+  will-change: transform;
+  animation: pd-pet-hop 1.45s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.motion-pet-shadow {
+  animation: pd-pet-shadow 1.45s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.motion-pet-aura {
+  animation: pd-pet-aura 2.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+}
+
+.motion-pet-sparkle {
+  animation: pd-pet-sparkle 2.2s ease-in-out infinite;
+}
+
+.motion-loading-dot {
+  animation: pd-loading-dot 1.15s var(--ease-sheet) infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-backdrop-enter,
   .motion-backdrop-exit,
@@ -202,6 +304,14 @@
   .motion-modal-exit,
   .motion-pop {
     animation-duration: 1ms !important;
+  }
+
+  .motion-pet-hop,
+  .motion-pet-shadow,
+  .motion-pet-aura,
+  .motion-pet-sparkle,
+  .motion-loading-dot {
+    animation: none !important;
   }
 
   .motion-press:active {

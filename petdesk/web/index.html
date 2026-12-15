@@ -60,9 +60,607 @@
     <link
       href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Poppins:wght@400;500;600;700;800&display=swap"
       rel="stylesheet"
+      media="print"
+      onload="this.media='all'"
     />
+    <noscript>
+      <link
+        href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Poppins:wght@400;500;600;700;800&display=swap"
+        rel="stylesheet"
+      />
+    </noscript>
+    <style id="petdesk-boot-splash-style">
+      html,
+      body {
+        margin: 0;
+        background-color: #fdf8f2;
+      }
+      html.dark,
+      html.dark body {
+        background-color: #151210;
+      }
+      #petdesk-boot-splash {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: max(24px, env(safe-area-inset-top)) 24px max(28px, env(safe-area-inset-bottom));
+        background:
+          radial-gradient(circle at 50% 26%, rgba(245, 132, 43, 0.14), transparent 56%),
+          radial-gradient(circle at 82% 76%, rgba(102, 197, 189, 0.12), transparent 50%),
+          #fdf8f2;
+        color: #3b2f2f;
+        font-family:
+          'Poppins', 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', system-ui, -apple-system,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+        transition:
+          opacity 260ms cubic-bezier(0.22, 1, 0.36, 1),
+          transform 260ms cubic-bezier(0.22, 1, 0.36, 1);
+      }
+      html.dark #petdesk-boot-splash {
+        background:
+          radial-gradient(circle at 50% 26%, rgba(245, 132, 43, 0.16), transparent 56%),
+          radial-gradient(circle at 82% 76%, rgba(92, 188, 180, 0.11), transparent 50%),
+          #151210;
+        color: #f6efe8;
+      }
+      #petdesk-boot-splash.pd-boot-exit {
+        opacity: 0;
+        transform: scale(1.025);
+        pointer-events: none;
+      }
+      .pd-boot-inner {
+        width: 100%;
+        max-width: 340px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        text-align: center;
+      }
+      .pd-boot-stage {
+        position: relative;
+        width: 136px;
+        height: 136px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      .pd-boot-aura {
+        position: absolute;
+        width: 112px;
+        height: 112px;
+        border-radius: 9999px;
+        background: linear-gradient(145deg, rgba(245, 132, 43, 0.2), rgba(246, 206, 91, 0.22));
+        animation: pd-boot-aura 2.2s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+      }
+      html.dark .pd-boot-aura {
+        background: linear-gradient(145deg, rgba(245, 132, 43, 0.24), rgba(92, 188, 180, 0.16));
+      }
+      .pd-boot-shadow {
+        position: absolute;
+        bottom: 10px;
+        width: 68px;
+        height: 13px;
+        border-radius: 9999px;
+        background: rgba(59, 47, 47, 0.18);
+        animation: pd-boot-shadow 1.45s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+      }
+      html.dark .pd-boot-shadow {
+        background: rgba(0, 0, 0, 0.45);
+      }
+      .pd-boot-avatar-wrap {
+        position: relative;
+        z-index: 2;
+        width: 104px;
+        height: 104px;
+        will-change: transform;
+        animation: pd-boot-hop 1.45s cubic-bezier(0.37, 0, 0.63, 1) infinite;
+        filter: drop-shadow(0 6px 10px rgba(59, 47, 47, 0.14));
+      }
+      .pd-boot-eyes {
+        transform-origin: 50px 54.5px;
+        animation: pd-boot-blink 3.6s ease-in-out infinite;
+      }
+      .pd-boot-sparkle {
+        position: absolute;
+        z-index: 3;
+        pointer-events: none;
+        animation: pd-boot-sparkle 2.2s ease-in-out infinite;
+      }
+      .pd-boot-sparkle-1 {
+        top: 10px;
+        right: 12px;
+        animation-delay: 0s;
+      }
+      .pd-boot-sparkle-2 {
+        top: 26px;
+        left: 10px;
+        animation-delay: 0.7s;
+      }
+      .pd-boot-sparkle-3 {
+        bottom: 28px;
+        right: 8px;
+        animation-delay: 1.3s;
+      }
+      .pd-boot-brand {
+        margin: 14px 0 0;
+        font-family:
+          'Fredoka', 'Poppins', 'PingFang SC', system-ui, -apple-system, sans-serif;
+        font-size: 26px;
+        font-weight: 700;
+        letter-spacing: -0.02em;
+        line-height: 1.1;
+      }
+      .pd-boot-brand span {
+        color: #f5842b;
+      }
+      .pd-boot-status {
+        margin: 6px 0 0;
+        font-size: 13px;
+        font-weight: 600;
+        color: #8a796e;
+      }
+      html.dark .pd-boot-status {
+        color: #a19286;
+      }
+      .pd-boot-dots {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        margin-top: 14px;
+      }
+      .pd-boot-dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 9999px;
+        animation: pd-boot-dot 1.15s cubic-bezier(0.32, 0.72, 0, 1) infinite;
+      }
+      .pd-boot-dot:nth-child(1) {
+        background: #f5842b;
+        animation-delay: 0s;
+      }
+      .pd-boot-dot:nth-child(2) {
+        background: #66c5bd;
+        animation-delay: 0.16s;
+      }
+      .pd-boot-dot:nth-child(3) {
+        background: #f6ce5b;
+        animation-delay: 0.32s;
+      }
+      .pd-boot-tip-card {
+        margin-top: 26px;
+        width: 100%;
+        border: 1px solid #f2e5d7;
+        border-radius: 20px;
+        background: #ffffff;
+        padding: 14px 16px;
+        text-align: left;
+        box-shadow: 0 8px 24px rgba(59, 47, 47, 0.06);
+        cursor: pointer;
+        -webkit-tap-highlight-color: transparent;
+        transition: transform 130ms cubic-bezier(0.2, 0, 0, 1);
+      }
+      .pd-boot-tip-card:active {
+        transform: scale(0.975);
+      }
+      html.dark .pd-boot-tip-card {
+        background: #201b18;
+        border-color: #312822;
+        box-shadow: 0 10px 28px rgba(0, 0, 0, 0.34);
+      }
+      .pd-boot-tip-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 8px;
+        margin-bottom: 6px;
+      }
+      .pd-boot-tip-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border-radius: 9999px;
+        background: rgba(245, 132, 43, 0.14);
+        color: #d96b14;
+        padding: 3px 9px;
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.01em;
+      }
+      html.dark .pd-boot-tip-badge {
+        background: rgba(245, 132, 43, 0.22);
+        color: #ffb270;
+      }
+      .pd-boot-tip-hint {
+        font-size: 11px;
+        font-weight: 500;
+        color: #8a796e;
+      }
+      html.dark .pd-boot-tip-hint {
+        color: #a19286;
+      }
+      .pd-boot-tip-text {
+        margin: 0;
+        font-size: 13px;
+        line-height: 1.5;
+        font-weight: 500;
+        color: #63544b;
+        min-height: 39px;
+      }
+      html.dark .pd-boot-tip-text {
+        color: #d2c5b9;
+      }
+      .pd-boot-tip-anim {
+        animation: pd-boot-tip-in 240ms cubic-bezier(0.22, 1, 0.36, 1) both;
+      }
+      @keyframes pd-boot-hop {
+        0%,
+        100% {
+          transform: translate3d(0, 0, 0) scale(1.04, 0.95);
+        }
+        18% {
+          transform: translate3d(0, -14px, 0) scale(0.96, 1.05) rotate(-2deg);
+        }
+        38% {
+          transform: translate3d(0, 0, 0) scale(1.05, 0.94);
+        }
+        54% {
+          transform: translate3d(0, -8px, 0) scale(0.98, 1.03) rotate(2deg);
+        }
+        72% {
+          transform: translate3d(0, 0, 0) scale(1.02, 0.98);
+        }
+      }
+      @keyframes pd-boot-shadow {
+        0%,
+        100% {
+          transform: scale(1);
+          opacity: 0.22;
+        }
+        18% {
+          transform: scale(0.72);
+          opacity: 0.1;
+        }
+        38% {
+          transform: scale(1.04);
+          opacity: 0.24;
+        }
+        54% {
+          transform: scale(0.84);
+          opacity: 0.14;
+        }
+        72% {
+          transform: scale(1);
+          opacity: 0.2;
+        }
+      }
+      @keyframes pd-boot-aura {
+        0%,
+        100% {
+          transform: scale(0.96);
+          opacity: 0.72;
+        }
+        50% {
+          transform: scale(1.08);
+          opacity: 1;
+        }
+      }
+      @keyframes pd-boot-blink {
+        0%,
+        44%,
+        50%,
+        100% {
+          transform: scaleY(1);
+        }
+        47% {
+          transform: scaleY(0.12);
+        }
+      }
+      @keyframes pd-boot-sparkle {
+        0%,
+        100% {
+          transform: translate3d(0, 0, 0) scale(0.75);
+          opacity: 0.35;
+        }
+        50% {
+          transform: translate3d(0, -6px, 0) scale(1.1);
+          opacity: 1;
+        }
+      }
+      @keyframes pd-boot-dot {
+        0%,
+        80%,
+        100% {
+          transform: translate3d(0, 0, 0) scale(0.86);
+          opacity: 0.45;
+        }
+        40% {
+          transform: translate3d(0, -6px, 0) scale(1.12);
+          opacity: 1;
+        }
+      }
+      @keyframes pd-boot-tip-in {
+        0% {
+          opacity: 0;
+          transform: translate3d(0, 6px, 0);
+        }
+        100% {
+          opacity: 1;
+          transform: translate3d(0, 0, 0);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pd-boot-aura,
+        .pd-boot-shadow,
+        .pd-boot-avatar-wrap,
+        .pd-boot-eyes,
+        .pd-boot-sparkle,
+        .pd-boot-dot,
+        .pd-boot-tip-anim {
+          animation: none !important;
+        }
+        .pd-boot-tip-card:active {
+          transform: none;
+        }
+      }
+    </style>
   </head>
   <body>
+    <div id="petdesk-boot-splash" role="status" aria-live="polite">
+      <div class="pd-boot-inner">
+        <div class="pd-boot-stage" aria-hidden="true">
+          <div class="pd-boot-aura"></div>
+          <div class="pd-boot-shadow"></div>
+          <svg class="pd-boot-sparkle pd-boot-sparkle-1" width="18" height="18" viewBox="0 0 24 24">
+            <path
+              d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z"
+              fill="#F6CE5B"
+            />
+          </svg>
+          <svg class="pd-boot-sparkle pd-boot-sparkle-2" width="14" height="14" viewBox="0 0 24 24">
+            <path
+              d="M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z"
+              fill="#E85D75"
+            />
+          </svg>
+          <svg class="pd-boot-sparkle pd-boot-sparkle-3" width="13" height="13" viewBox="0 0 24 24">
+            <path
+              d="M12 2L14.6 9.4L22 12L14.6 14.6L12 22L9.4 14.6L2 12L9.4 9.4Z"
+              fill="#66C5BD"
+            />
+          </svg>
+          <div class="pd-boot-avatar-wrap">
+            <svg viewBox="6 6 88 88" width="100%" height="100%">
+              <defs>
+                <radialGradient id="pd-boot-oyen" cx="42%" cy="34%" r="68%">
+                  <stop offset="0%" stop-color="#FFB56B" />
+                  <stop offset="58%" stop-color="#F7923E" />
+                  <stop offset="100%" stop-color="#DE7120" />
+                </radialGradient>
+                <clipPath id="pd-boot-clip">
+                  <path
+                    d="M 50 29 C 68 29, 80 39, 82 56 C 84 73, 73 85, 50 85 C 27 85, 16 73, 18 56 C 20 39, 32 29, 50 29 Z"
+                  />
+                </clipPath>
+              </defs>
+              <g>
+                <path
+                  d="M25 46 C19 28 23 17 32 20 C38 22 42 30 44 36 Z"
+                  fill="#F7923E"
+                  stroke="#2E2220"
+                  stroke-width="2.4"
+                  stroke-linejoin="round"
+                />
+                <path d="M27.5 40 C24.5 30 27 24 32 26 C35.5 27.5 38 32 39.5 35.5 Z" fill="#FFD4B0" />
+                <path
+                  d="M75 46 C81 28 77 17 68 20 C62 22 58 30 56 36 Z"
+                  fill="#F7923E"
+                  stroke="#2E2220"
+                  stroke-width="2.4"
+                  stroke-linejoin="round"
+                />
+                <path d="M72.5 40 C75.5 30 73 24 68 26 C64.5 27.5 62 32 60.5 35.5 Z" fill="#FFD4B0" />
+              </g>
+              <path
+                d="M 50 29 C 68 29, 80 39, 82 56 C 84 73, 73 85, 50 85 C 27 85, 16 73, 18 56 C 20 39, 32 29, 50 29 Z"
+                fill="url(#pd-boot-oyen)"
+              />
+              <g clip-path="url(#pd-boot-clip)" fill="#C95A12" opacity="0.72">
+                <rect x="47.5" y="27" width="5" height="13" rx="2.5" />
+                <rect x="39.5" y="28.5" width="4.5" height="10.5" rx="2.25" transform="rotate(-10 41.5 34)" />
+                <rect x="56" y="28.5" width="4.5" height="10.5" rx="2.25" transform="rotate(10 58 34)" />
+                <rect x="16" y="54" width="10" height="3.2" rx="1.6" />
+                <rect x="15.5" y="60.5" width="9" height="3" rx="1.5" />
+                <rect x="74" y="54" width="10" height="3.2" rx="1.6" />
+                <rect x="75.5" y="60.5" width="9" height="3" rx="1.5" />
+              </g>
+              <ellipse
+                cx="38"
+                cy="39"
+                rx="9.5"
+                ry="4"
+                transform="rotate(-18 38 39)"
+                fill="#FFFFFF"
+                opacity="0.28"
+              />
+              <path
+                d="M 50 29 C 68 29, 80 39, 82 56 C 84 73, 73 85, 50 85 C 27 85, 16 73, 18 56 C 20 39, 32 29, 50 29 Z"
+                fill="none"
+                stroke="#2E2220"
+                stroke-width="2.4"
+                stroke-linejoin="round"
+              />
+              <ellipse cx="29.5" cy="61.5" rx="5.2" ry="3" fill="#F26B7A" opacity="0.52" />
+              <ellipse cx="70.5" cy="61.5" rx="5.2" ry="3" fill="#F26B7A" opacity="0.52" />
+              <g class="pd-boot-eyes">
+                <circle cx="38" cy="54.5" r="4.1" fill="#2E2220" />
+                <circle cx="39.4" cy="53" r="1.5" fill="#FFFFFF" />
+                <circle cx="36.6" cy="56" r="0.7" fill="#FFFFFF" />
+                <circle cx="62" cy="54.5" r="4.1" fill="#2E2220" />
+                <circle cx="63.4" cy="53" r="1.5" fill="#FFFFFF" />
+                <circle cx="60.6" cy="56" r="0.7" fill="#FFFFFF" />
+              </g>
+              <ellipse cx="50" cy="60.5" rx="2.6" ry="1.8" fill="#2E2220" />
+              <path
+                d="M43.5 63.5 Q46.8 67.5 50 63.5 Q53.2 67.5 56.5 63.5"
+                fill="none"
+                stroke="#2E2220"
+                stroke-width="2.1"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+              />
+              <path
+                d="M35 80 Q50 86 65 80"
+                fill="none"
+                stroke="#E85D75"
+                stroke-width="3.6"
+                stroke-linecap="round"
+              />
+              <circle cx="50" cy="84" r="4.6" fill="#F6CE5B" stroke="#2E2220" stroke-width="1.9" />
+              <circle cx="50" cy="84.8" r="1.2" fill="#2E2220" />
+            </svg>
+          </div>
+        </div>
+
+        <p class="pd-boot-brand">Pet<span>Desk</span></p>
+        <p id="pd-boot-status" class="pd-boot-status">Waking up your furkids...</p>
+
+        <div class="pd-boot-dots" aria-hidden="true">
+          <span class="pd-boot-dot"></span>
+          <span class="pd-boot-dot"></span>
+          <span class="pd-boot-dot"></span>
+        </div>
+
+        <button id="pd-boot-tip-card" type="button" class="pd-boot-tip-card">
+          <div class="pd-boot-tip-head">
+            <span id="pd-boot-tip-badge" class="pd-boot-tip-badge">PetDesk Tip</span>
+            <span id="pd-boot-tip-hint" class="pd-boot-tip-hint">Tap for next tip</span>
+          </div>
+          <p id="pd-boot-tip-text" class="pd-boot-tip-text"></p>
+        </button>
+      </div>
+    </div>
+
+    <script>
+      ;(function () {
+        try {
+          var lang = document.documentElement.dataset.lang || 'en'
+          var copy = {
+            en: {
+              status: 'Waking up your furkids...',
+              badge: 'PetDesk Tip',
+              hint: 'Tap for next tip',
+              tips: [
+                'Tap the + button anytime to log meals, walks, grooming, or meds in seconds.',
+                'Set recurring vaccine, deworming, and flea reminders so you never miss a dose.',
+                'Snap a monthly photo in Growth Gallery to watch your furkid grow over time.',
+                'Customize your pet’s Mochi avatar in Profile with cute ears, coats, and accessories.',
+                'Tap the star on any community post to bookmark helpful care tips and vet recs.',
+                'Log daily pet habits and complete reminders to earn Paw Points for real rewards.',
+                'Pull down on the community feed anytime to refresh the latest pet updates.',
+                'Invite fellow pet parents from Profile to earn bonus Paw Points together.',
+              ],
+            },
+            zh: {
+              status: '正在唤醒你的毛孩子…',
+              badge: 'PetDesk 小贴士',
+              hint: '点击切换下一条',
+              tips: [
+                '随时点击底部 + 按钮，几秒即可记录喂食、遛弯、美容或喂药日志。',
+                '设置疫苗、驱虫与除跳蚤循环提醒，再也不会错过重要护理日。',
+                '每月在成长相册拍一张照片，记录毛孩子一路长大的可爱瞬间。',
+                '在“我的”里自定义萌宠 Mochi 头像，自由搭配耳朵、毛色和配饰。',
+                '点击社区帖子的星星图标，随时收藏实用养宠经验与兽医推荐。',
+                '坚持记录日常护理和完成提醒，轻松赚取积分兑换真实宠物好礼。',
+                '在社区首页向下拉动，随时刷新最新的宠物家长动态。',
+                '从“我的”分享专属邀请码给宠友，双方都能赢取额外积分奖励。',
+              ],
+            },
+            ms: {
+              status: 'Mengejutkan si comel anda…',
+              badge: 'Tip PetDesk',
+              hint: 'Ketik untuk tip seterusnya',
+              tips: [
+                'Ketik butang + bila-bila masa untuk rekod makan, bersiar, dandanan atau ubat.',
+                'Tetapkan peringatan vaksin, ubat cacing dan kutu supaya tidak terlepas jadual.',
+                'Ambil foto bulanan di Galeri Tumbesaran untuk melihat si manja membesar.',
+                'Rekakan avatar Mochi haiwan anda di Profil dengan telinga, warna bulu dan aksesori.',
+                'Ketik bintang pada kiriman komuniti untuk simpan tip penjagaan dan cadangan vet.',
+                'Rekod tabiat harian dan selesaikan peringatan untuk kumpul Mata bagi ganjaran sebenar.',
+                'Tarik ke bawah di suapan komuniti bila-bila masa untuk muat semula kiriman terkini.',
+                'Ajak rakan pemilik haiwan dari Profil untuk raih bonus Mata bersama-sama.',
+              ],
+            },
+          }
+          var locale = copy[lang] || copy.en
+          var statusEl = document.getElementById('pd-boot-status')
+          var badgeEl = document.getElementById('pd-boot-tip-badge')
+          var hintEl = document.getElementById('pd-boot-tip-hint')
+          var tipEl = document.getElementById('pd-boot-tip-text')
+          var cardEl = document.getElementById('pd-boot-tip-card')
+          var splashEl = document.getElementById('petdesk-boot-splash')
+          if (!splashEl || !tipEl) return
+
+          if (statusEl) statusEl.textContent = locale.status
+          if (badgeEl) badgeEl.textContent = locale.badge
+          if (hintEl) hintEl.textContent = locale.hint
+
+          var tipIndex = Math.floor(Math.random() * locale.tips.length)
+          var dismissed = false
+
+          function renderTip(animate) {
+            tipEl.textContent = locale.tips[tipIndex]
+            if (animate) {
+              tipEl.classList.remove('pd-boot-tip-anim')
+              void tipEl.offsetWidth
+              tipEl.classList.add('pd-boot-tip-anim')
+            }
+          }
+
+          renderTip(false)
+
+          var timer = window.setInterval(function () {
+            if (dismissed) return
+            tipIndex = (tipIndex + 1) % locale.tips.length
+            renderTip(true)
+          }, 3600)
+
+          if (cardEl) {
+            cardEl.addEventListener('click', function () {
+              if (dismissed) return
+              tipIndex = (tipIndex + 1) % locale.tips.length
+              renderTip(true)
+            })
+          }
+
+          window.__petdeskBootSplash = {
+            getTipIndex: function () {
+              return tipIndex
+            },
+            dismiss: function () {
+              if (dismissed) return
+              dismissed = true
+              window.clearInterval(timer)
+              splashEl.classList.add('pd-boot-exit')
+              window.setTimeout(function () {
+                if (splashEl && splashEl.parentNode) {
+                  splashEl.parentNode.removeChild(splashEl)
+                }
+                var styleEl = document.getElementById('petdesk-boot-splash-style')
+                if (styleEl && styleEl.parentNode) {
+                  styleEl.parentNode.removeChild(styleEl)
+                }
+              }, 300)
+            },
+          }
+        } catch (e) {}
+      })()
+    </script>
+
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
