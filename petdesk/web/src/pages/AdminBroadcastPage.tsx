@@ -1,7 +1,8 @@
-import { useState, type FormEvent } from 'react'
+import { useState, type ClipboardEvent, type FormEvent, type KeyboardEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { Navigate } from 'react-router-dom'
 import {
+  AlertTriangle,
   BellRing,
   CalendarClock,
   Check,
@@ -10,13 +11,16 @@ import {
   Gift,
   Globe,
   Loader2,
+  Mail,
   Megaphone,
+  Plus,
   Send,
   Smartphone,
   Sparkles,
   Tag,
   Users,
   Wand2,
+  X,
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
@@ -31,6 +35,8 @@ import {
   BROADCAST_DESTINATIONS,
   BROADCAST_TEMPLATES,
   getDestinationBadgeForUrl,
+  MAX_BROADCAST_TEST_EMAILS,
+  parseBroadcastEmailInput,
   type BroadcastTemplate,
   type BroadcastTemplatePhase,
 } from '../lib/broadcastTemplates'
@@ -60,6 +66,11 @@ const AUDIENCES: Array<{
     description: 'Sends only to your own admin account & phone to preview before blasting.',
   },
   {
+    value: 'TEST_GROUP',
+    label: 'Beta / Specific Emails',
+    description: 'Type or paste beta user emails below to send directly to those accounts (no admin access).',
+  },
+  {
     value: 'ALL_OPTED_IN',
     label: 'All Opted-In Pet Parents',
     description: 'Everyone who has Promotions, Gifts & Deals turned on.',
@@ -75,6 +86,34 @@ const AUDIENCES: Array<{
     description: 'Re-engage dormant pet parents inactive for a week or more.',
   },
 ]
+
+const TEST_EMAILS_STORAGE_KEY = 'petdesk_broadcast_test_emails_v1'
+
+function readStoredTestEmails(): string[] {
+  try {
+    const raw = localStorage.getItem(TEST_EMAILS_STORAGE_KEY)
+    if (!raw) return []
+    const parsed: unknown = JSON.parse(raw)
+    if (!Array.isArray(parsed)) return []
+    return parseBroadcastEmailInput(
+      parsed.filter((item): item is string => typeof item === 'string').join(','),
+    ).validEmails
+  } catch {
+    return []
+  }
+}
+
+function writeStoredTestEmails(emails: readonly string[]): void {
+  try {
+    if (emails.length === 0) {
+      localStorage.removeItem(TEST_EMAILS_STORAGE_KEY)
+    } else {
+      localStorage.setItem(TEST_EMAILS_STORAGE_KEY, JSON.stringify(emails))
+    }
+  } catch {
+    // Ignore storage quota or private-mode errors
+  }
+}
 
 const LOCALE_TABS: Array<{ value: BroadcastLocale; label: string; short: string }> = [
   { value: 'en', label: 'English (Default)', short: 'EN' },
@@ -116,14 +155,27 @@ export function AdminBroadcastPage() {
   const [targetUrl, setTargetUrl] = useState('/calendar?action=quick-log')
   const [imageUrl, setImageUrl] = useState('')
   const [audience, setAudience] = useState<BroadcastAudience>('TEST_SELF')
+  const [testEmails, setTestEmails] = useState<string[]>(() => readStoredTestEmails())
+  const [emailInput, setEmailInput] = useState('')
+  const [emailInputError, setEmailInputError] = useState<string | null>(null)
   const [confirmOpen, setConfirmOpen] = useState(false)
   useBodyScrollLock(confirmOpen)
   const [successBanner, setSuccessBanner] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
 
+  // Derive live effective test email list (chips + any valid email currently typed in the input)
+  const effectiveTestEmails =
+    audience === 'TEST_GROUP'
+      ? parseBroadcastEmailInput(emailInput, testEmails).validEmails
+      : []
+
   const previewQuery = useQuery({
-    queryKey: ['admin', 'broadcast-preview', audience],
-    queryFn: () => api.getBroadcastAudiencePreview(audience),
+    queryKey: ['admin', 'broadcast-preview', audience, effectiveTestEmails.join(',')],
+    queryFn: () =>
+      api.getBroadcastAudiencePreview(
+        audience,
+        audience === 'TEST_GROUP' ? effectiveTestEmails : undefined,
+      ),
     enabled: Boolean(user?.isAdmin),
   })
 
@@ -149,14 +201,19 @@ export function AdminBroadcastPage() {
   }
 
   const sendMutation = useMutation({
-    mutationFn: () => {
+    mutationFn: (overrideTestEmails?: string[]) => {
       const translations = buildTranslationsPayload()
+      const finalTestEmails =
+        audience === 'TEST_GROUP' ? (overrideTestEmails ?? effectiveTestEmails) : undefined
       return api.sendAdminBroadcast({
         category,
         title: draft.en.title.trim(),
         body: draft.en.body.trim(),
         ...(translations ? { translations } : {}),
         ...(audience === 'TEST_SELF' ? { testLocale: activeLocale } : {}),
+        ...(audience === 'TEST_GROUP' && finalTestEmails && finalTestEmails.length > 0
+          ? { testEmails: finalTestEmails }
+          : {}),
         targetUrl: targetUrl.trim() || '/feed',
         imageUrl: imageUrl.trim() ? imageUrl.trim() : null,
         audience,
@@ -168,11 +225,13 @@ export function AdminBroadcastPage() {
       const localeNote =
         audience === 'TEST_SELF'
           ? ` [${LOCALE_TABS.find((t) => t.value === activeLocale)?.short ?? 'EN'} preview]`
-          : ''
+          : audience === 'TEST_GROUP'
+            ? ' [Beta users]'
+            : ''
       setSuccessBanner(
         `Sent "${res.campaign.title}"${localeNote} to ${res.campaign.recipientCount} pet parent(s) (${res.campaign.pushSentCount}/${res.campaign.pushAttemptedCount} phone pushes delivered).`,
       )
-      if (audience !== 'TEST_SELF') {
+      if (audience !== 'TEST_SELF' && audience !== 'TEST_GROUP') {
         setDraft(EMPTY_DRAFT)
         setSelectedTemplateId(null)
         setImageUrl('')
@@ -229,6 +288,59 @@ export function AdminBroadcastPage() {
     }))
   }
 
+  const commitEmailInput = (raw: string): { nextEmails: string[]; hasInvalid: boolean } => {
+    const parsed = parseBroadcastEmailInput(raw, testEmails)
+    setTestEmails(parsed.validEmails)
+    writeStoredTestEmails(parsed.validEmails)
+    if (parsed.invalidTokens.length > 0) {
+      setEmailInput(parsed.invalidTokens.join(', '))
+      setEmailInputError(
+        `Invalid email format: ${parsed.invalidTokens.slice(0, 3).join(', ')}`,
+      )
+      return { nextEmails: parsed.validEmails, hasInvalid: true }
+    }
+    setEmailInput('')
+    if (parsed.truncatedCount > 0) {
+      setEmailInputError(`Limited to ${MAX_BROADCAST_TEST_EMAILS} beta emails at once.`)
+    } else {
+      setEmailInputError(null)
+    }
+    return { nextEmails: parsed.validEmails, hasInvalid: false }
+  }
+
+  const removeTestEmail = (emailToRemove: string) => {
+    const next = testEmails.filter((e) => e !== emailToRemove)
+    setTestEmails(next)
+    writeStoredTestEmails(next)
+    setEmailInputError(null)
+  }
+
+  const clearAllTestEmails = () => {
+    setTestEmails([])
+    writeStoredTestEmails([])
+    setEmailInput('')
+    setEmailInputError(null)
+  }
+
+  const handleEmailKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',' || e.key === ';') {
+      if (emailInput.trim()) {
+        e.preventDefault()
+        commitEmailInput(emailInput)
+      }
+    } else if (e.key === 'Backspace' && !emailInput && testEmails.length > 0) {
+      removeTestEmail(testEmails[testEmails.length - 1]!)
+    }
+  }
+
+  const handleEmailPaste = (e: ClipboardEvent<HTMLInputElement>) => {
+    const pasted = e.clipboardData.getData('text')
+    if (/[\s,;]/.test(pasted)) {
+      e.preventDefault()
+      commitEmailInput(`${emailInput} ${pasted}`)
+    }
+  }
+
   const handleSubmit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault()
     setSuccessBanner(null)
@@ -261,8 +373,26 @@ export function AdminBroadcastPage() {
       }
     }
 
+    if (audience === 'TEST_GROUP') {
+      let emailsToSend = testEmails
+      if (emailInput.trim()) {
+        const committed = commitEmailInput(emailInput)
+        if (committed.hasInvalid) {
+          setErrorBanner('Please fix or remove the invalid beta email address before sending.')
+          return
+        }
+        emailsToSend = committed.nextEmails
+      }
+      if (emailsToSend.length === 0 && (previewQuery.data?.userCount ?? 0) === 0) {
+        setErrorBanner('Type at least one beta user email address above before sending.')
+        return
+      }
+      sendMutation.mutate(emailsToSend)
+      return
+    }
+
     if (audience === 'TEST_SELF') {
-      sendMutation.mutate()
+      sendMutation.mutate(undefined)
     } else {
       setConfirmOpen(true)
     }
@@ -693,6 +823,108 @@ export function AdminBroadcastPage() {
             ))}
           </div>
 
+          {/* Inline Beta / Specific Emails Input */}
+          {audience === 'TEST_GROUP' && (
+            <div className="motion-dropdown-enter mt-3 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-3.5">
+              <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                <label className="inline-flex items-center gap-1.5 text-xs font-extrabold text-[var(--color-text)]">
+                  <Mail className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  Beta User Emails ({testEmails.length}/{MAX_BROADCAST_TEST_EMAILS})
+                </label>
+                {testEmails.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={clearAllTestEmails}
+                    className="motion-press text-[11px] font-bold text-[var(--color-text-muted)] hover:text-red-600 dark:hover:text-red-400 cursor-pointer"
+                  >
+                    Clear all
+                  </button>
+                )}
+              </div>
+
+              <div className="flex gap-2">
+                <input
+                  type="text"
+                  value={emailInput}
+                  onChange={(e) => {
+                    setEmailInput(e.target.value)
+                    if (emailInputError) setEmailInputError(null)
+                  }}
+                  onKeyDown={handleEmailKeyDown}
+                  onPaste={handleEmailPaste}
+                  placeholder="Type or paste emails (e.g. alice@gmail.com, bob@gmail.com)"
+                  className="petdesk-pill min-w-0 flex-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (emailInput.trim()) commitEmailInput(emailInput)
+                  }}
+                  disabled={!emailInput.trim()}
+                  className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1 bg-[var(--color-secondary)] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-secondary-hover)] disabled:opacity-50 cursor-pointer"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Add
+                </button>
+              </div>
+
+              {emailInputError && (
+                <p className="mt-1.5 text-[11px] font-semibold text-red-600 dark:text-red-400">
+                  {emailInputError}
+                </p>
+              )}
+
+              {testEmails.length > 0 ? (
+                <div className="mt-2.5 flex flex-wrap gap-1.5">
+                  {testEmails.map((email) => {
+                    const isUnmatched = Boolean(
+                      previewQuery.data?.unmatchedEmails?.includes(email),
+                    )
+                    return (
+                      <span
+                        key={email}
+                        className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-bold ${
+                          isUnmatched
+                            ? 'border-amber-300 bg-amber-50 text-amber-800 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-300'
+                            : 'border-emerald-200 bg-emerald-50 text-emerald-800 dark:border-emerald-500/30 dark:bg-emerald-500/15 dark:text-emerald-300'
+                        }`}
+                      >
+                        {isUnmatched ? (
+                          <AlertTriangle className="h-3 w-3 shrink-0" />
+                        ) : (
+                          <Check className="h-3 w-3 shrink-0" />
+                        )}
+                        <span className="max-w-[220px] truncate">{email}</span>
+                        <button
+                          type="button"
+                          onClick={() => removeTestEmail(email)}
+                          aria-label={`Remove ${email}`}
+                          className="motion-press ml-0.5 rounded-full p-0.5 hover:bg-black/10 dark:hover:bg-white/10 cursor-pointer"
+                        >
+                          <X className="h-3 w-3" />
+                        </button>
+                      </span>
+                    )
+                  })}
+                </div>
+              ) : (
+                <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">
+                  Press <kbd className="rounded bg-[var(--color-surface)] px-1 py-0.5 text-[10px] font-bold">Enter</kbd> or paste a comma-separated list. Each beta user receives the push in their own saved PetDesk language.
+                </p>
+              )}
+
+              {(previewQuery.data?.unmatchedEmails?.length ?? 0) > 0 && (
+                <p className="mt-2 flex items-start gap-1.5 rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] font-semibold text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-300">
+                  <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" />
+                  <span>
+                    Not found on PetDesk yet:{' '}
+                    <strong>{previewQuery.data?.unmatchedEmails.join(', ')}</strong> (check spelling or ask them to sign in once).
+                  </span>
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-[var(--color-cream-soft)] px-4 py-2.5 text-xs font-semibold text-[var(--color-text)]">
             <span className="inline-flex items-center gap-1.5">
               <Users className="h-4 w-4 text-[var(--color-primary)]" />
@@ -721,7 +953,12 @@ export function AdminBroadcastPage() {
         <div className="flex justify-end pt-1">
           <button
             type="submit"
-            disabled={sendMutation.isPending}
+            disabled={
+              sendMutation.isPending ||
+              (audience === 'TEST_GROUP' &&
+                !previewQuery.isLoading &&
+                (previewQuery.data?.userCount ?? 0) === 0)
+            }
             className="petdesk-pill motion-press inline-flex items-center gap-2 bg-[var(--color-primary)] px-6 py-3 text-sm font-bold text-white shadow-sm hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
           >
             {sendMutation.isPending ? (
@@ -731,7 +968,9 @@ export function AdminBroadcastPage() {
             )}
             {audience === 'TEST_SELF'
               ? `Send Test to Myself (${activeLocaleLabel})`
-              : 'Review & Send Broadcast'}
+              : audience === 'TEST_GROUP'
+                ? `Send to Beta Users (${previewQuery.data?.userCount ?? 0})`
+                : 'Review & Send Broadcast'}
           </button>
         </div>
       </form>
@@ -799,7 +1038,7 @@ export function AdminBroadcastPage() {
                 <button
                   type="button"
                   disabled={sendMutation.isPending}
-                  onClick={() => sendMutation.mutate()}
+                  onClick={() => sendMutation.mutate(undefined)}
                   className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
                 >
                   {sendMutation.isPending && <Loader2 className="h-3.5 w-3.5 animate-spin" />}

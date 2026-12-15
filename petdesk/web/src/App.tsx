@@ -1,6 +1,5 @@
-import { useEffect, type ReactNode } from 'react'
+import { lazy, Suspense, useEffect, type ReactNode } from 'react'
 import { Navigate, Route, Routes, useLocation, useParams } from 'react-router-dom'
-import { Loader2 } from 'lucide-react'
 import { useAuth } from './contexts/AuthContext'
 import {
   capturePendingReferralCode,
@@ -12,17 +11,53 @@ import {
   capturePendingAuthRedirect,
   clearPendingAuthRedirect,
 } from './lib/quickActionDeepLink'
+import { dismissBootSplash } from './lib/loadingTips'
+import { AppLoadingScreen } from './components/Common/AppLoadingScreen'
 import { LoginPage } from './pages/LoginPage'
 import { FeedPage } from './pages/FeedPage'
-import { PostDetailPage } from './pages/PostDetailPage'
-import { CalendarPage } from './pages/CalendarPage'
-import { GalleryPage } from './pages/GalleryPage'
-import { ProfilePage } from './pages/ProfilePage'
-import { RewardsPage } from './pages/RewardsPage'
-import { UserProfilePage } from './pages/UserProfilePage'
-import { AdminBroadcastPage } from './pages/AdminBroadcastPage'
-import { AdminReferralsPage } from './pages/AdminReferralsPage'
-import { AdminRewardsPage } from './pages/AdminRewardsPage'
+
+const PostDetailPage = lazy(() =>
+  import('./pages/PostDetailPage').then((m) => ({ default: m.PostDetailPage })),
+)
+const CalendarPage = lazy(() =>
+  import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
+)
+const GalleryPage = lazy(() =>
+  import('./pages/GalleryPage').then((m) => ({ default: m.GalleryPage })),
+)
+const ProfilePage = lazy(() =>
+  import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
+)
+const RewardsPage = lazy(() =>
+  import('./pages/RewardsPage').then((m) => ({ default: m.RewardsPage })),
+)
+const UserProfilePage = lazy(() =>
+  import('./pages/UserProfilePage').then((m) => ({ default: m.UserProfilePage })),
+)
+const AdminBroadcastPage = lazy(() =>
+  import('./pages/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })),
+)
+const AdminReferralsPage = lazy(() =>
+  import('./pages/AdminReferralsPage').then((m) => ({ default: m.AdminReferralsPage })),
+)
+const AdminRewardsPage = lazy(() =>
+  import('./pages/AdminRewardsPage').then((m) => ({ default: m.AdminRewardsPage })),
+)
+
+function BootSplashDismissal({ ready }: { ready: boolean }) {
+  // External DOM sync: fade out the pre-React index.html boot splash once auth & route are ready
+  useEffect(() => {
+    if (!ready) return
+    const frame = window.requestAnimationFrame(() => {
+      dismissBootSplash()
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+    }
+  }, [ready])
+
+  return null
+}
 
 function ReferralCaptureRoute() {
   const { code } = useParams<{ code: string }>()
@@ -31,11 +66,7 @@ function ReferralCaptureRoute() {
   const captured = isValidReferralCode(normalized) ? normalized : null
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg)]">
-        <Loader2 className="h-7 w-7 animate-spin text-[var(--color-primary)]" />
-      </div>
-    )
+    return <AppLoadingScreen />
   }
 
   if (isAuthenticated) {
@@ -55,11 +86,7 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
   const location = useLocation()
 
   if (isLoading) {
-    return (
-      <div className="flex min-h-screen items-center justify-center bg-[var(--color-bg)]">
-        <Loader2 className="h-7 w-7 animate-spin text-[var(--color-primary)]" />
-      </div>
-    )
+    return <AppLoadingScreen />
   }
 
   if (!isAuthenticated) {
@@ -96,90 +123,93 @@ export default function App() {
   }, [isAuthenticated, isLoading, location.pathname, location.search])
 
   return (
-    <Routes>
-      <Route path="/r/:code" element={<ReferralCaptureRoute />} />
-      <Route path="/login" element={<LoginPage />} />
-      <Route
-        path="/feed"
-        element={
-          <ProtectedRoute>
-            <FeedPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/posts/:postId"
-        element={
-          <ProtectedRoute>
-            <PostDetailPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/calendar"
-        element={
-          <ProtectedRoute>
-            <CalendarPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/gallery"
-        element={
-          <ProtectedRoute>
-            <GalleryPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/rewards"
-        element={
-          <ProtectedRoute>
-            <RewardsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/profile"
-        element={
-          <ProtectedRoute>
-            <ProfilePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/users/:userId"
-        element={
-          <ProtectedRoute>
-            <UserProfilePage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/broadcasts"
-        element={
-          <ProtectedRoute>
-            <AdminBroadcastPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/referrals"
-        element={
-          <ProtectedRoute>
-            <AdminReferralsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route
-        path="/admin/rewards"
-        element={
-          <ProtectedRoute>
-            <AdminRewardsPage />
-          </ProtectedRoute>
-        }
-      />
-      <Route path="*" element={<Navigate to="/feed" replace />} />
-    </Routes>
+    <Suspense fallback={<AppLoadingScreen />}>
+      <BootSplashDismissal ready={!isLoading} />
+      <Routes>
+        <Route path="/r/:code" element={<ReferralCaptureRoute />} />
+        <Route path="/login" element={<LoginPage />} />
+        <Route
+          path="/feed"
+          element={
+            <ProtectedRoute>
+              <FeedPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/posts/:postId"
+          element={
+            <ProtectedRoute>
+              <PostDetailPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/calendar"
+          element={
+            <ProtectedRoute>
+              <CalendarPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/gallery"
+          element={
+            <ProtectedRoute>
+              <GalleryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/rewards"
+          element={
+            <ProtectedRoute>
+              <RewardsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/profile"
+          element={
+            <ProtectedRoute>
+              <ProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/users/:userId"
+          element={
+            <ProtectedRoute>
+              <UserProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/broadcasts"
+          element={
+            <ProtectedRoute>
+              <AdminBroadcastPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/referrals"
+          element={
+            <ProtectedRoute>
+              <AdminReferralsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/rewards"
+          element={
+            <ProtectedRoute>
+              <AdminRewardsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route path="*" element={<Navigate to="/feed" replace />} />
+      </Routes>
+    </Suspense>
   )
 }

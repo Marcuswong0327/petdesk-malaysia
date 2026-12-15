@@ -393,5 +393,83 @@ describe('Notifications, Push Devices, Manual Broadcasts & Reminder Dispatch (Po
     )
     expect(adminReminderTest).toBeDefined()
     expect(adminReminderTest.title).toBe('设一个毛孩提醒（+5 积分）')
+
+    // 9. TEST_GROUP (Beta / Specific Emails) targets listed non-admin emails only, flags unmatched emails, and delivers in each user's saved locale
+    const missingEmail = `${MARKER}-missing@petdesk.example.invalid`
+    const betaPreview = await request(app)
+      .get(
+        `/api/admin/broadcasts/audience-preview?audience=TEST_GROUP&testEmails=${encodeURIComponent(`${BOB.email.toUpperCase()},${DORMANT.email},${missingEmail}`)}`,
+      )
+      .set(adminHeaders())
+      .expect(200)
+    expect(betaPreview.body.userCount).toBe(2)
+    expect(betaPreview.body.unmatchedEmails).toEqual([missingEmail])
+    expect(betaPreview.body.localeBreakdown.ms).toBe(1)
+
+    // Sending to TEST_GROUP with only unmatched emails fails cleanly with 400
+    await request(app)
+      .post('/api/admin/broadcasts')
+      .set(adminHeaders())
+      .send({
+        category: 'NEWS',
+        title: 'Beta empty check',
+        body: 'Should not create an empty campaign.',
+        targetUrl: '/calendar?action=quick-log',
+        audience: 'TEST_GROUP',
+        testEmails: [missingEmail],
+      })
+      .expect(400)
+
+    // Sending to Bob (opted out of promotions, en) and Dormant (ms) delivers ONLY to them in their own locales
+    const betaSend = await request(app)
+      .post('/api/admin/broadcasts')
+      .set(adminHeaders())
+      .send({
+        category: 'NEWS',
+        title: 'Beta Exclusive Care Log Check',
+        body: 'Testing quick log sheet on beta phones.',
+        translations: {
+          ms: {
+            title: 'Ujian Beta Catatan Penjagaan',
+            body: 'Menguji helaian catatan pantas pada telefon beta.',
+          },
+        },
+        targetUrl: '/calendar?action=quick-log',
+        audience: 'TEST_GROUP',
+        testEmails: [BOB.email.toUpperCase(), DORMANT.email],
+      })
+      .expect(201)
+    expect(betaSend.body.campaign.recipientCount).toBe(2)
+
+    const bobBetaInbox = await request(app)
+      .get('/api/notifications?limit=5')
+      .set(devAuthHeaders(BOB))
+      .expect(200)
+    expect(
+      bobBetaInbox.body.items.some(
+        (n: { title: string; targetUrl: string }) =>
+          n.title === 'Beta Exclusive Care Log Check' && n.targetUrl === '/calendar?action=quick-log',
+      ),
+    ).toBe(true)
+
+    const dormantBetaInbox = await request(app)
+      .get('/api/notifications?limit=5')
+      .set(devAuthHeaders(DORMANT))
+      .expect(200)
+    expect(
+      dormantBetaInbox.body.items.some(
+        (n: { title: string }) => n.title === 'Ujian Beta Catatan Penjagaan',
+      ),
+    ).toBe(true)
+
+    const aliceBetaCheck = await request(app)
+      .get('/api/notifications?limit=5')
+      .set(devAuthHeaders(ALICE))
+      .expect(200)
+    expect(
+      aliceBetaCheck.body.items.some(
+        (n: { title: string }) => n.title === 'Beta Exclusive Care Log Check',
+      ),
+    ).toBe(false)
   })
 })

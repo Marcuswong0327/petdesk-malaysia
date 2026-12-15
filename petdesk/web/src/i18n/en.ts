@@ -692,6 +692,20 @@ export const en = {
   'redeemSheet.redeeming': 'Redeeming...',
   'redeemSheet.confirmWhatsapp': 'Confirm & Open WhatsApp',
   'redeemSheet.failed': 'Could not complete redemption.',
+
+  // App Loading Splash & Tips
+  'loading.status': 'Waking up your furkids...',
+  'loading.tipLabel': 'PetDesk Tip',
+  'loading.tapForNextTip': 'Tap for next tip',
+  'loading.avatarAria': 'Cute PetDesk pet buddy animation — tap to say hi',
+  'loading.tip1': 'Tap the + button anytime to log meals, walks, grooming, or meds in seconds.',
+  'loading.tip2': 'Set recurring vaccine, deworming, and flea reminders so you never miss a dose.',
+  'loading.tip3': 'Snap a monthly photo in Growth Gallery to watch your furkid grow over time.',
+  'loading.tip4': 'Customize your pet’s Mochi avatar in Profile with cute ears, coats, and accessories.',
+  'loading.tip5': 'Tap the star on any community post to bookmark helpful care tips and vet recs.',
+  'loading.tip6': 'Log daily pet habits and complete reminders to earn Paw Points for real rewards.',
+  'loading.tip7': 'Pull down on the community feed anytime to refresh the latest pet updates.',
+  'loading.tip8': 'Invite fellow pet parents from Profile to earn bonus Paw Points together.',
 } as const
 
 export type TranslationKey = keyof typeof en

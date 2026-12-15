@@ -11,8 +11,11 @@ import {
   isAdminEmail,
   isInvalidFcmErrorCode,
   isValidTargetUrl,
+  MAX_BROADCAST_TEST_EMAILS,
   normalizeBroadcastLocale,
+  normalizeEmailList,
   parseAdminEmails,
+  parseBroadcastTestEmails,
   resolveBroadcastCopyForLocale,
   resolveCommentNotificationTargets,
   resolveWebpushLink,
@@ -220,5 +223,24 @@ describe('notificationRules', () => {
       title: 'Log today for +5 pts',
       body: 'Keep your furbaby streak alive!',
     })
+  })
+
+  it('normalizes and caps beta/test broadcast email lists without granting admin access', () => {
+    expect(
+      normalizeEmailList(' Alice@Gmail.com, bob@gmail.com \n ALICE@gmail.com ; charlie@petdesk.my '),
+    ).toEqual(['alice@gmail.com', 'bob@gmail.com', 'charlie@petdesk.my'])
+
+    expect(
+      normalizeEmailList([' First@Example.com ', 'first@example.com', 'second@example.com']),
+    ).toEqual(['first@example.com', 'second@example.com'])
+
+    expect(parseBroadcastTestEmails(undefined)).toEqual([])
+    expect(parseBroadcastTestEmails(' , \n ')).toEqual([])
+
+    const many = Array.from({ length: 65 }, (_, i) => `user${i}@example.com`)
+    expect(normalizeEmailList(many)).toHaveLength(MAX_BROADCAST_TEST_EMAILS)
+
+    // Test emails never grant admin access
+    expect(isAdminEmail('alice@gmail.com', 'founder@petdesk.my')).toBe(false)
   })
 })

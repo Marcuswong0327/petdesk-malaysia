@@ -667,4 +667,18 @@ export const zh: Record<TranslationKey, string> = {
   'redeemSheet.redeeming': '正在兑换...',
   'redeemSheet.confirmWhatsapp': '确认并打开 WhatsApp',
   'redeemSheet.failed': '无法完成兑换。',
+
+  // App Loading Splash & Tips
+  'loading.status': '正在唤醒你的毛孩子…',
+  'loading.tipLabel': 'PetDesk 小贴士',
+  'loading.tapForNextTip': '点击切换下一条',
+  'loading.avatarAria': '可爱的 PetDesk 萌宠头像动画，点击打个招呼',
+  'loading.tip1': '随时点击底部 + 按钮，几秒即可记录喂食、遛弯、美容或喂药日志。',
+  'loading.tip2': '设置疫苗、驱虫与除跳蚤循环提醒，再也不会错过重要护理日。',
+  'loading.tip3': '每月在成长相册拍一张照片，记录毛孩子一路长大的可爱瞬间。',
+  'loading.tip4': '在“我的”里自定义萌宠 Mochi 头像，自由搭配耳朵、毛色和配饰。',
+  'loading.tip5': '点击社区帖子的星星图标，随时收藏实用养宠经验与兽医推荐。',
+  'loading.tip6': '坚持记录日常护理和完成提醒，轻松赚取积分兑换真实宠物好礼。',
+  'loading.tip7': '在社区首页向下拉动，随时刷新最新的宠物家长动态。',
+  'loading.tip8': '从“我的”分享专属邀请码给宠友，双方都能赢取额外积分奖励。',
 }

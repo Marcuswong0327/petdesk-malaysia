@@ -698,4 +698,18 @@ export const ms: Record<TranslationKey, string> = {
   'redeemSheet.redeeming': 'Menebus...',
   'redeemSheet.confirmWhatsapp': 'Sahkan & Buka WhatsApp',
   'redeemSheet.failed': 'Tidak dapat melengkapkan penebusan.',
+
+  // App Loading Splash & Tips
+  'loading.status': 'Mengejutkan si comel anda…',
+  'loading.tipLabel': 'Tip PetDesk',
+  'loading.tapForNextTip': 'Ketik untuk tip seterusnya',
+  'loading.avatarAria': 'Animasi avatar comel PetDesk — ketik untuk bertegur sapa',
+  'loading.tip1': 'Ketik butang + bila-bila masa untuk rekod makan, bersiar, dandanan atau ubat.',
+  'loading.tip2': 'Tetapkan peringatan vaksin, ubat cacing dan kutu supaya tidak terlepas jadual.',
+  'loading.tip3': 'Ambil foto bulanan di Galeri Tumbesaran untuk melihat si manja membesar.',
+  'loading.tip4': 'Rekakan avatar Mochi haiwan anda di Profil dengan telinga, warna bulu dan aksesori.',
+  'loading.tip5': 'Ketik bintang pada kiriman komuniti untuk simpan tip penjagaan dan cadangan vet.',
+  'loading.tip6': 'Rekod tabiat harian dan selesaikan peringatan untuk kumpul Mata bagi ganjaran sebenar.',
+  'loading.tip7': 'Tarik ke bawah di suapan komuniti bila-bila masa untuk muat semula kiriman terkini.',
+  'loading.tip8': 'Ajak rakan pemilik haiwan dari Profil untuk raih bonus Mata bersama-sama.',
 }

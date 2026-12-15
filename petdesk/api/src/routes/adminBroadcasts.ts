@@ -9,6 +9,8 @@ import {
   BROADCAST_CATEGORIES,
   BROADCAST_LOCALES,
   isValidTargetUrl,
+  MAX_BROADCAST_TEST_EMAILS,
+  normalizeEmailList,
 } from '../lib/notificationRules.js'
 import {
   dispatchDueReminders,
@@ -23,6 +25,7 @@ const listBroadcastsSchema = z.object({
 
 const audiencePreviewSchema = z.object({
   audience: z.enum(BROADCAST_AUDIENCES).default('ALL_OPTED_IN'),
+  testEmails: z.string().max(4000).optional(),
 })
 
 const localizedCopySchema = z.object({
@@ -41,6 +44,13 @@ const createBroadcastSchema = z.object({
     })
     .optional(),
   testLocale: z.enum(BROADCAST_LOCALES).optional(),
+  testEmails: z
+    .array(z.string().trim().email('One or more beta/test email addresses are invalid'))
+    .max(
+      MAX_BROADCAST_TEST_EMAILS,
+      `You can target at most ${MAX_BROADCAST_TEST_EMAILS} beta emails at once`,
+    )
+    .optional(),
   targetUrl: z
     .string()
     .trim()
@@ -135,7 +145,16 @@ adminBroadcastsRouter.get(
         )
       }
 
-      const preview = await previewBroadcastAudience(parsed.data.audience, req.user?.id ?? '')
+      const parsedTestEmails =
+        parsed.data.audience === 'TEST_GROUP' && parsed.data.testEmails
+          ? normalizeEmailList(parsed.data.testEmails)
+          : undefined
+
+      const preview = await previewBroadcastAudience(
+        parsed.data.audience,
+        req.user?.id ?? '',
+        parsedTestEmails,
+      )
       res.json({ audience: parsed.data.audience, ...preview })
     } catch (err) {
       next(err)
@@ -169,6 +188,7 @@ adminBroadcastsRouter.post('/broadcasts', requireAdmin, async (req: AuthedReques
       body: parsed.data.body,
       translations: parsed.data.translations,
       testLocale: parsed.data.testLocale,
+      testEmails: parsed.data.testEmails,
       targetUrl: parsed.data.targetUrl,
       imageUrl: parsed.data.imageUrl ?? null,
       audience: parsed.data.audience,

@@ -1,5 +1,6 @@
 import { Component, type ErrorInfo, type ReactNode } from 'react'
 import { readStoredLanguage } from '../../lib/i18n'
+import { dismissBootSplash } from '../../lib/loadingTips'
 import { translate } from '../../i18n'
 
 interface Props {
@@ -18,6 +19,7 @@ export class AppErrorBoundary extends Component<Props, State> {
   }
 
   componentDidCatch(error: Error, info: ErrorInfo) {
+    dismissBootSplash()
     console.error('[PetDesk] Uncaught UI error:', error, info.componentStack)
   }
 

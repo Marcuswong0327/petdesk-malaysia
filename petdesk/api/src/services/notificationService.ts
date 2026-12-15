@@ -1,5 +1,6 @@
 import type { Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
+import { HttpError } from '../lib/errors.js'
 import { sendMulticastPush } from '../lib/firebaseAdmin.js'
 import {
   buildReminderDueNotification,
@@ -7,6 +8,8 @@ import {
   getInactiveCutoffDate,
   isDeduplicatableType,
   normalizeBroadcastLocale,
+  normalizeEmailList,
+  parseBroadcastTestEmails,
   resolveBroadcastCopyForLocale,
   sanitizeTargetUrl,
   type BroadcastAudience,
@@ -217,13 +220,35 @@ export async function createAndPushNotifications(
   return created.map((c) => ({ id: c.id, userId: c.userId }))
 }
 
+export function resolveTestGroupEmails(
+  explicitEmails?: readonly string[],
+  envFallback: string | undefined = process.env.BROADCAST_TEST_EMAILS,
+): string[] {
+  const explicit = normalizeEmailList(explicitEmails)
+  if (explicit.length > 0) return explicit
+  return parseBroadcastTestEmails(envFallback)
+}
+
 export function buildBroadcastAudienceWhere(
   audience: BroadcastAudience,
   adminUserId: string,
   now: Date = new Date(),
+  testEmails?: readonly string[],
 ): Prisma.UserWhereInput {
   if (audience === 'TEST_SELF') {
     return { id: adminUserId }
+  }
+
+  if (audience === 'TEST_GROUP') {
+    const resolvedEmails = resolveTestGroupEmails(testEmails)
+    if (resolvedEmails.length === 0) {
+      return { id: { in: [] } }
+    }
+    return {
+      OR: resolvedEmails.map((email) => ({
+        email: { equals: email, mode: 'insensitive' },
+      })),
+    }
   }
 
   const cutoff = getInactiveCutoffDate(audience, now)
@@ -249,13 +274,17 @@ export interface BroadcastLocaleBreakdown {
 export async function previewBroadcastAudience(
   audience: BroadcastAudience,
   adminUserId: string,
+  testEmails?: readonly string[],
 ): Promise<{
   userCount: number
   pushDeviceCount: number
   localeBreakdown: BroadcastLocaleBreakdown
+  unmatchedEmails: string[]
 }> {
-  const where = buildBroadcastAudienceWhere(audience, adminUserId)
-  const [userCount, pushDeviceCount, localeGroups] = await Promise.all([
+  const where = buildBroadcastAudienceWhere(audience, adminUserId, new Date(), testEmails)
+  const resolvedTestEmails = audience === 'TEST_GROUP' ? resolveTestGroupEmails(testEmails) : []
+
+  const [userCount, pushDeviceCount, localeGroups, matchedEmailRows] = await Promise.all([
     prisma.user.count({ where }),
     prisma.pushDevice.count({ where: { user: where } }),
     prisma.user.groupBy({
@@ -263,6 +292,9 @@ export async function previewBroadcastAudience(
       where,
       _count: { _all: true },
     }),
+    audience === 'TEST_GROUP' && resolvedTestEmails.length > 0
+      ? prisma.user.findMany({ where, select: { email: true } })
+      : Promise.resolve([]),
   ])
 
   const localeBreakdown: BroadcastLocaleBreakdown = { en: 0, zh: 0, ms: 0 }
@@ -271,7 +303,17 @@ export async function previewBroadcastAudience(
     localeBreakdown[key] += group._count._all
   }
 
-  return { userCount, pushDeviceCount, localeBreakdown }
+  let unmatchedEmails: string[] = []
+  if (audience === 'TEST_GROUP' && resolvedTestEmails.length > 0) {
+    const matchedSet = new Set(
+      matchedEmailRows
+        .map((row) => row.email?.trim().toLowerCase())
+        .filter((val): val is string => Boolean(val)),
+    )
+    unmatchedEmails = resolvedTestEmails.filter((email) => !matchedSet.has(email))
+  }
+
+  return { userCount, pushDeviceCount, localeBreakdown, unmatchedEmails }
 }
 
 export interface SendManualBroadcastParams {
@@ -281,6 +323,7 @@ export interface SendManualBroadcastParams {
   body: string
   translations?: BroadcastTranslations
   testLocale?: BroadcastLocale
+  testEmails?: string[]
   targetUrl: string
   imageUrl?: string | null
   audience: BroadcastAudience
@@ -288,12 +331,25 @@ export interface SendManualBroadcastParams {
 
 export async function sendManualBroadcast(params: SendManualBroadcastParams) {
   const safeTargetUrl = sanitizeTargetUrl(params.targetUrl)
-  const where = buildBroadcastAudienceWhere(params.audience, params.createdById)
+  const where = buildBroadcastAudienceWhere(
+    params.audience,
+    params.createdById,
+    new Date(),
+    params.testEmails,
+  )
 
   const recipientRows = await prisma.user.findMany({
     where,
     select: { id: true, locale: true },
   })
+
+  if (params.audience === 'TEST_GROUP' && recipientRows.length === 0) {
+    throw new HttpError(
+      400,
+      'No PetDesk accounts matched the provided beta/test emails.',
+      'VALIDATION_ERROR',
+    )
+  }
 
   const fallbackCopy = { title: params.title, body: params.body }
   const resolvedRecipients = recipientRows.map((u) => {
