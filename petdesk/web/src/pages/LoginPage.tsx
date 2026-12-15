@@ -13,6 +13,7 @@ import {
   readPendingReferralCode,
   syncDynamicReferralManifest,
 } from '../lib/referral'
+import { peekPendingAuthRedirect } from '../lib/quickActionDeepLink'
 
 export function LoginPage() {
   const { isAuthenticated, isLoading, authMode, authError, signInWithGoogle, signInDemo } = useAuth()
@@ -45,7 +46,8 @@ export function LoginPage() {
   })
 
   if (!isLoading && isAuthenticated) {
-    return <Navigate to="/feed" replace />
+    const redirectTarget = peekPendingAuthRedirect() ?? '/feed'
+    return <Navigate to={redirectTarget} replace />
   }
 
   const handleGoogleClick = async () => {

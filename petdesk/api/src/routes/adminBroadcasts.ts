@@ -7,6 +7,7 @@ import { HttpError } from '../lib/errors.js'
 import {
   BROADCAST_AUDIENCES,
   BROADCAST_CATEGORIES,
+  BROADCAST_LOCALES,
   isValidTargetUrl,
 } from '../lib/notificationRules.js'
 import {
@@ -24,10 +25,22 @@ const audiencePreviewSchema = z.object({
   audience: z.enum(BROADCAST_AUDIENCES).default('ALL_OPTED_IN'),
 })
 
+const localizedCopySchema = z.object({
+  title: z.string().trim().min(2, 'Localized title is too short').max(80, 'Localized title must be 80 characters or fewer'),
+  body: z.string().trim().min(2, 'Localized message is too short').max(240, 'Localized message must be 240 characters or fewer'),
+})
+
 const createBroadcastSchema = z.object({
   category: z.enum(BROADCAST_CATEGORIES).default('NEWS'),
   title: z.string().trim().min(2, 'Title is too short').max(80, 'Title must be 80 characters or fewer'),
   body: z.string().trim().min(2, 'Message is too short').max(240, 'Message must be 240 characters or fewer'),
+  translations: z
+    .object({
+      zh: localizedCopySchema.optional(),
+      ms: localizedCopySchema.optional(),
+    })
+    .optional(),
+  testLocale: z.enum(BROADCAST_LOCALES).optional(),
   targetUrl: z
     .string()
     .trim()
@@ -154,6 +167,8 @@ adminBroadcastsRouter.post('/broadcasts', requireAdmin, async (req: AuthedReques
       category: parsed.data.category,
       title: parsed.data.title,
       body: parsed.data.body,
+      translations: parsed.data.translations,
+      testLocale: parsed.data.testLocale,
       targetUrl: parsed.data.targetUrl,
       imageUrl: parsed.data.imageUrl ?? null,
       audience: parsed.data.audience,

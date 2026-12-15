@@ -1,11 +1,47 @@
 /* PetDesk Standalone PWA Push Service Worker (FCM Web Push compatible) */
 
+const PENDING_NAV_TTL_MS = 10_000
+let pendingNavigation = null
+
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener('activate', (event) => {
   event.waitUntil(self.clients.claim())
+})
+
+self.addEventListener('message', (event) => {
+  const data = event.data
+  if (!data || typeof data !== 'object') return
+
+  if (data.type === 'PETDESK_NAV_ACK') {
+    if (pendingNavigation && (!data.navId || pendingNavigation.id === data.navId)) {
+      pendingNavigation = null
+    }
+    return
+  }
+
+  if (data.type === 'PETDESK_SW_READY') {
+    if (
+      pendingNavigation &&
+      Date.now() - pendingNavigation.createdAt <= PENDING_NAV_TTL_MS &&
+      event.source &&
+      typeof event.source.postMessage === 'function'
+    ) {
+      try {
+        event.source.postMessage({
+          type: 'PETDESK_NAVIGATE',
+          url: pendingNavigation.url,
+          navId: pendingNavigation.id,
+        })
+      } catch {
+        // Ignore postMessage failures on closing windows
+      }
+    } else if (pendingNavigation && Date.now() - pendingNavigation.createdAt > PENDING_NAV_TTL_MS) {
+      pendingNavigation = null
+    }
+  }
 })
 
 function sanitizeInternalUrl(rawUrl) {
@@ -169,6 +205,13 @@ self.addEventListener('notificationclick', (event) => {
           sameOriginClients.find((c) => c.visibilityState === 'visible') ||
           sameOriginClients[0]
 
+        const navId = `nav-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
+        pendingNavigation = {
+          id: navId,
+          url: safeUrl,
+          createdAt: Date.now(),
+        }
+
         try {
           await targetClient.focus()
         } catch {
@@ -179,12 +222,14 @@ self.addEventListener('notificationclick', (event) => {
           targetClient.postMessage({
             type: 'PETDESK_NAVIGATE',
             url: safeUrl,
+            navId,
           })
           return
         } catch {
           // Fallback to client.navigate only if postMessage fails and URL actually differs
           if ('navigate' in targetClient && targetClient.url !== targetHref) {
             try {
+              pendingNavigation = null
               await targetClient.navigate(targetHref)
             } catch {
               // Keep focused window alive

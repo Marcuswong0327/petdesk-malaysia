@@ -309,5 +309,89 @@ describe('Notifications, Push Devices, Manual Broadcasts & Reminder Dispatch (Po
           n.type === 'REMINDER_DUE' && n.title.includes('Heartworm Chew'),
       ),
     ).toBe(true)
+
+    // 8. Localized manual broadcast (EN / ZH / MS) with ?action=quick-log deep link & localeBreakdown preview
+    await prisma.user.update({ where: { id: aliceId }, data: { locale: 'zh' } })
+    await prisma.user.update({ where: { id: dormantId }, data: { locale: 'ms' } })
+
+    const previewAll = await request(app)
+      .get('/api/admin/broadcasts/audience-preview?audience=ALL_OPTED_IN')
+      .set(adminHeaders())
+      .expect(200)
+    expect(previewAll.body.localeBreakdown).toBeDefined()
+    expect(previewAll.body.localeBreakdown.zh).toBeGreaterThanOrEqual(1)
+    expect(previewAll.body.localeBreakdown.ms).toBeGreaterThanOrEqual(1)
+
+    await request(app)
+      .post('/api/admin/broadcasts')
+      .set(adminHeaders())
+      .send({
+        category: 'NEWS',
+        title: 'Log a quick care entry (+5 pts)',
+        body: 'Tap to open Quick Logs for your furbaby today.',
+        translations: {
+          zh: {
+            title: '5秒打卡毛孩日常（+5 积分）',
+            body: '点击立即记录今天的一餐或散步，累积奖励积分。',
+          },
+          ms: {
+            title: 'Catat penjagaan si bulus (+5 mata)',
+            body: 'Ketik untuk rekod rutin hari ini dan kumpul mata ganjaran.',
+          },
+        },
+        targetUrl: '/calendar?action=quick-log',
+        audience: 'ALL_OPTED_IN',
+      })
+      .expect(201)
+
+    const aliceLocalizedInbox = await request(app)
+      .get('/api/notifications?limit=5')
+      .set(devAuthHeaders(ALICE))
+      .expect(200)
+    const aliceQuickLogNotif = aliceLocalizedInbox.body.items.find(
+      (n: { targetUrl: string }) => n.targetUrl === '/calendar?action=quick-log',
+    )
+    expect(aliceQuickLogNotif).toBeDefined()
+    expect(aliceQuickLogNotif.title).toBe('5秒打卡毛孩日常（+5 积分）')
+
+    const dormantLocalizedInbox = await request(app)
+      .get('/api/notifications?limit=5')
+      .set(devAuthHeaders(DORMANT))
+      .expect(200)
+    const dormantQuickLogNotif = dormantLocalizedInbox.body.items.find(
+      (n: { targetUrl: string }) => n.targetUrl === '/calendar?action=quick-log',
+    )
+    expect(dormantQuickLogNotif).toBeDefined()
+    expect(dormantQuickLogNotif.title).toBe('Catat penjagaan si bulus (+5 mata)')
+
+    // TEST_SELF with testLocale override previews Chinese directly on admin account
+    await request(app)
+      .post('/api/admin/broadcasts')
+      .set(adminHeaders())
+      .send({
+        category: 'NEWS',
+        title: 'Set a reminder (+5 pts)',
+        body: 'Never miss meds or grooming.',
+        translations: {
+          zh: {
+            title: '设一个毛孩提醒（+5 积分）',
+            body: '驱虫、美容、打疫苗不再忘记。',
+          },
+        },
+        testLocale: 'zh',
+        targetUrl: '/calendar?action=reminder',
+        audience: 'TEST_SELF',
+      })
+      .expect(201)
+
+    const adminInbox = await request(app)
+      .get('/api/notifications?limit=5')
+      .set(adminHeaders())
+      .expect(200)
+    const adminReminderTest = adminInbox.body.items.find(
+      (n: { targetUrl: string }) => n.targetUrl === '/calendar?action=reminder',
+    )
+    expect(adminReminderTest).toBeDefined()
+    expect(adminReminderTest.title).toBe('设一个毛孩提醒（+5 积分）')
   })
 })

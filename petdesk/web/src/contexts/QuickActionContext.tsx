@@ -1,6 +1,11 @@
-import { createContext, useContext, useState, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api, type PetItem } from '../lib/api'
+import {
+  parseQuickActionFromSearch,
+  stripQuickActionFromSearch,
+} from '../lib/quickActionDeepLink'
 import { useAuth } from './AuthContext'
 
 export type ActionSheetView = 'quick-logs' | 'reminder-category'
@@ -37,7 +42,9 @@ function readStoredPetId(): string | null {
 const QuickActionContext = createContext<QuickActionContextValue | null>(null)
 
 export function QuickActionProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth()
+  const { isAuthenticated, isLoading } = useAuth()
+  const location = useLocation()
+  const navigate = useNavigate()
   const [sheetOpen, setSheetOpen] = useState(false)
   const [sheetInitialView, setSheetInitialView] = useState<ActionSheetView>('quick-logs')
   const [sheetDefaultDate, setSheetDefaultDate] = useState<Date | null>(null)
@@ -71,16 +78,26 @@ export function QuickActionProvider({ children }: { children: ReactNode }) {
     }
   }
 
-  const openSheet = (opts?: OpenSheetOptions) => {
+  const openSheet = useCallback((opts?: OpenSheetOptions) => {
     setSheetInitialView(opts?.initialView ?? 'quick-logs')
     setSheetDefaultDate(opts?.defaultDate ?? null)
     setSheetSessionKey((k) => k + 1)
     setSheetOpen(true)
-  }
+  }, [])
 
-  const closeSheet = () => {
+  const closeSheet = useCallback(() => {
     setSheetOpen(false)
-  }
+  }, [])
+
+  // External browser URL deep-link sync (?action=quick-log | ?action=reminder) (AGENTS.md 4.6)
+  useEffect(() => {
+    if (isLoading || !isAuthenticated) return
+    const actionView = parseQuickActionFromSearch(location.search)
+    if (!actionView) return
+    openSheet({ initialView: actionView })
+    const cleanedSearch = stripQuickActionFromSearch(location.search)
+    navigate(`${location.pathname}${cleanedSearch}${location.hash}`, { replace: true })
+  }, [isAuthenticated, isLoading, location.hash, location.pathname, location.search, navigate, openSheet])
 
   return (
     <QuickActionContext.Provider

@@ -6,9 +6,13 @@ import {
   chunkArray,
   getInactiveCutoffDate,
   isDeduplicatableType,
+  normalizeBroadcastLocale,
+  resolveBroadcastCopyForLocale,
   sanitizeTargetUrl,
   type BroadcastAudience,
   type BroadcastCategory,
+  type BroadcastLocale,
+  type BroadcastTranslations,
   type NotificationType,
 } from '../lib/notificationRules.js'
 
@@ -236,16 +240,38 @@ export function buildBroadcastAudienceWhere(
   return { notifyPromotions: true }
 }
 
+export interface BroadcastLocaleBreakdown {
+  en: number
+  zh: number
+  ms: number
+}
+
 export async function previewBroadcastAudience(
   audience: BroadcastAudience,
   adminUserId: string,
-): Promise<{ userCount: number; pushDeviceCount: number }> {
+): Promise<{
+  userCount: number
+  pushDeviceCount: number
+  localeBreakdown: BroadcastLocaleBreakdown
+}> {
   const where = buildBroadcastAudienceWhere(audience, adminUserId)
-  const [userCount, pushDeviceCount] = await Promise.all([
+  const [userCount, pushDeviceCount, localeGroups] = await Promise.all([
     prisma.user.count({ where }),
     prisma.pushDevice.count({ where: { user: where } }),
+    prisma.user.groupBy({
+      by: ['locale'],
+      where,
+      _count: { _all: true },
+    }),
   ])
-  return { userCount, pushDeviceCount }
+
+  const localeBreakdown: BroadcastLocaleBreakdown = { en: 0, zh: 0, ms: 0 }
+  for (const group of localeGroups) {
+    const key = normalizeBroadcastLocale(group.locale)
+    localeBreakdown[key] += group._count._all
+  }
+
+  return { userCount, pushDeviceCount, localeBreakdown }
 }
 
 export interface SendManualBroadcastParams {
@@ -253,6 +279,8 @@ export interface SendManualBroadcastParams {
   category: BroadcastCategory
   title: string
   body: string
+  translations?: BroadcastTranslations
+  testLocale?: BroadcastLocale
   targetUrl: string
   imageUrl?: string | null
   audience: BroadcastAudience
@@ -264,9 +292,21 @@ export async function sendManualBroadcast(params: SendManualBroadcastParams) {
 
   const recipientRows = await prisma.user.findMany({
     where,
-    select: { id: true },
+    select: { id: true, locale: true },
   })
-  const recipientIds = recipientRows.map((u) => u.id)
+
+  const fallbackCopy = { title: params.title, body: params.body }
+  const resolvedRecipients = recipientRows.map((u) => {
+    const targetLocale =
+      params.audience === 'TEST_SELF' && params.testLocale ? params.testLocale : u.locale
+    const resolved = resolveBroadcastCopyForLocale(fallbackCopy, params.translations, targetLocale)
+    return {
+      userId: u.id,
+      locale: resolved.locale,
+      title: resolved.title,
+      body: resolved.body,
+    }
+  })
 
   const campaign = await prisma.$transaction(async (tx) => {
     const createdCampaign = await tx.broadcastCampaign.create({
@@ -278,7 +318,7 @@ export async function sendManualBroadcast(params: SendManualBroadcastParams) {
         targetUrl: safeTargetUrl,
         imageUrl: params.imageUrl ?? null,
         audience: params.audience,
-        recipientCount: recipientIds.length,
+        recipientCount: resolvedRecipients.length,
       },
       select: {
         id: true,
@@ -296,15 +336,15 @@ export async function sendManualBroadcast(params: SendManualBroadcastParams) {
       },
     })
 
-    for (const batch of chunkArray(recipientIds, 500)) {
+    for (const batch of chunkArray(resolvedRecipients, 500)) {
       await tx.notification.createMany({
-        data: batch.map((userId) => ({
-          userId,
+        data: batch.map((recipient) => ({
+          userId: recipient.userId,
           actorId: null,
           broadcastId: createdCampaign.id,
           type: params.category,
-          title: params.title,
-          body: params.body,
+          title: recipient.title,
+          body: recipient.body,
           targetUrl: safeTargetUrl,
           imageUrl: params.imageUrl ?? null,
         })),
@@ -314,39 +354,60 @@ export async function sendManualBroadcast(params: SendManualBroadcastParams) {
     return createdCampaign
   })
 
-  // Post-commit multicast push dispatch
+  // Post-commit multicast push dispatch grouped by effective locale (at most 3 batches: en/zh/ms)
   let pushAttemptedCount = 0
   let pushSentCount = 0
   let pushFailedCount = 0
+  const allInvalidTokens: string[] = []
 
-  if (recipientIds.length > 0) {
-    const deviceTokens: string[] = []
-    for (const userBatch of chunkArray(recipientIds, 500)) {
-      const devices = await prisma.pushDevice.findMany({
-        where: { userId: { in: userBatch } },
-        select: { token: true },
-      })
-      for (const d of devices) {
-        deviceTokens.push(d.token)
+  if (resolvedRecipients.length > 0) {
+    const buckets = new Map<
+      BroadcastLocale,
+      { title: string; body: string; userIds: string[] }
+    >()
+    for (const recipient of resolvedRecipients) {
+      const existing = buckets.get(recipient.locale)
+      if (existing) {
+        existing.userIds.push(recipient.userId)
+      } else {
+        buckets.set(recipient.locale, {
+          title: recipient.title,
+          body: recipient.body,
+          userIds: [recipient.userId],
+        })
       }
     }
 
-    if (deviceTokens.length > 0) {
-      const pushResult = await sendMulticastPush(deviceTokens, {
-        title: params.title,
-        body: params.body,
-        targetUrl: safeTargetUrl,
-        type: params.category,
-        notificationId: campaign.id,
-        imageUrl: params.imageUrl ?? null,
-      })
+    for (const bucket of buckets.values()) {
+      const deviceTokens: string[] = []
+      for (const userBatch of chunkArray(bucket.userIds, 500)) {
+        const devices = await prisma.pushDevice.findMany({
+          where: { userId: { in: userBatch } },
+          select: { token: true },
+        })
+        for (const d of devices) {
+          deviceTokens.push(d.token)
+        }
+      }
 
-      pushAttemptedCount = pushResult.attempted
-      pushSentCount = pushResult.sent
-      pushFailedCount = pushResult.failed
+      if (deviceTokens.length > 0) {
+        const pushResult = await sendMulticastPush(deviceTokens, {
+          title: bucket.title,
+          body: bucket.body,
+          targetUrl: safeTargetUrl,
+          type: params.category,
+          notificationId: campaign.id,
+          imageUrl: params.imageUrl ?? null,
+        })
 
-      await pruneInvalidPushTokens(pushResult.invalidTokens)
+        pushAttemptedCount += pushResult.attempted
+        pushSentCount += pushResult.sent
+        pushFailedCount += pushResult.failed
+        allInvalidTokens.push(...pushResult.invalidTokens)
+      }
     }
+
+    await pruneInvalidPushTokens(allInvalidTokens)
   }
 
   const updatedCampaign = await prisma.broadcastCampaign.update({
