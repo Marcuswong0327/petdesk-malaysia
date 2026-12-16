@@ -537,6 +537,48 @@ export interface PresignResponse {
   expiresInSeconds: number
 }
 
+export type FeedbackCategory = 'BUG' | 'IDEA' | 'OTHER'
+export type FeedbackStatus = 'UNREAD' | 'READ' | 'ARCHIVED'
+
+export interface FeedbackSummary {
+  total: number
+  unread: number
+  read: number
+  archived: number
+  bugs: number
+  ideas: number
+  other: number
+}
+
+export interface AdminFeedbackItem {
+  id: string
+  userId: string
+  category: FeedbackCategory
+  message: string
+  screenshotObjectKey: string | null
+  screenshotUrl: string | null
+  pagePath: string | null
+  locale: string | null
+  clientEnv: string | null
+  status: FeedbackStatus
+  readAt: string | null
+  archivedAt: string | null
+  createdAt: string
+  updatedAt: string
+  user: {
+    id: string
+    displayName: string
+    email: string | null
+    avatarUrl: string | null
+  }
+}
+
+export interface AdminFeedbackListResponse {
+  summary: FeedbackSummary
+  items: AdminFeedbackItem[]
+  nextCursor: string | null
+}
+
 export type AuthHeaderProvider = () => Promise<Record<string, string>>
 
 const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/+$/, '')
@@ -703,7 +745,7 @@ export const api = {
   presignUpload: (
     mimeType: string,
     sizeBytes: number,
-    scope: 'posts' | 'logs' | 'gallery' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
   ) =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
@@ -711,7 +753,7 @@ export const api = {
     }),
   presignUploadBatch: (
     files: Array<{ mimeType: string; sizeBytes: number }>,
-    scope: 'posts' | 'logs' | 'gallery' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
   ) =>
     requestJson<{ items: PresignResponse[] }>('/api/uploads/presign-batch', {
       method: 'POST',
@@ -1074,6 +1116,55 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+
+  submitFeedback: (payload: {
+    category: FeedbackCategory
+    message: string
+    screenshot?: { objectKey: string; url: string } | null
+    pagePath?: string | null
+    locale?: string | null
+    clientEnv?: string | null
+  }) =>
+    requestJson<{
+      feedback: {
+        id: string
+        category: FeedbackCategory
+        message: string
+        screenshotUrl: string | null
+        status: FeedbackStatus
+        createdAt: string
+      }
+    }>('/api/feedback', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  getAdminFeedbackUnreadCount: () =>
+    requestJson<{ unreadCount: number }>('/api/admin/feedback/unread-count'),
+
+  getAdminFeedback: (params?: {
+    status?: 'ALL' | FeedbackStatus
+    category?: 'ALL' | FeedbackCategory
+    cursor?: string
+    limit?: number
+  }) => {
+    const qs = new URLSearchParams()
+    if (params?.status) qs.set('status', params.status)
+    if (params?.category) qs.set('category', params.category)
+    if (params?.cursor) qs.set('cursor', params.cursor)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return requestJson<AdminFeedbackListResponse>(`/api/admin/feedback${query ? `?${query}` : ''}`)
+  },
+
+  updateAdminFeedbackStatus: (feedbackId: string, status: FeedbackStatus) =>
+    requestJson<{ feedback: AdminFeedbackItem; unreadCount: number }>(
+      `/api/admin/feedback/${encodeURIComponent(feedbackId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      },
+    ),
 }
 
 export interface UploadedPhotoResult {
@@ -1085,7 +1176,7 @@ export interface UploadedPhotoResult {
 
 export async function uploadPhotoFiles(
   files: File[],
-  scope: 'posts' | 'logs' | 'gallery' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
 ): Promise<UploadedPhotoResult[]> {
   if (files.length === 0) return []
 
@@ -1119,7 +1210,7 @@ export async function uploadPhotoFiles(
 
 export async function uploadPhotoFile(
   file: File,
-  scope: 'posts' | 'logs' | 'gallery' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
 ): Promise<UploadedPhotoResult> {
   const [uploaded] = await uploadPhotoFiles([file], scope)
   return uploaded

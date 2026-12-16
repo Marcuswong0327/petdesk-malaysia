@@ -46,6 +46,7 @@ export const en = {
   'nav.profileSaved': 'Profile & Saved',
   'nav.profileShort': 'Profile',
   'nav.notifications': 'Notifications',
+  'nav.feedback': 'Feedback',
   'nav.quickLogReminder': 'Quick Log & Reminder',
   'nav.openQuickLogsAria': 'Open Quick Logs and Reminders',
   'nav.primaryNavAria': 'Primary navigation',
@@ -706,6 +707,26 @@ export const en = {
   'loading.tip6': 'Log daily pet habits and complete reminders to earn Paw Points for real rewards.',
   'loading.tip7': 'Pull down on the community feed anytime to refresh the latest pet updates.',
   'loading.tip8': 'Invite fellow pet parents from Profile to earn bonus Paw Points together.',
+
+  // App Feedback
+  'feedback.title': 'Feedback',
+  'feedback.subtitle': 'Bug or idea? Tell us.',
+  'feedback.category.bug': 'Bug',
+  'feedback.category.idea': 'Idea',
+  'feedback.category.other': 'Other',
+  'feedback.placeholder': 'Write here...',
+  'feedback.addPhoto': 'Photo',
+  'feedback.removePhotoAria': 'Remove screenshot',
+  'feedback.send': 'Send',
+  'feedback.sending': 'Sending...',
+  'feedback.sentToast': 'Thanks for your feedback!',
+  'feedback.emptyError': 'Please write a short message.',
+  'feedback.photoTypeError': 'JPEG, PNG, or WebP only.',
+  'feedback.photoSizeError': 'Max photo size is 10 MB.',
+  'feedback.sendFailed': 'Could not send feedback. Try again.',
+  'feedback.profileCta': 'Share a bug or idea',
+  'feedback.openAria': 'Send feedback',
+  'feedback.closeAria': 'Close feedback',
 } as const
 
 export type TranslationKey = keyof typeof en

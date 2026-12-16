@@ -62,6 +62,7 @@ model User {
   broadcastCampaigns    BroadcastCampaign[]
   pointLedger           PointLedger[]
   rewardRedemptions     RewardRedemption[]
+  appFeedbacks          AppFeedback[]
 
   @@index([notifyPromotions, lastActiveAt])
   @@index([referredById, createdAt(sort: Desc)])
@@ -427,4 +428,29 @@ model RewardRedemption {
   @@index([userId, createdAt(sort: Desc), id(sort: Desc)])
   @@index([status, createdAt(sort: Desc), id(sort: Desc)])
   @@map("reward_redemptions")
+}
+
+model AppFeedback {
+  id                  String    @id @default(cuid())
+  userId              String    @map("user_id")
+  category            String    @default("IDEA")
+  message             String
+  screenshotObjectKey String?   @map("screenshot_object_key")
+  screenshotUrl       String?   @map("screenshot_url")
+  pagePath            String?   @map("page_path")
+  locale              String?
+  clientEnv           String?   @map("client_env")
+  status              String    @default("UNREAD")
+  readAt              DateTime? @map("read_at")
+  archivedAt          DateTime? @map("archived_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([createdAt(sort: Desc), id(sort: Desc)])
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([category, status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("app_feedback")
 }

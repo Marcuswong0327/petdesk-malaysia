@@ -43,6 +43,9 @@ const AdminReferralsPage = lazy(() =>
 const AdminRewardsPage = lazy(() =>
   import('./pages/AdminRewardsPage').then((m) => ({ default: m.AdminRewardsPage })),
 )
+const AdminFeedbackPage = lazy(() =>
+  import('./pages/AdminFeedbackPage').then((m) => ({ default: m.AdminFeedbackPage })),
+)
 
 function BootSplashDismissal({ ready }: { ready: boolean }) {
   // External DOM sync: fade out the pre-React index.html boot splash once auth & route are ready
@@ -205,6 +208,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <AdminRewardsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/admin/feedback"
+          element={
+            <ProtectedRoute>
+              <AdminFeedbackPage />
             </ProtectedRoute>
           }
         />
