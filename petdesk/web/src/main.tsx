@@ -6,6 +6,7 @@ import { AuthProvider } from './contexts/AuthContext'
 import { LanguageProvider } from './contexts/LanguageContext'
 import { ThemeProvider } from './contexts/ThemeContext'
 import { QuickActionProvider } from './contexts/QuickActionContext'
+import { FeedbackProvider } from './contexts/FeedbackContext'
 import { NotificationProvider } from './contexts/NotificationContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { UploadQueueProvider } from './contexts/UploadQueueContext'
@@ -34,9 +35,11 @@ createRoot(document.getElementById('root')!).render(
                 <UploadQueueProvider>
                   <NotificationProvider>
                     <QuickActionProvider>
-                      <AppErrorBoundary>
-                        <App />
-                      </AppErrorBoundary>
+                      <FeedbackProvider>
+                        <AppErrorBoundary>
+                          <App />
+                        </AppErrorBoundary>
+                      </FeedbackProvider>
                     </QuickActionProvider>
                   </NotificationProvider>
                 </UploadQueueProvider>

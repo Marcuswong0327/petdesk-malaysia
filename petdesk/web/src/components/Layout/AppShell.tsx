@@ -7,8 +7,10 @@ import {
   ChevronRight,
   Gift,
   Images,
+  Inbox,
   Megaphone,
   MessageSquareHeart,
+  MessageSquarePlus,
   PawPrint,
   Plus,
   UserRound,
@@ -24,9 +26,12 @@ import {
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useQuickAction } from '../../contexts/QuickActionContext'
+import { useFeedback } from '../../contexts/FeedbackContext'
 import { useNotifications } from '../../contexts/NotificationContext'
+import { useAdminFeedbackUnreadCount } from '../../hooks/useAdminFeedbackUnreadCount'
 import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
+import { FeedbackSheet } from '../Feedback/FeedbackSheet'
 import { NotificationDrawer } from '../Notifications/NotificationDrawer'
 import { PushOnboardingSheet } from '../Notifications/PushOnboardingSheet'
 import { PullToRefresh } from './PullToRefresh'
@@ -43,8 +48,10 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { user } = useAuth()
   const { t } = useLanguage()
   const { openSheet, sheetOpen } = useQuickAction()
+  const { openFeedback } = useFeedback()
   const { unreadCount, openDrawer, closeDrawer, foregroundToast, dismissForegroundToast } =
     useNotifications()
+  const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -212,6 +219,15 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               )}
             </button>
 
+            <button
+              type="button"
+              onClick={openFeedback}
+              className={`${NAV_LINK_BASE} w-full text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)] cursor-pointer`}
+            >
+              <MessageSquarePlus className="h-5 w-5 shrink-0" />
+              {t('nav.feedback')}
+            </button>
+
             {user?.isAdmin && (
               <>
                 <NavLink
@@ -260,6 +276,26 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 >
                   <Gift className="h-5 w-5 shrink-0" />
                   Rewards Admin
+                </NavLink>
+                <NavLink
+                  to="/admin/feedback"
+                  className={({ isActive }) =>
+                    `${NAV_LINK_BASE} justify-between ${
+                      isActive
+                        ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                    }`
+                  }
+                >
+                  <span className="flex items-center gap-3">
+                    <Inbox className="h-5 w-5 shrink-0" />
+                    Feedback Admin
+                  </span>
+                  {adminFeedbackUnreadCount > 0 && (
+                    <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[11px] font-extrabold text-white">
+                      {adminFeedbackUnreadCount > 99 ? '99+' : adminFeedbackUnreadCount}
+                    </span>
+                  )}
                 </NavLink>
               </>
             )}
@@ -445,6 +481,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       )}
 
       <QuickActionSheet />
+      <FeedbackSheet />
       <NotificationDrawer />
       <PushOnboardingSheet />
     </div>

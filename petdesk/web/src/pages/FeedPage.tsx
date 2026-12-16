@@ -1,11 +1,12 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Bell, Loader2, PenSquare, Search, X } from 'lucide-react'
+import { Bell, Loader2, MessageSquarePlus, PenSquare, Search, X } from 'lucide-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
+import { useFeedback } from '../contexts/FeedbackContext'
 import { api } from '../lib/api'
 import { shouldAutoPollFeed } from '../lib/pullToRefresh'
 import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
@@ -21,6 +22,7 @@ export function FeedPage() {
   const { t } = useLanguage()
   const { openSheet } = useQuickAction()
   const { unreadCount, openDrawer } = useNotifications()
+  const { openFeedback } = useFeedback()
   const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
   const [searchParams, setSearchParams] = useSearchParams()
   const tab: 'all' | 'following' = searchParams.get('tab') === 'following' ? 'following' : 'all'
@@ -90,16 +92,26 @@ export function FeedPage() {
           {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
         </button>
 
-        <h1 className="font-heading text-lg font-extrabold text-[var(--color-text)]">
+        <h1 className="truncate font-heading text-lg font-extrabold text-[var(--color-text)]">
           {t('nav.community')}
         </h1>
 
-        <div className="flex items-center gap-2">
+        <div className="flex items-center gap-1.5 sm:gap-2">
+          <button
+            type="button"
+            onClick={openFeedback}
+            aria-label={t('feedback.openAria')}
+            title={t('feedback.title')}
+            className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] sm:h-10 sm:w-10 cursor-pointer"
+          >
+            <MessageSquarePlus className="h-5 w-5" />
+          </button>
+
           <button
             type="button"
             onClick={openDrawer}
             aria-label={t('feed.openNotificationsAria')}
-            className="motion-press relative flex h-10 w-10 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] cursor-pointer"
+            className="motion-press relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] sm:h-10 sm:w-10 cursor-pointer"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
@@ -113,7 +125,7 @@ export function FeedPage() {
             type="button"
             onClick={() => setComposeOpen(true)}
             aria-label={t('feed.createPostAria')}
-            className="motion-press flex h-10 w-10 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] cursor-pointer"
+            className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] sm:h-10 sm:w-10 cursor-pointer"
           >
             <PenSquare className="h-5 w-5" />
           </button>

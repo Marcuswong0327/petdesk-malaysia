@@ -19,6 +19,8 @@ import { referralsRouter } from './routes/referrals.js'
 import { adminReferralsRouter } from './routes/adminReferrals.js'
 import { rewardsRouter } from './routes/rewards.js'
 import { adminRewardsRouter } from './routes/adminRewards.js'
+import { feedbackRouter } from './routes/feedback.js'
+import { adminFeedbackRouter } from './routes/adminFeedback.js'
 
 export function createApp() {
   const app = express()
@@ -68,9 +70,11 @@ export function createApp() {
   app.use('/api/notifications', notificationsRouter)
   app.use('/api/referrals', referralsRouter)
   app.use('/api/rewards', rewardsRouter)
+  app.use('/api/feedback', feedbackRouter)
   app.use('/api/admin', adminBroadcastsRouter)
   app.use('/api/admin', adminReferralsRouter)
   app.use('/api/admin', adminRewardsRouter)
+  app.use('/api/admin', adminFeedbackRouter)
   app.use('/api', commentsRouter)
 
   app.use((_req, res) => {

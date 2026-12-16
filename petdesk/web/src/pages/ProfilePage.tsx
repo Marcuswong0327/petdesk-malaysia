@@ -1,12 +1,23 @@
 import { useState, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
-import { Edit3, Gift, Loader2, LogOut, Megaphone } from 'lucide-react'
+import {
+  ChevronRight,
+  Edit3,
+  Gift,
+  Inbox,
+  Loader2,
+  LogOut,
+  Megaphone,
+  MessageSquarePlus,
+} from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { useFeedback } from '../contexts/FeedbackContext'
 import { useToast } from '../contexts/ToastContext'
+import { useAdminFeedbackUnreadCount } from '../hooks/useAdminFeedbackUnreadCount'
 import { api } from '../lib/api'
 import {
   patchAuthMe,
@@ -28,6 +39,8 @@ import { RewardsEntryCard } from '../components/Profile/RewardsEntryCard'
 export function ProfilePage() {
   const { user, signOut } = useAuth()
   const { t } = useLanguage()
+  const { openFeedback } = useFeedback()
+  const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
   const queryClient = useQueryClient()
   const { showToast } = useToast()
   const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
@@ -137,6 +150,18 @@ export function ProfilePage() {
                   >
                     <Gift className="h-3.5 w-3.5" />
                     Rewards Admin
+                  </Link>
+                  <Link
+                    to="/admin/feedback"
+                    className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-teal-700"
+                  >
+                    <Inbox className="h-3.5 w-3.5" />
+                    Feedback
+                    {adminFeedbackUnreadCount > 0 && (
+                      <span className="rounded-full bg-[#ffffff] px-1.5 py-0.2 text-[10px] font-extrabold text-teal-700">
+                        {adminFeedbackUnreadCount > 99 ? '99+' : adminFeedbackUnreadCount}
+                      </span>
+                    )}
                   </Link>
                 </>
               )}
@@ -267,6 +292,30 @@ export function ProfilePage() {
 
       {/* Notification Preferences & Home Screen Setup */}
       {user && <NotificationSettingsCard />}
+
+      {/* Compact App Feedback Entry */}
+      {user && (
+        <button
+          type="button"
+          onClick={openFeedback}
+          className="petdesk-card motion-press mt-4 flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+              <MessageSquarePlus className="h-4.5 w-4.5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
+                {t('feedback.title')}
+              </span>
+              <span className="block truncate text-xs text-[var(--color-text-muted)]">
+                {t('feedback.profileCta')}
+              </span>
+            </span>
+          </span>
+          <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />
+        </button>
+      )}
 
       {/* My Posts / Saved Collections Tabs */}
       <div className="my-4 flex gap-2.5">
