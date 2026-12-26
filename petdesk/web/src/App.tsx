@@ -44,6 +44,9 @@ const VetSummaryPage = lazy(() =>
 const PublicVetSummaryPage = lazy(() =>
   import('./pages/PublicVetSummaryPage').then((m) => ({ default: m.PublicVetSummaryPage })),
 )
+const VaultPage = lazy(() =>
+  import('./pages/VaultPage').then((m) => ({ default: m.VaultPage })),
+)
 const AdminBroadcastPage = lazy(() =>
   import('./pages/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })),
 )
@@ -216,6 +219,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <VetSummaryPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/vault"
+          element={
+            <ProtectedRoute>
+              <VaultPage />
             </ProtectedRoute>
           }
         />

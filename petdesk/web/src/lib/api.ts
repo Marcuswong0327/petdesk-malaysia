@@ -596,6 +596,100 @@ export interface PublicVetSummaryResponse {
   summary: VetSummaryDocument
 }
 
+export type HealthRecordType =
+  | 'VACCINE'
+  | 'VET_VISIT'
+  | 'LAB_RESULT'
+  | 'PRESCRIPTION'
+  | 'MICROCHIP'
+  | 'INSURANCE'
+  | 'OTHER'
+
+export type ExpenseCategory =
+  | 'VET'
+  | 'FOOD'
+  | 'GROOMING'
+  | 'MEDICATION'
+  | 'SUPPLIES'
+  | 'BOARDING'
+  | 'INSURANCE'
+  | 'OTHER'
+
+export interface PetHealthRecordItem {
+  id: string
+  petId: string
+  recordType: HealthRecordType
+  title: string
+  providerName: string | null
+  referenceNo: string | null
+  recordedAt: string
+  expiresAt: string | null
+  note: string | null
+  attachmentObjectKey: string | null
+  attachmentUrl: string | null
+  createdAt: string
+  createdBy: { id: string; displayName: string }
+}
+
+export interface HealthRecordsQuota {
+  currentCount: number
+  freeLimit: number
+  plusLimit: number
+  effectiveLimit: number
+  plan: string
+  canAddMore: boolean
+}
+
+export interface PetHealthRecordsResponse {
+  items: PetHealthRecordItem[]
+  quota: HealthRecordsQuota
+}
+
+export interface PetExpenseItem {
+  id: string
+  petId: string
+  category: ExpenseCategory
+  title: string
+  amountCents: number
+  currency: string
+  spentAt: string
+  vendorName: string | null
+  note: string | null
+  receiptObjectKey: string | null
+  receiptUrl: string | null
+  createdAt: string
+  createdBy: { id: string; displayName: string }
+}
+
+export interface ExpenseCategoryTotal {
+  category: ExpenseCategory
+  totalCents: number
+  count: number
+}
+
+export interface PetExpensesQuota {
+  monthKey: string
+  currentMonthCount: number
+  freeMonthlyLimit: number
+  plusMonthlyLimit: number
+  effectiveMonthlyLimit: number
+  plan: string
+  canAddMoreThisMonth: boolean
+  canViewYearly: boolean
+}
+
+export interface PetExpensesResponse {
+  period: 'month' | 'year'
+  monthKey: string
+  year: number
+  currency: string
+  totalCents: number
+  count: number
+  byCategory: ExpenseCategoryTotal[]
+  items: PetExpenseItem[]
+  quota: PetExpensesQuota
+}
+
 export interface OptimisticUploadState {
   tempId: string
   status: 'uploading' | 'failed'
@@ -993,7 +1087,7 @@ export const api = {
   presignUpload: (
     mimeType: string,
     sizeBytes: number,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
   ) =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
@@ -1001,7 +1095,7 @@ export const api = {
     }),
   presignUploadBatch: (
     files: Array<{ mimeType: string; sizeBytes: number }>,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
   ) =>
     requestJson<{ items: PresignResponse[] }>('/api/uploads/presign-batch', {
       method: 'POST',
@@ -1102,6 +1196,73 @@ export const api = {
   getPublicVetSummary: (token: string) =>
     requestPublicJson<PublicVetSummaryResponse>(
       `/api/vet-summary/public/${encodeURIComponent(token)}`,
+    ),
+
+  getPetHealthRecords: (petId: string) =>
+    requestJson<PetHealthRecordsResponse>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/records`,
+    ),
+  createPetHealthRecord: (
+    petId: string,
+    payload: {
+      recordType: HealthRecordType
+      title: string
+      providerName?: string | null
+      referenceNo?: string | null
+      recordedAt: string
+      expiresAt?: string | null
+      note?: string | null
+      attachment?: { objectKey: string; url: string } | null
+    },
+  ) =>
+    requestJson<{ record: PetHealthRecordItem }>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/records`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deletePetHealthRecord: (petId: string, recordId: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/records/${encodeURIComponent(recordId)}`,
+      { method: 'DELETE' },
+    ),
+
+  getPetExpenses: (
+    petId: string,
+    params?: { month?: string; period?: 'month' | 'year' },
+  ) => {
+    const qs = new URLSearchParams()
+    if (params?.month) qs.set('month', params.month)
+    if (params?.period) qs.set('period', params.period)
+    const query = qs.toString()
+    return requestJson<PetExpensesResponse>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/expenses${query ? `?${query}` : ''}`,
+    )
+  },
+  createPetExpense: (
+    petId: string,
+    payload: {
+      category: ExpenseCategory
+      title: string
+      amountCents: number
+      spentAt: string
+      vendorName?: string | null
+      note?: string | null
+      receipt?: { objectKey: string; url: string } | null
+    },
+  ) =>
+    requestJson<{ expense: PetExpenseItem }>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/expenses`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  deletePetExpense: (petId: string, expenseId: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/expenses/${encodeURIComponent(expenseId)}`,
+      { method: 'DELETE' },
     ),
 
   getGallery: (params: { petId: string; cursor?: string | null; limit?: number }) => {
@@ -1497,7 +1658,7 @@ export interface UploadedPhotoResult {
 
 export async function uploadPhotoFiles(
   files: File[],
-  scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
 ): Promise<UploadedPhotoResult[]> {
   if (files.length === 0) return []
 
@@ -1531,7 +1692,7 @@ export async function uploadPhotoFiles(
 
 export async function uploadPhotoFile(
   file: File,
-  scope: 'posts' | 'logs' | 'gallery' | 'feedback' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
 ): Promise<UploadedPhotoResult> {
   const [uploaded] = await uploadPhotoFiles([file], scope)
   return uploaded
