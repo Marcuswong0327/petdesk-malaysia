@@ -16,7 +16,6 @@ import {
   MessageCircle,
   PackageCheck,
   Sparkles,
-  Trophy,
   Users,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -373,7 +372,6 @@ export function RewardsPage() {
                       ((data.streak.currentStreak === 0 && dayNumber === 1) ||
                         (data.streak.currentStreak > 0 &&
                           ((data.streak.cycleDay % 7) + 1 === dayNumber)))
-                    const isJackpot = dayNumber === 7
 
                     return (
                       <div
@@ -383,9 +381,7 @@ export function RewardsPage() {
                             ? 'border-amber-300 bg-amber-50 text-amber-900 dark:border-amber-500/40 dark:bg-amber-500/15 dark:text-amber-200'
                             : isNextTarget
                               ? 'border-[var(--color-primary)] bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                              : isJackpot
-                                ? 'border-orange-200 bg-orange-50/40 text-[var(--color-text)] dark:border-orange-500/35 dark:bg-orange-500/10'
-                                : 'border-[var(--color-divider)] bg-[var(--color-cream-soft)]/50 text-[var(--color-text-muted)]'
+                              : 'border-[var(--color-divider)] bg-[var(--color-cream-soft)]/50 text-[var(--color-text-muted)]'
                         }`}
                       >
                         <p className="text-[10px] font-bold">
@@ -394,8 +390,6 @@ export function RewardsPage() {
                         <div className="my-1 flex justify-center">
                           {isCompleted ? (
                             <CheckCircle2 className="motion-pop h-4 w-4 text-amber-600 dark:text-amber-400" />
-                          ) : isJackpot ? (
-                            <Trophy className="h-4 w-4 text-[var(--color-primary)]" />
                           ) : (
                             <Flame className="h-3.5 w-3.5 opacity-45" />
                           )}

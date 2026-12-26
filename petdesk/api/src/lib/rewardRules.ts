@@ -101,9 +101,9 @@ export const DAILY_HABITS_MAX_POINTS = DAILY_HABITS.reduce((acc, item) => acc + 
 
 /**
  * 7-day repeating habit-gated streak cycle (Day 1 -> Day 7, resets to Day 1 on Day 8).
- * Sum per week = 48 pts.
+ * Consistent +2 pts per day (14 pts per week, no escalating accumulation).
  */
-export const STREAK_CYCLE_POINTS: readonly number[] = [2, 3, 4, 5, 6, 8, 20] as const
+export const STREAK_CYCLE_POINTS: readonly number[] = [2, 2, 2, 2, 2, 2, 2] as const
 
 export type PointLedgerType =
   | 'ONBOARDING_TASK'

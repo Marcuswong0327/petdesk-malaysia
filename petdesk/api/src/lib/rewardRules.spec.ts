@@ -64,7 +64,10 @@ describe('rewardRules', () => {
     expect(sameDay.alreadyCountedToday).toBe(true)
     expect(sameDay.streakPoints).toBe(0)
 
-    // Day 7 jackpot (+20 pts)
+    // Every day in the 7-day cycle awards a consistent +2 pts (no accumulation)
+    expect(STREAK_CYCLE_POINTS).toEqual([2, 2, 2, 2, 2, 2, 2])
+
+    // Day 7 still awards consistent +2 pts
     const day7 = computeNextStreakState({
       lastStreakDate: '2026-12-11',
       currentStreak: 6,
@@ -73,7 +76,7 @@ describe('rewardRules', () => {
     })
     expect(day7.nextCurrentStreak).toBe(7)
     expect(day7.cycleDay).toBe(7)
-    expect(day7.streakPoints).toBe(20)
+    expect(day7.streakPoints).toBe(2)
 
     // Day 8 wraps cycle reward back to Day 1 (+2 pts) while streak count keeps climbing
     const day8 = computeNextStreakState({
