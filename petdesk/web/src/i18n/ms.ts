@@ -165,7 +165,6 @@ export const ms: Record<TranslationKey, string> = {
   // Feed & Dashboard
   'feed.toggleSearchAria': 'Togol carian',
   'feed.openNotificationsAria': 'Buka notifikasi',
-  'feed.createPostAria': 'Cipta kiriman',
   'feed.searchPlaceholder': 'Cari soalan haiwan, tip, atau kiriman...',
   'feed.allPosts': 'Semua Kiriman',
   'feed.following': 'Mengikuti',
@@ -196,7 +195,7 @@ export const ms: Record<TranslationKey, string> = {
   'starterBanner.keepStreakBody':
     'Rekod 1 log penjagaan atau tambah/selesaikan 1 peringatan hari ini untuk sambung bonus rentetan 7 hari.',
   'starterBanner.earnGiftsBody':
-    'Lengkapkan Kit Permulaan 5 langkah (+{{points}} mata), amalan harian (+10 mata/hari), atau jemput rakan (+1,450 mata pada 10 rakan)!',
+    'Lengkapkan Kit Permulaan 5 langkah, amalan harian, atau jemput rakan — kumpul {{points}} mata untuk tuntut e-Baucar TnG RM 15 secara percuma!',
   'starterBanner.dismissAria': 'Tutup tip ganjaran',
   'starterBanner.progress': 'Kemajuan Kit Permulaan ({{done}}/{{total}} selesai)',
   'starterBanner.bonusAtComplete': 'Bonus +{{points}} mata pada 5/5',

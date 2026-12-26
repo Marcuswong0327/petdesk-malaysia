@@ -164,7 +164,6 @@ export const zh: Record<TranslationKey, string> = {
   // Feed & Dashboard
   'feed.toggleSearchAria': '切换搜索',
   'feed.openNotificationsAria': '打开通知',
-  'feed.createPostAria': '发布动态',
   'feed.searchPlaceholder': '搜索养宠问题、贴士或动态...',
   'feed.allPosts': '全部动态',
   'feed.following': '关注',
@@ -193,7 +192,7 @@ export const zh: Record<TranslationKey, string> = {
   'starterBanner.earnGiftsTitle': '赢取免费 Shopee 宠物好礼与 TnG 电子礼券！',
   'starterBanner.keepStreakBody': '今天记录 1 条护理日志或添加/完成 1 条提醒，即可延续 7 天连续打卡奖励。',
   'starterBanner.earnGiftsBody':
-    '完成 5 步新手任务（+{{points}} 积分）、每日护理打卡（+10 积分/天），或邀请好友（满 10 人可得 +1,450 积分）！',
+    '完成 5 步新手任务、每日护理打卡或邀请好友，集满 {{points}} 积分即可免费领取 RM 15 TnG 电子礼券！',
   'starterBanner.dismissAria': '关闭奖励提示',
   'starterBanner.progress': '新手任务进度（已完成 {{done}}/{{total}}）',
   'starterBanner.bonusAtComplete': '完成 5/5 额外送 +{{points}} 积分',

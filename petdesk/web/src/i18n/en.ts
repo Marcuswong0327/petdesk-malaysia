@@ -163,7 +163,6 @@ export const en = {
   // Feed & Dashboard
   'feed.toggleSearchAria': 'Toggle search',
   'feed.openNotificationsAria': 'Open notifications',
-  'feed.createPostAria': 'Create post',
   'feed.searchPlaceholder': 'Search pet questions, tips, or posts...',
   'feed.allPosts': 'All Posts',
   'feed.following': 'Following',
@@ -193,7 +192,7 @@ export const en = {
   'starterBanner.keepStreakBody':
     'Log 1 pet care entry or add/complete a reminder today to extend your 7-day streak bonus.',
   'starterBanner.earnGiftsBody':
-    'Finish your 5-step Starter Kit (+{{points}} pts), do daily pet habits (+10 pts/day), or invite friends (+1,450 pts at 10 friends)!',
+    'Finish your 5-step Starter Kit, do daily pet habits, or invite friends — earn {{points}} pts to claim an RM 15 TnG e-Voucher for free!',
   'starterBanner.dismissAria': 'Dismiss rewards tip',
   'starterBanner.progress': 'Starter Kit Progress ({{done}}/{{total}} done)',
   'starterBanner.bonusAtComplete': '+{{points}} pts bonus at 5/5',
