@@ -11,6 +11,7 @@ export const NOTIFICATION_TYPES = [
   'COMMENT_REPLY',
   'NEW_FOLLOWER',
   'REMINDER_DUE',
+  'PET_FAMILY_JOINED',
   'PROMO',
   'GIFT',
   'DEAL',

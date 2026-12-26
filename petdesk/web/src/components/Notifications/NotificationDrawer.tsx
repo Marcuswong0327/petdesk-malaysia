@@ -60,8 +60,14 @@ function renderTypeBadge(type: NotificationType) {
       )
     case 'REMINDER_DUE':
       return (
-        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100">
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-amber-100 dark:bg-amber-500/20">
           <VetCalendarIcon className="h-4 w-4" />
+        </span>
+      )
+    case 'PET_FAMILY_JOINED':
+      return (
+        <span className="flex h-6 w-6 items-center justify-center rounded-full bg-teal-100 dark:bg-teal-500/20">
+          <FollowerColorIcon className="h-4 w-4" />
         </span>
       )
     case 'GIFT':

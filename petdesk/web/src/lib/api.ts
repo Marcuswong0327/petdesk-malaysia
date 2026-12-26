@@ -310,6 +310,7 @@ export type NotificationType =
   | 'COMMENT_REPLY'
   | 'NEW_FOLLOWER'
   | 'REMINDER_DUE'
+  | 'PET_FAMILY_JOINED'
   | 'PROMO'
   | 'GIFT'
   | 'DEAL'
@@ -381,6 +382,8 @@ export interface BroadcastCampaignItem {
   }
 }
 
+export type PetAccessRole = 'OWNER' | 'CAREGIVER'
+
 export interface PetItem {
   id: string
   name: string
@@ -389,6 +392,89 @@ export interface PetItem {
   birthdate: string | null
   avatarUrl: string | null
   createdAt: string
+  accessRole?: PetAccessRole
+  owner?: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+  }
+  memberCount?: number
+}
+
+export interface PetFamilyMemberItem {
+  id: string
+  userId: string
+  role: string
+  joinedAt: string
+  user: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+  }
+}
+
+export interface PetFamilyInviteItem {
+  id: string
+  code: string
+  formattedCode: string
+  label: string | null
+  expiresAt: string
+  createdAt: string
+}
+
+export interface PetFamilyQuota {
+  currentCoParents: number
+  freeLimit: number
+  plusLimit: number
+  effectiveLimit: number
+  ownerPlan: string
+  canInviteMore: boolean
+}
+
+export interface PetFamilyResponse {
+  pet: {
+    id: string
+    name: string
+    species: string
+    breed: string | null
+    birthdate: string | null
+    avatarUrl: string | null
+    accessRole: PetAccessRole
+  }
+  owner: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+  }
+  members: PetFamilyMemberItem[]
+  invites: PetFamilyInviteItem[]
+  quota: PetFamilyQuota
+}
+
+export type PetInviteStatus = 'ACTIVE' | 'ACCEPTED' | 'REVOKED' | 'EXPIRED'
+
+export interface PetInvitePreview {
+  code: string
+  formattedCode: string
+  label: string | null
+  status: PetInviteStatus
+  expiresAt: string
+  isOwner: boolean
+  alreadyMember: boolean
+  petAtCapacity: boolean
+  pet: {
+    id: string
+    name: string
+    species: string
+    breed: string | null
+    birthdate: string | null
+    avatarUrl: string | null
+  }
+  owner: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+  }
 }
 
 export interface OptimisticUploadState {
@@ -456,6 +542,7 @@ export interface CareLogItem {
   note: string | null
   createdAt: string
   pet: { id: string; name: string; species: string; avatarUrl?: string | null } | null
+  createdBy?: { id: string; displayName: string; avatarUrl: string | null } | null
   images: Array<{ id: string; objectKey: string; url: string; sortOrder: number }>
   _optimistic?: OptimisticUploadState
 }
@@ -475,6 +562,7 @@ export interface ReminderItem {
   completedAt: string | null
   createdAt: string
   pet: { id: string; name: string; species: string; avatarUrl?: string | null } | null
+  createdBy?: { id: string; displayName: string; avatarUrl: string | null } | null
   notificationLabel: string
 }
 
@@ -808,6 +896,38 @@ export const api = {
       method: 'PATCH',
       body: JSON.stringify(payload),
     }),
+  getPetFamily: (petId: string) =>
+    requestJson<PetFamilyResponse>(`/api/pets/${encodeURIComponent(petId)}/family`),
+  createPetInvite: (petId: string, payload?: { label?: string | null }) =>
+    requestJson<{ invite: PetFamilyInviteItem }>(
+      `/api/pets/${encodeURIComponent(petId)}/invites`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload ?? {}),
+      },
+    ),
+  revokePetInvite: (petId: string, inviteId: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/pets/${encodeURIComponent(petId)}/invites/${encodeURIComponent(inviteId)}`,
+      { method: 'DELETE' },
+    ),
+  lookupPetInvite: (code: string) =>
+    requestJson<{ invite: PetInvitePreview }>(
+      `/api/pets/invites/${encodeURIComponent(code)}`,
+    ),
+  acceptPetInvite: (code: string) =>
+    requestJson<{
+      pet: PetItem
+      alreadyMember: boolean
+      membership: { id: string; role: string; joinedAt: string }
+    }>(`/api/pets/invites/${encodeURIComponent(code)}/accept`, {
+      method: 'POST',
+    }),
+  removePetMember: (petId: string, memberUserId: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/pets/${encodeURIComponent(petId)}/members/${encodeURIComponent(memberUserId)}`,
+      { method: 'DELETE' },
+    ),
 
   getGallery: (params: { petId: string; cursor?: string | null; limit?: number }) => {
     const qs = new URLSearchParams({ petId: params.petId, limit: String(params.limit ?? 60) })

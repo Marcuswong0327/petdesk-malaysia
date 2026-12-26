@@ -35,6 +35,9 @@ const RewardsPage = lazy(() =>
 const UserProfilePage = lazy(() =>
   import('./pages/UserProfilePage').then((m) => ({ default: m.UserProfilePage })),
 )
+const JoinPetPage = lazy(() =>
+  import('./pages/JoinPetPage').then((m) => ({ default: m.JoinPetPage })),
+)
 const AdminBroadcastPage = lazy(() =>
   import('./pages/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })),
 )
@@ -190,6 +193,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <UserProfilePage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/join-pet/:code"
+          element={
+            <ProtectedRoute>
+              <JoinPetPage />
             </ProtectedRoute>
           }
         />

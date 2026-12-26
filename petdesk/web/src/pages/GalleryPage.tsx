@@ -12,6 +12,7 @@ import {
   PlusCircle,
   RotateCw,
   Sparkles,
+  Users,
   X,
 } from 'lucide-react'
 import { BirthdayCakeColorIcon } from '../components/Icons/PetColorIcons'
@@ -40,6 +41,7 @@ import { GalleryUploadSheet } from '../components/Gallery/GalleryUploadSheet'
 import { GalleryLightbox } from '../components/Gallery/GalleryLightbox'
 import { PetAvatar } from '../components/Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
+import { PetFamilySheet } from '../components/Pets/PetFamilySheet'
 import { hasCustomPetAvatar } from '../lib/mochiAvatar'
 
 interface BirthdayPopoverProps {
@@ -163,6 +165,7 @@ export function GalleryPage() {
   const [birthdayMenuOpen, setBirthdayMenuOpen] = useState(false)
   const [addPetOpen, setAddPetOpen] = useState(false)
   const [customizePetOpen, setCustomizePetOpen] = useState(false)
+  const [familySheetOpen, setFamilySheetOpen] = useState(false)
   const [uploadSheetOpen, setUploadSheetOpen] = useState(false)
   const [uploadSessionKey, setUploadSessionKey] = useState(0)
   const [uploadInitialDate, setUploadInitialDate] = useState(() =>
@@ -302,6 +305,9 @@ export function GalleryPage() {
                               </span>
                               <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
                                 {getLocalizedSpeciesLabel(language, pet.species)}
+                                {pet.accessRole === 'CAREGIVER' || (pet.memberCount ?? 0) > 0
+                                  ? ` · ${t('family.sharedBadge')}`
+                                  : ''}
                               </span>
                             </span>
                           </span>
@@ -325,46 +331,72 @@ export function GalleryPage() {
                 )}
               </div>
 
-              {/* Birthday Pill + Inline Editor Popover */}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBirthdayMenuOpen((prev) => !prev)
-                    setPetMenuOpen(false)
-                  }}
-                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-white/85 px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:bg-white cursor-pointer"
-                >
-                  <BirthdayCakeColorIcon className="h-4 w-4 shrink-0" />
-                  <span>
-                    {activeBirthdate
-                      ? t('pets.born', { date: formatShortMonthYear(activeBirthdate, language) })
-                      : t('gallery.setBirthday')}
-                  </span>
-                </button>
+              {/* Owner-only Birthday & Style Mochi Pills */}
+              {(selectedPet.accessRole ?? 'OWNER') === 'OWNER' && (
+                <>
+                  <div className="relative">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setBirthdayMenuOpen((prev) => !prev)
+                        setPetMenuOpen(false)
+                      }}
+                      className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
+                    >
+                      <BirthdayCakeColorIcon className="h-4 w-4 shrink-0" />
+                      <span>
+                        {activeBirthdate
+                          ? t('pets.born', { date: formatShortMonthYear(activeBirthdate, language) })
+                          : t('gallery.setBirthday')}
+                      </span>
+                    </button>
 
-                {birthdayMenuOpen && (
-                  <BirthdayPopover
-                    key={`${selectedPet.id}-${activeBirthdate ?? 'none'}`}
-                    petId={selectedPet.id}
-                    initialBirthdate={activeBirthdate}
-                    onClose={() => setBirthdayMenuOpen(false)}
-                  />
-                )}
-              </div>
+                    {birthdayMenuOpen && (
+                      <BirthdayPopover
+                        key={`${selectedPet.id}-${activeBirthdate ?? 'none'}`}
+                        petId={selectedPet.id}
+                        initialBirthdate={activeBirthdate}
+                        onClose={() => setBirthdayMenuOpen(false)}
+                      />
+                    )}
+                  </div>
 
-              {/* Customize Mochi Avatar Pill */}
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setPetMenuOpen(false)
+                      setBirthdayMenuOpen(false)
+                      setCustomizePetOpen(true)
+                    }}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)] cursor-pointer"
+                  >
+                    <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    <span>{t('gallery.styleMochi')}</span>
+                  </button>
+                </>
+              )}
+
+              {/* Family Sharing Pill */}
               <button
                 type="button"
                 onClick={() => {
                   setPetMenuOpen(false)
                   setBirthdayMenuOpen(false)
-                  setCustomizePetOpen(true)
+                  setFamilySheetOpen(true)
                 }}
-                className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:text-[var(--color-primary)] cursor-pointer"
+                className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:text-[var(--color-secondary-hover)] cursor-pointer"
               >
-                <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                <span>{t('gallery.styleMochi')}</span>
+                <Users className="h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                <span>
+                  {selectedPet.accessRole === 'CAREGIVER' && selectedPet.owner
+                    ? t('family.sharedBy', { name: selectedPet.owner.displayName })
+                    : t('family.buttonLabel')}
+                </span>
+                {(selectedPet.memberCount ?? 0) > 0 && selectedPet.accessRole !== 'CAREGIVER' && (
+                  <span className="rounded-full bg-[var(--color-secondary-soft)] px-1.5 text-[10px] font-extrabold text-[var(--color-secondary-hover)]">
+                    {(selectedPet.memberCount ?? 0) + 1}
+                  </span>
+                )}
               </button>
             </div>
           )}
@@ -663,6 +695,19 @@ export function GalleryPage() {
           pet={selectedPet}
           initialSection="avatar"
           onClose={() => setCustomizePetOpen(false)}
+        />
+      )}
+
+      {/* Family Sharing Sheet */}
+      {selectedPet && (
+        <PetFamilySheet
+          open={familySheetOpen}
+          pet={selectedPet}
+          onClose={() => setFamilySheetOpen(false)}
+          onLeftPet={(leftPetId) => {
+            const remaining = pets.find((p) => p.id !== leftPetId)
+            setSelectedPetId(remaining?.id ?? null)
+          }}
         />
       )}
     </AppShell>
