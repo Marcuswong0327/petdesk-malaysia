@@ -1,8 +1,9 @@
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Loader2, UserCheck, UserPlus } from 'lucide-react'
-import { useInfiniteQuery, useQuery } from '@tanstack/react-query'
+import { ArrowLeft, Loader2, MessageCircle, UserCheck, UserPlus } from 'lucide-react'
+import { useInfiniteQuery, useMutation, useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { useToast } from '../contexts/ToastContext'
 import { api } from '../lib/api'
 import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
@@ -14,7 +15,18 @@ export function UserProfilePage() {
   const navigate = useNavigate()
   const { user: currentUser } = useAuth()
   const { t } = useLanguage()
+  const { showToast } = useToast()
   const { toggleFollow, toggleLike, toggleStar } = useOptimisticSocialMutations()
+
+  const startMessageMutation = useMutation({
+    mutationFn: () => api.startDirectConversation(userId),
+    onSuccess: ({ conversation }) => {
+      navigate(`/messages/${encodeURIComponent(conversation.id)}`)
+    },
+    onError: (err) => {
+      showToast(err instanceof Error ? err.message : t('messages.startFailed'))
+    },
+  })
 
   const isOwnProfile = Boolean(currentUser && userId === currentUser.id)
 
@@ -89,27 +101,43 @@ export function UserProfilePage() {
                 </div>
               </div>
 
-              <button
-                type="button"
-                onClick={() => toggleFollow(userId, profile.isFollowing)}
-                className={`motion-press petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-xs font-bold transition cursor-pointer ${
-                  profile.isFollowing
-                    ? 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-red-300 hover:text-red-500'
-                    : 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]'
-                }`}
-              >
-                {profile.isFollowing ? (
-                  <>
-                    <UserCheck className="h-3.5 w-3.5" />
-                    {t('userProfile.following')}
-                  </>
-                ) : (
-                  <>
-                    <UserPlus className="h-3.5 w-3.5" />
-                    {t('userProfile.follow')}
-                  </>
-                )}
-              </button>
+              <div className="flex shrink-0 items-center gap-2">
+                <button
+                  type="button"
+                  disabled={startMessageMutation.isPending}
+                  onClick={() => startMessageMutation.mutate()}
+                  className="motion-press petdesk-pill inline-flex shrink-0 items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
+                >
+                  {startMessageMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <MessageCircle className="h-3.5 w-3.5" />
+                  )}
+                  {t('messages.messageButton')}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => toggleFollow(userId, profile.isFollowing)}
+                  className={`motion-press petdesk-pill inline-flex shrink-0 items-center gap-1.5 px-4 py-2 text-xs font-bold transition cursor-pointer ${
+                    profile.isFollowing
+                      ? 'border border-[var(--color-border)] bg-white text-[var(--color-text-soft)] hover:border-red-300 hover:text-red-500'
+                      : 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]'
+                  }`}
+                >
+                  {profile.isFollowing ? (
+                    <>
+                      <UserCheck className="h-3.5 w-3.5" />
+                      {t('userProfile.following')}
+                    </>
+                  ) : (
+                    <>
+                      <UserPlus className="h-3.5 w-3.5" />
+                      {t('userProfile.follow')}
+                    </>
+                  )}
+                </button>
+              </div>
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">

@@ -312,6 +312,7 @@ export type NotificationType =
   | 'NEW_FOLLOWER'
   | 'REMINDER_DUE'
   | 'PET_FAMILY_JOINED'
+  | 'DIRECT_MESSAGE'
   | 'PROMO'
   | 'GIFT'
   | 'DEAL'
@@ -360,6 +361,7 @@ export interface NotificationPreferences {
   notifyReplies: boolean
   notifyFollows: boolean
   notifyReminders: boolean
+  notifyMessages: boolean
   notifyPromotions: boolean
 }
 
@@ -691,6 +693,96 @@ export interface PetExpensesResponse {
   quota: PetExpensesQuota
 }
 
+export type DmMessageKind = 'TEXT' | 'IMAGE' | 'PET_CARD'
+export type DmParticipantStatus = 'ACTIVE' | 'REQUEST' | 'DECLINED'
+
+export interface DmPeerUser {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+}
+
+export interface DmMessageImage {
+  id: string
+  objectKey: string
+  url: string
+  sortOrder: number
+}
+
+export interface DmPetCardMetadata {
+  petId: string
+  name: string
+  species: string
+  breed: string | null
+  birthdate: string | null
+  avatarUrl: string | null
+}
+
+export interface DmMessageItem {
+  id: string
+  conversationId: string
+  senderId: string
+  kind: DmMessageKind
+  body: string | null
+  metadata: DmPetCardMetadata | null
+  createdAt: string
+  sender: DmPeerUser
+  images: DmMessageImage[]
+  _optimistic?: boolean
+}
+
+export interface DmConversationSummary {
+  id: string
+  status: DmParticipantStatus
+  peerStatus: DmParticipantStatus
+  peer: DmPeerUser
+  lastMessageAt: string | null
+  lastMessagePreview: string | null
+  lastMessageSenderId: string | null
+  hasUnread: boolean
+  otherLastReadAt: string | null
+}
+
+export interface DmConversationDetail {
+  id: string
+  status: DmParticipantStatus
+  peerStatus: DmParticipantStatus
+  peer: DmPeerUser
+  isMutual: boolean
+  isBlockedByMe: boolean
+  isBlockedByPeer: boolean
+  lastMessageAt?: string | null
+  lastMessagePreview?: string | null
+  lastMessageSenderId?: string | null
+  otherLastReadAt: string | null
+}
+
+export interface DmUnreadCountResponse {
+  unreadCount: number
+  requestCount: number
+  totalBadgeCount: number
+}
+
+export interface DmQuotaResponse {
+  plan: string
+  photoLimit: number
+  freePhotoLimit: number
+  plusPhotoLimit: number
+  dailyRequestsUsed: number
+  dailyRequestLimit: number
+  freeDailyRequestLimit: number
+  plusDailyRequestLimit: number
+  canSendNewRequest: boolean
+}
+
+export interface DmUserSearchItem {
+  id: string
+  displayName: string
+  avatarUrl: string | null
+  bio: string | null
+  isMutual: boolean
+}
+
 export interface OptimisticUploadState {
   tempId: string
   status: 'uploading' | 'failed'
@@ -902,12 +994,16 @@ export interface AdminFeedbackListResponse {
 
 export type AuthHeaderProvider = () => Promise<Record<string, string>>
 
-const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/+$/, '')
+export const API_BASE = ((import.meta.env.VITE_API_BASE_URL as string | undefined) || '').replace(/\/+$/, '')
 
 let authHeaderProvider: AuthHeaderProvider = async () => ({})
 
 export function setAuthHeaderProvider(provider: AuthHeaderProvider) {
   authHeaderProvider = provider
+}
+
+export function getAuthHeaders(): Promise<Record<string, string>> {
+  return authHeaderProvider()
 }
 
 async function requestPublicJson<T>(path: string): Promise<T> {
@@ -1089,7 +1185,7 @@ export const api = {
   presignUpload: (
     mimeType: string,
     sizeBytes: number,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
   ) =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
@@ -1097,7 +1193,7 @@ export const api = {
     }),
   presignUploadBatch: (
     files: Array<{ mimeType: string; sizeBytes: number }>,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
   ) =>
     requestJson<{ items: PresignResponse[] }>('/api/uploads/presign-batch', {
       method: 'POST',
@@ -1305,6 +1401,89 @@ export const api = {
   deletePetExpense: (petId: string, expenseId: string) =>
     requestJson<{ ok: boolean }>(
       `/api/vault/pets/${encodeURIComponent(petId)}/expenses/${encodeURIComponent(expenseId)}`,
+      { method: 'DELETE' },
+    ),
+
+  // 1-on-1 Direct Messages
+  getDmUnreadCount: () => requestJson<DmUnreadCountResponse>('/api/messages/unread-count'),
+  getDmQuota: () => requestJson<DmQuotaResponse>('/api/messages/quota'),
+  searchDmUsers: (q: string) => {
+    const qs = new URLSearchParams()
+    if (q.trim()) qs.set('q', q.trim())
+    const query = qs.toString()
+    return requestJson<{ items: DmUserSearchItem[] }>(
+      `/api/messages/users/search${query ? `?${query}` : ''}`,
+    )
+  },
+  getDmConversations: (params: { tab: 'inbox' | 'requests'; cursor?: string | null; limit?: number }) => {
+    const qs = new URLSearchParams({ tab: params.tab, limit: String(params.limit ?? 25) })
+    if (params.cursor) qs.set('cursor', params.cursor)
+    return requestJson<{ items: DmConversationSummary[]; nextCursor: string | null }>(
+      `/api/messages/conversations?${qs.toString()}`,
+    )
+  },
+  startDirectConversation: (targetUserId: string) =>
+    requestJson<{ conversation: DmConversationDetail }>('/api/messages/conversations/direct', {
+      method: 'POST',
+      body: JSON.stringify({ targetUserId }),
+    }),
+  getDmConversation: (conversationId: string) =>
+    requestJson<{ conversation: DmConversationDetail }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}`,
+    ),
+  getDmMessages: (conversationId: string, cursor?: string | null, limit = 30) => {
+    const qs = new URLSearchParams({ limit: String(limit) })
+    if (cursor) qs.set('cursor', cursor)
+    return requestJson<{ items: DmMessageItem[]; nextCursor: string | null }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}/messages?${qs.toString()}`,
+    )
+  },
+  sendDmMessage: (
+    conversationId: string,
+    payload: {
+      body?: string | null
+      petId?: string | null
+      images?: Array<{ objectKey: string; url: string }>
+    },
+  ) =>
+    requestJson<{ message: DmMessageItem }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}/messages`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  markDmRead: (conversationId: string) =>
+    requestJson<{ ok: boolean; readAt: string }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}/read`,
+      { method: 'POST' },
+    ),
+  sendDmTyping: (conversationId: string, isTyping: boolean) =>
+    requestJson<{ ok: boolean }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}/typing`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ isTyping }),
+      },
+    ),
+  acceptDmRequest: (conversationId: string) =>
+    requestJson<{ ok: boolean; status: DmParticipantStatus }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}/accept`,
+      { method: 'POST' },
+    ),
+  declineDmRequest: (conversationId: string) =>
+    requestJson<{ ok: boolean; status: DmParticipantStatus }>(
+      `/api/messages/conversations/${encodeURIComponent(conversationId)}/decline`,
+      { method: 'POST' },
+    ),
+  blockDmUser: (targetUserId: string) =>
+    requestJson<{ ok: boolean; blocked: boolean }>(
+      `/api/messages/users/${encodeURIComponent(targetUserId)}/block`,
+      { method: 'POST' },
+    ),
+  unblockDmUser: (targetUserId: string) =>
+    requestJson<{ ok: boolean; blocked: boolean }>(
+      `/api/messages/users/${encodeURIComponent(targetUserId)}/block`,
       { method: 'DELETE' },
     ),
 
@@ -1701,7 +1880,7 @@ export interface UploadedPhotoResult {
 
 export async function uploadPhotoFiles(
   files: File[],
-  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
 ): Promise<UploadedPhotoResult[]> {
   if (files.length === 0) return []
 
@@ -1735,7 +1914,7 @@ export async function uploadPhotoFiles(
 
 export async function uploadPhotoFile(
   file: File,
-  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' = 'posts',
+  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
 ): Promise<UploadedPhotoResult> {
   const [uploaded] = await uploadPhotoFiles([file], scope)
   return uploaded

@@ -138,6 +138,9 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (msg.type === 'REMINDER_DUE') {
         void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       }
+      if (msg.type === 'DIRECT_MESSAGE') {
+        void queryClient.invalidateQueries({ queryKey: ['dm'] })
+      }
     }
 
     void subscribeForegroundPush((msg) => {

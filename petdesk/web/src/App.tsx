@@ -29,6 +29,9 @@ const MyPetsPage = lazy(() =>
 const MessagesPage = lazy(() =>
   import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })),
 )
+const ChatThreadPage = lazy(() =>
+  import('./pages/ChatThreadPage').then((m) => ({ default: m.ChatThreadPage })),
+)
 const ProfilePage = lazy(() =>
   import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
 )
@@ -182,6 +185,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <MessagesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/messages/:conversationId"
+          element={
+            <ProtectedRoute>
+              <ChatThreadPage />
             </ProtectedRoute>
           }
         />

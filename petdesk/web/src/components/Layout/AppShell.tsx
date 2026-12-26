@@ -30,6 +30,7 @@ import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useFeedback } from '../../contexts/FeedbackContext'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useAdminFeedbackUnreadCount } from '../../hooks/useAdminFeedbackUnreadCount'
+import { useDmUnreadCount } from '../../hooks/useDmStream'
 import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
 import { appUpdater, MANUAL_RELOAD_COOLDOWN_MS } from '../../lib/appUpdate'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
@@ -54,6 +55,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { unreadCount, openDrawer, closeDrawer, foregroundToast, dismissForegroundToast } =
     useNotifications()
   const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
+  const { totalBadgeCount: dmBadgeCount } = useDmUnreadCount()
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -180,7 +182,12 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   ) : (
                     <MessageCircle className="h-5 w-5 shrink-0" />
                   )}
-                  {t('nav.messages')}
+                  <span className="flex-1">{t('nav.messages')}</span>
+                  {dmBadgeCount > 0 && (
+                    <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                      {dmBadgeCount > 99 ? '99+' : dmBadgeCount}
+                    </span>
+                  )}
                 </>
               )}
             </NavLink>
@@ -463,11 +470,18 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             >
               {({ isActive }) => (
                 <>
-                  {isActive ? (
-                    <NavMessagesActiveIcon key="m-msg-active" className="motion-pop h-6 w-6" />
-                  ) : (
-                    <MessageCircle className="h-5 w-5" />
-                  )}
+                  <span className="relative inline-flex">
+                    {isActive ? (
+                      <NavMessagesActiveIcon key="m-msg-active" className="motion-pop h-6 w-6" />
+                    ) : (
+                      <MessageCircle className="h-5 w-5" />
+                    )}
+                    {dmBadgeCount > 0 && (
+                      <span className="absolute -right-2 -top-1 flex min-w-[16px] items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-[9px] font-extrabold leading-4 text-white ring-2 ring-[var(--color-surface)]">
+                        {dmBadgeCount > 99 ? '99+' : dmBadgeCount}
+                      </span>
+                    )}
+                  </span>
                   <span className="truncate">{t('nav.messagesShort')}</span>
                 </>
               )}

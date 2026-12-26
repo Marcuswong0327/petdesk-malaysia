@@ -24,6 +24,7 @@ model User {
   notifyReplies    Boolean   @default(true) @map("notify_replies")
   notifyFollows    Boolean   @default(true) @map("notify_follows")
   notifyReminders  Boolean   @default(true) @map("notify_reminders")
+  notifyMessages   Boolean   @default(true) @map("notify_messages")
   notifyPromotions Boolean   @default(true) @map("notify_promotions")
   lastActiveAt     DateTime? @map("last_active_at")
   referralCode     String?   @unique @map("referral_code")
@@ -58,6 +59,10 @@ model User {
   vetShareLinksCreated  VetShareLink[]
   petHealthRecords      PetHealthRecord[]
   petExpenses           PetExpense[]
+  conversationMembers   ConversationParticipant[]
+  directMessagesSent    DirectMessage[]
+  blocksInitiated       UserBlock[]          @relation("UserBlocksInitiated")
+  blocksReceived        UserBlock[]          @relation("UserBlocksReceived")
   customLogTypes        CustomLogType[]
   careLogs              CareLog[]
   reminders             Reminder[]
@@ -323,6 +328,84 @@ model PetExpense {
   @@index([petId, spentAt(sort: Desc), id(sort: Desc)])
   @@index([userId, spentAt(sort: Desc)])
   @@map("pet_expenses")
+}
+
+model Conversation {
+  id                  String    @id @default(cuid())
+  directKey           String    @unique @map("direct_key")
+  lastMessageAt       DateTime? @map("last_message_at")
+  lastMessagePreview  String?   @map("last_message_preview")
+  lastMessageSenderId String?   @map("last_message_sender_id")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  participants ConversationParticipant[]
+  messages     DirectMessage[]
+
+  @@index([lastMessageAt(sort: Desc), id(sort: Desc)])
+  @@map("conversations")
+}
+
+model ConversationParticipant {
+  conversationId String    @map("conversation_id")
+  userId         String    @map("user_id")
+  status         String    @default("ACTIVE")
+  lastReadAt     DateTime? @map("last_read_at")
+  joinedAt       DateTime  @default(now()) @map("joined_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+
+  conversation Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  user         User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([conversationId, userId])
+  @@index([userId, status, updatedAt(sort: Desc)])
+  @@map("conversation_participants")
+}
+
+model DirectMessage {
+  id             String    @id @default(cuid())
+  conversationId String    @map("conversation_id")
+  senderId       String    @map("sender_id")
+  kind           String    @default("TEXT")
+  body           String?
+  metadata       Json?
+  deletedAt      DateTime? @map("deleted_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+
+  conversation Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  sender       User                 @relation(fields: [senderId], references: [id], onDelete: Cascade)
+  images       DirectMessageImage[]
+
+  @@index([conversationId, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([senderId, createdAt(sort: Desc)])
+  @@map("direct_messages")
+}
+
+model DirectMessageImage {
+  id        String   @id @default(cuid())
+  messageId String   @map("message_id")
+  objectKey String   @map("object_key")
+  url       String
+  sortOrder Int      @default(0) @map("sort_order")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  message DirectMessage @relation(fields: [messageId], references: [id], onDelete: Cascade)
+
+  @@index([messageId, sortOrder])
+  @@map("direct_message_images")
+}
+
+model UserBlock {
+  blockerId String   @map("blocker_id")
+  blockedId String   @map("blocked_id")
+  createdAt DateTime @default(now()) @map("created_at")
+
+  blocker User @relation("UserBlocksInitiated", fields: [blockerId], references: [id], onDelete: Cascade)
+  blocked User @relation("UserBlocksReceived", fields: [blockedId], references: [id], onDelete: Cascade)
+
+  @@id([blockerId, blockedId])
+  @@index([blockedId])
+  @@map("user_blocks")
 }
 
 model CustomLogType {
