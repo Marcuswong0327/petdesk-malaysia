@@ -40,7 +40,7 @@ export function JoinPetPage() {
       void queryClient.invalidateQueries({ queryKey: ['pets'] })
       void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       setSelectedPetId(res.pet.id)
-      showToast(t('family.joinedToast', { name: res.pet.name }))
+      showToast({ message: t('family.joinedToast', { name: res.pet.name }), tone: 'success' })
       navigate('/calendar', { replace: true })
     },
     onError: (err) => {

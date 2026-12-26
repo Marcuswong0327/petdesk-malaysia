@@ -191,7 +191,7 @@ describe('Pet Co-Parenting & Family Sharing Integration (Postgres 16)', () => {
       .expect(403)
     expect(freeBlocked.body.code).toBe('UPGRADE_REQUIRED')
 
-    // Upgrade owner to PRO -> can invite Co-parent 2, and can revoke invites
+    // Upgrade owner to PRO -> can revoke invites and invite Co-parent 2
     await prisma.user.update({
       where: { id: ownerId },
       data: { plan: 'PRO' },

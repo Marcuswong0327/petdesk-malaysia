@@ -96,7 +96,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
       setLabel('')
       setErrorMsg(null)
       void queryClient.invalidateQueries({ queryKey: ['pet-family', pet.id] })
-      showToast(t('family.inviteCreated'))
+      showToast({ message: t('family.inviteCreated'), tone: 'success' })
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : t('family.inviteCreateFailed'))
@@ -108,7 +108,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
     onSuccess: () => {
       setErrorMsg(null)
       void queryClient.invalidateQueries({ queryKey: ['pet-family', pet.id] })
-      showToast(t('family.inviteRevoked'))
+      showToast({ message: t('family.inviteRevoked'), tone: 'success' })
     },
     onError: (err) => {
       showToast(err instanceof Error ? err.message : t('family.inviteRevokeFailed'))
@@ -123,11 +123,11 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
       void queryClient.invalidateQueries({ queryKey: ['calendar'] })
       void queryClient.invalidateQueries({ queryKey: ['pet-family', pet.id] })
       if (leftSelf) {
-        showToast(t('family.leftSuccess', { name: pet.name }))
+        showToast({ message: t('family.leftSuccess', { name: pet.name }), tone: 'success' })
         onLeftPet?.(pet.id)
         requestClose()
       } else {
-        showToast(t('family.memberRemoved'))
+        showToast({ message: t('family.memberRemoved'), tone: 'success' })
       }
     },
     onError: (err) => {
@@ -146,12 +146,12 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
     try {
       await navigator.clipboard.writeText(link)
       setCopiedId(inviteId)
-      showToast(t('family.linkCopied'))
+      showToast({ message: t('family.linkCopied'), tone: 'success' })
       window.setTimeout(() => {
         setCopiedId((curr) => (curr === inviteId ? null : curr))
       }, 2000)
     } catch {
-      showToast(link)
+      showToast({ message: link, tone: 'info' })
     }
   }
 

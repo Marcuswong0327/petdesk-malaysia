@@ -22,7 +22,7 @@ describe('petSharingRules', () => {
     expect(getPetCoParentLimit('plus')).toBe(PRO_PET_COPARENT_LIMIT)
   })
 
-  it('allows 1st co-parent on FREE plan and rejects 2nd with 403 UPGRADE_REQUIRED', () => {
+  it('allows 1 co-parent on FREE plan and rejects 2nd with 403 UPGRADE_REQUIRED', () => {
     expect(() => assertPetCoParentCapacity(0, 'FREE')).not.toThrow()
     try {
       assertPetCoParentCapacity(1, 'FREE')
