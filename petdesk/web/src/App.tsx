@@ -12,6 +12,7 @@ import {
   clearPendingAuthRedirect,
 } from './lib/quickActionDeepLink'
 import { dismissBootSplash } from './lib/loadingTips'
+import { appUpdater } from './lib/appUpdate'
 import { AppLoadingScreen } from './components/Common/AppLoadingScreen'
 import { LoginPage } from './pages/LoginPage'
 import { FeedPage } from './pages/FeedPage'
@@ -109,6 +110,11 @@ function ProtectedRoute({ children }: { children: ReactNode }) {
 export default function App() {
   const location = useLocation()
   const { isAuthenticated, isLoading } = useAuth()
+
+  // External browser lifecycle sync: auto-check & apply new deployed PWA versions
+  useEffect(() => {
+    return appUpdater.startLifecycleListeners()
+  }, [])
 
   // External sync: clear any consumed post-login redirect once on an authenticated route
   useEffect(() => {

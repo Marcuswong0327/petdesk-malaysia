@@ -1,4 +1,4 @@
-import { useCallback, type ReactNode } from 'react'
+import { useCallback, type MouseEvent, type ReactNode } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { useQueryClient } from '@tanstack/react-query'
 import {
@@ -30,6 +30,7 @@ import { useFeedback } from '../../contexts/FeedbackContext'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useAdminFeedbackUnreadCount } from '../../hooks/useAdminFeedbackUnreadCount'
 import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
+import { appUpdater, MANUAL_RELOAD_COOLDOWN_MS } from '../../lib/appUpdate'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
 import { FeedbackSheet } from '../Feedback/FeedbackSheet'
 import { NotificationDrawer } from '../Notifications/NotificationDrawer'
@@ -61,12 +62,38 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       return false
     }
     try {
+      const reloaded = await appUpdater.reloadIfUpdateAvailable({
+        forceCheck: true,
+        ignoreIdleCheck: true,
+        cooldownMs: MANUAL_RELOAD_COOLDOWN_MS,
+      })
+      if (reloaded) {
+        return true
+      }
       await queryClient.refetchQueries({ type: 'active' }, { throwOnError: true })
       return true
     } catch {
       return false
     }
   }, [queryClient])
+
+  const handleNavClick = useCallback(
+    (event: MouseEvent<HTMLAnchorElement>, targetPath: string) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return
+      }
+      if (appUpdater.consumePendingUpdateForNavigation(targetPath)) {
+        event.preventDefault()
+      }
+    },
+    [],
+  )
 
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
@@ -90,6 +117,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
           <nav className="space-y-1.5">
             <NavLink
               to="/feed"
+              onClick={(e) => handleNavClick(e, '/feed')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -112,6 +140,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/calendar"
+              onClick={(e) => handleNavClick(e, '/calendar')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -134,6 +163,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/gallery"
+              onClick={(e) => handleNavClick(e, '/gallery')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -156,6 +186,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/rewards"
+              onClick={(e) => handleNavClick(e, '/rewards')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -183,6 +214,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/profile"
+              onClick={(e) => handleNavClick(e, '/profile')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -232,6 +264,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               <>
                 <NavLink
                   to="/admin/broadcasts"
+                  onClick={(e) => handleNavClick(e, '/admin/broadcasts')}
                   className={({ isActive }) =>
                     `${NAV_LINK_BASE} ${
                       isActive
@@ -253,6 +286,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 </NavLink>
                 <NavLink
                   to="/admin/referrals"
+                  onClick={(e) => handleNavClick(e, '/admin/referrals')}
                   className={({ isActive }) =>
                     `${NAV_LINK_BASE} ${
                       isActive
@@ -266,6 +300,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 </NavLink>
                 <NavLink
                   to="/admin/rewards"
+                  onClick={(e) => handleNavClick(e, '/admin/rewards')}
                   className={({ isActive }) =>
                     `${NAV_LINK_BASE} ${
                       isActive
@@ -279,6 +314,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 </NavLink>
                 <NavLink
                   to="/admin/feedback"
+                  onClick={(e) => handleNavClick(e, '/admin/feedback')}
                   className={({ isActive }) =>
                     `${NAV_LINK_BASE} justify-between ${
                       isActive
@@ -337,6 +373,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
           <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-2 py-2">
             <NavLink
               to="/feed"
+              onClick={(e) => handleNavClick(e, '/feed')}
               className={({ isActive }) =>
                 `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
@@ -357,6 +394,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/calendar"
+              onClick={(e) => handleNavClick(e, '/calendar')}
               className={({ isActive }) =>
                 `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
@@ -392,6 +430,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/gallery"
+              onClick={(e) => handleNavClick(e, '/gallery')}
               className={({ isActive }) =>
                 `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
@@ -412,6 +451,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
             <NavLink
               to="/profile"
+              onClick={(e) => handleNavClick(e, '/profile')}
               className={({ isActive }) =>
                 `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'

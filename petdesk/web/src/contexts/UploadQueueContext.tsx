@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useRef, type ReactNode } from 'react'
+import { createContext, useCallback, useContext, useEffect, useRef, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import {
   api,
@@ -71,6 +71,12 @@ interface UploadQueueContextValue {
 
 const UploadQueueContext = createContext<UploadQueueContextValue | null>(null)
 
+let activePendingUploadCount = 0
+
+export function hasPendingUploads(): boolean {
+  return activePendingUploadCount > 0
+}
+
 function makeTempId(prefix: string): string {
   return `optimistic-${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`
 }
@@ -88,6 +94,29 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const { showToast } = useToast()
   const { t } = useLanguage()
   const jobsRef = useRef<Map<string, StoredJob>>(new Map())
+
+  const registerJob = useCallback((tempId: string, job: StoredJob) => {
+    if (!jobsRef.current.has(tempId)) {
+      activePendingUploadCount += 1
+    }
+    jobsRef.current.set(tempId, job)
+  }, [])
+
+  const unregisterJob = useCallback((tempId: string) => {
+    if (jobsRef.current.delete(tempId)) {
+      activePendingUploadCount = Math.max(0, activePendingUploadCount - 1)
+    }
+  }, [])
+
+  useEffect(() => {
+    const jobs = jobsRef.current
+    return () => {
+      if (jobs.size > 0) {
+        activePendingUploadCount = Math.max(0, activePendingUploadCount - jobs.size)
+        jobs.clear()
+      }
+    }
+  }, [])
 
   const runPostJob = useCallback(
     async (job: Extract<StoredJob, { kind: 'post' }>) => {
@@ -109,7 +138,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         await Promise.all(post.images.map((img) => preloadImageUrl(img.url)))
         replacePostAcrossCaches(queryClient, tempId, post)
         revokeAll(input.previewUrls)
-        jobsRef.current.delete(tempId)
+        unregisterJob(tempId)
 
         notifyRewardEarned({
           reward: rewardEarned,
@@ -136,7 +165,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         showToast({ message: `${t('toast.postPublishFailed')} (${message})`, tone: 'error' })
       }
     },
-    [queryClient, showToast, t],
+    [queryClient, showToast, t, unregisterJob],
   )
 
   const runGalleryJob = useCallback(
@@ -179,7 +208,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         })
 
         revokeAll(input.previewUrls)
-        jobsRef.current.delete(tempId)
+        unregisterJob(tempId)
       } catch (err) {
         if (!jobsRef.current.has(tempId)) {
           revokeAll(input.previewUrls)
@@ -200,7 +229,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         showToast({ message: `${t('toast.galleryUploadFailed')} (${message})`, tone: 'error' })
       }
     },
-    [queryClient, showToast, t],
+    [queryClient, showToast, t, unregisterJob],
   )
 
   const runCareLogJob = useCallback(
@@ -225,7 +254,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         await Promise.all(log.images.map((img) => preloadImageUrl(img.url)))
         upsertCareLogInCalendarCaches(queryClient, log, tempId)
         revokeAll([input.previewUrl])
-        jobsRef.current.delete(tempId)
+        unregisterJob(tempId)
 
         notifyRewardEarned({
           reward: rewardEarned,
@@ -257,7 +286,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
         showToast({ message: `${t('toast.careLogSaveFailed')} (${message})`, tone: 'error' })
       }
     },
-    [queryClient, showToast, t],
+    [queryClient, showToast, t, unregisterJob],
   )
 
   const enqueuePostUpload = useCallback(
@@ -289,7 +318,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       }
 
       const job: StoredJob = { kind: 'post', tempId, input }
-      jobsRef.current.set(tempId, job)
+      registerJob(tempId, job)
 
       prependPostToFeedAndMyPosts(queryClient, tempPost)
       patchAuthMe(queryClient, (me) => ({ ...me, postsCount: me.postsCount + 1 }))
@@ -297,7 +326,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       void runPostJob(job)
       return tempId
     },
-    [queryClient, runPostJob],
+    [queryClient, registerJob, runPostJob],
   )
 
   const enqueueGalleryUpload = useCallback(
@@ -320,13 +349,13 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       }))
 
       const job: StoredJob = { kind: 'gallery', tempId, monthKey, input }
-      jobsRef.current.set(tempId, job)
+      registerJob(tempId, job)
 
       insertGalleryPhotosOptimistically(queryClient, input.petId, monthKey, tempPhotos)
       void runGalleryJob(job)
       return tempId
     },
-    [queryClient, runGalleryJob],
+    [queryClient, registerJob, runGalleryJob],
   )
 
   const enqueueCareLogUpload = useCallback(
@@ -351,13 +380,13 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       }
 
       const job: StoredJob = { kind: 'care-log', tempId, input }
-      jobsRef.current.set(tempId, job)
+      registerJob(tempId, job)
 
       upsertCareLogInCalendarCaches(queryClient, tempLog)
       void runCareLogJob(job)
       return tempId
     },
-    [queryClient, runCareLogJob],
+    [queryClient, registerJob, runCareLogJob],
   )
 
   const retryUpload = useCallback(
@@ -414,7 +443,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
   const dismissUpload = useCallback(
     (tempId: string) => {
       const job = jobsRef.current.get(tempId)
-      jobsRef.current.delete(tempId)
+      unregisterJob(tempId)
       if (!job) return
 
       if (job.kind === 'post') {
@@ -455,7 +484,7 @@ export function UploadQueueProvider({ children }: { children: ReactNode }) {
       removeCareLogFromCalendarCaches(queryClient, tempId)
       revokeAll([job.input.previewUrl])
     },
-    [queryClient],
+    [queryClient, unregisterJob],
   )
 
   return (
