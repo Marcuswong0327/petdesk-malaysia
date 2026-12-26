@@ -389,6 +389,12 @@ export const ms: Record<TranslationKey, string> = {
   'quickAction.scheduleReminderFailed': 'Tidak dapat menjadualkan peringatan — dibatalkan.',
   'quickAction.photoTypeError': 'Foto sahaja: JPEG, PNG, atau WebP disokong.',
   'quickAction.photoSizeError': 'Foto mestilah 10 MB atau lebih kecil.',
+  'quickAction.petRequiredHeader': 'Profil Haiwan Diperlukan',
+  'quickAction.petRequiredTitle': 'Cipta profil haiwan dahulu',
+  'quickAction.petRequiredBody':
+    'Tambah sekurang-kurangnya satu profil haiwan sebelum mencipta log penjagaan atau peringatan supaya semuanya teratur untuk si comel anda.',
+  'quickAction.addFirstPet': 'Tambah Haiwan Pertama Anda',
+  'quickAction.petRequiredError': 'Sila cipta profil haiwan terlebih dahulu.',
 
   // Growth Gallery
   'gallery.subtitle': 'Kenangan bulanan peribadi · {{limit}} foto percuma/bulan setiap haiwan',

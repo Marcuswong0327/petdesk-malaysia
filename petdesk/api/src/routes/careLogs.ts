@@ -23,7 +23,7 @@ const createCustomTypeSchema = z.object({
 const createCareLogSchema = z.object({
   categoryKey: z.string().trim().min(1).max(40),
   customTypeId: z.string().min(1).nullable().optional(),
-  petId: z.string().min(1).nullable().optional(),
+  petId: z.string().trim().nullable().optional(),
   loggedAt: z.string().datetime({ offset: true }).optional(),
   note: z.string().trim().max(1000).nullable().optional(),
   images: z
@@ -183,17 +183,22 @@ careLogsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
       throw new HttpError(400, `Unsupported quick log category: ${categoryKey}`, 'INVALID_CATEGORY')
     }
 
-    let resolvedPetId: string | null = null
-    if (petId) {
-      const pet = await prisma.pet.findFirst({
-        where: { id: petId, userId },
-        select: { id: true },
-      })
-      if (!pet) {
-        throw new HttpError(404, 'Pet not found', 'PET_NOT_FOUND')
-      }
-      resolvedPetId = pet.id
+    if (!petId) {
+      throw new HttpError(
+        400,
+        'Please create a pet profile before creating a care log.',
+        'PET_REQUIRED',
+      )
     }
+
+    const pet = await prisma.pet.findFirst({
+      where: { id: petId, userId },
+      select: { id: true },
+    })
+    if (!pet) {
+      throw new HttpError(404, 'Pet not found', 'PET_NOT_FOUND')
+    }
+    const resolvedPetId = pet.id
 
     const created = await prisma.careLog.create({
       data: {

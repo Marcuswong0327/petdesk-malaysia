@@ -828,7 +828,7 @@ export const api = {
   createCareLog: (payload: {
     categoryKey: string
     customTypeId?: string | null
-    petId?: string | null
+    petId: string
     loggedAt?: string
     note?: string | null
     images?: Array<{ objectKey: string; url: string }>
@@ -844,7 +844,7 @@ export const api = {
     category: ReminderCategory
     title: string
     note?: string | null
-    petId?: string | null
+    petId: string
     scheduleType: 'ONE_OFF' | 'REPEATING'
     repeatInterval?: RepeatInterval | null
     dueAt: string

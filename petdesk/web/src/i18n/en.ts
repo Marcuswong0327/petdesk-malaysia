@@ -383,6 +383,12 @@ export const en = {
   'quickAction.scheduleReminderFailed': 'Could not schedule reminder — reverted.',
   'quickAction.photoTypeError': 'Photos only: JPEG, PNG, or WebP supported.',
   'quickAction.photoSizeError': 'Photo must be 10 MB or smaller.',
+  'quickAction.petRequiredHeader': 'Pet Profile Required',
+  'quickAction.petRequiredTitle': 'Create a pet profile first',
+  'quickAction.petRequiredBody':
+    'Add at least one pet profile before creating care logs or reminders so everything stays organized for your furry friend.',
+  'quickAction.addFirstPet': 'Add Your First Pet',
+  'quickAction.petRequiredError': 'Please create a pet profile first.',
 
   // Growth Gallery
   'gallery.subtitle': 'Private monthly memories · {{limit}} free photos/month per pet',

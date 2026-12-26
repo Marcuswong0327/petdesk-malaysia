@@ -381,6 +381,12 @@ export const zh: Record<TranslationKey, string> = {
   'quickAction.scheduleReminderFailed': '无法保存提醒，已恢复。',
   'quickAction.photoTypeError': '仅支持图片：JPEG、PNG 或 WebP 格式。',
   'quickAction.photoSizeError': '照片大小不能超过 10 MB。',
+  'quickAction.petRequiredHeader': '需要先创建宠物档案',
+  'quickAction.petRequiredTitle': '请先创建一个宠物档案',
+  'quickAction.petRequiredBody':
+    '创建护理记录或设置提醒前，请先添加至少一只宠物，方便为你有序管理毛孩子的日常。',
+  'quickAction.addFirstPet': '添加第一只宠物',
+  'quickAction.petRequiredError': '请先创建一个宠物档案。',
 
   // Growth Gallery
   'gallery.subtitle': '私密月度成长相册 · 每只宠物每月免费 {{limit}} 张',

@@ -29,6 +29,26 @@ describe('Phase 2 Calendar, Pets, Quick Logs & Reminders Integration (Postgres 1
   it('creates pets, custom log types, per-pet care logs (enforcing 1 free photo), repeating reminders, and filters calendar by pet', async () => {
     await request(app).post('/api/auth/sync').set(devAuthHeaders(USER)).expect(200)
 
+    // 0. Reject care log & reminder creation before any pet profile exists
+    const noPetLogRes = await request(app)
+      .post('/api/care-logs')
+      .set(devAuthHeaders(USER))
+      .send({ categoryKey: 'food', note: 'Before pet profile' })
+      .expect(400)
+    expect(noPetLogRes.body.code).toBe('PET_REQUIRED')
+
+    const noPetRemRes = await request(app)
+      .post('/api/reminders')
+      .set(devAuthHeaders(USER))
+      .send({
+        category: 'vaccine',
+        title: 'Annual Booster',
+        scheduleType: 'ONE_OFF',
+        dueAt: '2026-12-09T09:00:00.000Z',
+      })
+      .expect(400)
+    expect(noPetRemRes.body.code).toBe('PET_REQUIRED')
+
     // 1. Create two pets
     const pet1 = await request(app)
       .post('/api/pets')

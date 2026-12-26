@@ -200,11 +200,20 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     expect(hostOverview1.body.pointsBalance).toBe(350)
 
     // Verify Daily Habits + Habit-Gated Streak on HOST:
+    // Create a pet profile for HOST first (+15 starter pts) since logs & reminders require a pet
+    const hostPetRes = await request(app)
+      .post('/api/pets')
+      .set(devAuthHeaders(HOST))
+      .send({ name: 'Biscuit', species: 'Dog' })
+      .expect(201)
+    const hostPetId: string = hostPetRes.body.pet.id
+    expect(hostPetRes.body.starterPointsAwarded).toBe(15)
+
     // 1) CareLog (+5) + Day-1 Streak (+2) = +7 pts
     const careRes = await request(app)
       .post('/api/care-logs')
       .set(devAuthHeaders(HOST))
-      .send({ categoryKey: 'food', note: 'Morning kibble' })
+      .send({ categoryKey: 'food', petId: hostPetId, note: 'Morning kibble' })
       .expect(201)
     expect(careRes.body.rewardEarned.habitPoints).toBe(5)
     expect(careRes.body.rewardEarned.streakPoints).toBe(2)
@@ -214,7 +223,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     const careRes2 = await request(app)
       .post('/api/care-logs')
       .set(devAuthHeaders(HOST))
-      .send({ categoryKey: 'food', note: 'Lunch kibble' })
+      .send({ categoryKey: 'food', petId: hostPetId, note: 'Lunch kibble' })
       .expect(201)
     expect(careRes2.body.rewardEarned).toBeNull()
 
@@ -225,6 +234,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .send({
         category: 'vaccine',
         title: 'Annual booster',
+        petId: hostPetId,
         scheduleType: 'ONE_OFF',
         dueAt: new Date(Date.now() + 86_400_000).toISOString(),
       })
@@ -259,12 +269,12 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
     expect(ref1OverviewAfterComment.body.streak.currentStreak).toBe(0)
     expect(ref1OverviewAfterComment.body.streak.activeToday).toBe(false)
 
-    // HOST balance should now be 350 + 5 + 2 + 5 = 362 pts
+    // HOST balance should now be 350 + 15 (create pet starter) + 5 + 2 + 5 = 377 pts
     const hostOverviewAfterHabits = await request(app)
       .get('/api/rewards/overview')
       .set(devAuthHeaders(HOST))
       .expect(200)
-    expect(hostOverviewAfterHabits.body.pointsBalance).toBe(362)
+    expect(hostOverviewAfterHabits.body.pointsBalance).toBe(377)
     expect(hostOverviewAfterHabits.body.streak.currentStreak).toBe(1)
     expect(hostOverviewAfterHabits.body.streak.activeToday).toBe(true)
 
@@ -304,13 +314,13 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .send({ rewardItemId: testGiftId })
       .expect(400)
 
-    // HOST (362 pts) redeems -> balance drops to 62, stock drops to 0, WhatsApp URL pre-filled
+    // HOST (377 pts) redeems -> balance drops to 77, stock drops to 0, WhatsApp URL pre-filled
     const redeemRes = await request(app)
       .post('/api/rewards/redeem')
       .set(devAuthHeaders(HOST))
       .send({ rewardItemId: testGiftId })
       .expect(201)
-    expect(redeemRes.body.pointsBalance).toBe(62)
+    expect(redeemRes.body.pointsBalance).toBe(77)
     expect(redeemRes.body.stockRemaining).toBe(0)
     expect(redeemRes.body.redemption.code).toMatch(/^PD-[A-Z2-9]{5}$/)
     expect(redeemRes.body.whatsappUrl).toContain('https://wa.me/601116190327?text=')
@@ -324,10 +334,10 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       .set(devAuthHeaders(HOST))
       .send({ rewardItemId: testGiftId })
       .expect(409)
-    // Restore exact 62 balance before testing refund
-    await prisma.user.update({ where: { id: hostId }, data: { pointsBalance: 62 } })
+    // Restore exact 77 balance before testing refund
+    await prisma.user.update({ where: { id: hostId }, data: { pointsBalance: 77 } })
 
-    // Admin rejects redemption -> atomically refunds +300 pts (back to 362) and restores stock to 1
+    // Admin rejects redemption -> atomically refunds +300 pts (back to 377) and restores stock to 1
     const redemptionId: string = redeemRes.body.redemption.id
     const rejectRes = await request(app)
       .patch(`/api/admin/rewards/redemptions/${redemptionId}`)
@@ -348,7 +358,7 @@ describe('Rewards Points Ledger, Starter Quests, Referrals, Daily Habits, WhatsA
       prisma.user.findUnique({ where: { id: hostId }, select: { pointsBalance: true } }),
       prisma.rewardItem.findUnique({ where: { id: testGiftId }, select: { stockRemaining: true } }),
     ])
-    expect(hostAfterRefund?.pointsBalance).toBe(362)
+    expect(hostAfterRefund?.pointsBalance).toBe(377)
     expect(giftAfterRefund?.stockRemaining).toBe(1)
 
     // Re-redeem and test Admin SHIPPED flow + tracking number
