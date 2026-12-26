@@ -1,5 +1,5 @@
 import { useParams } from 'react-router-dom'
-import { AlertCircle, Loader2, PawPrint, Printer } from 'lucide-react'
+import { AlertCircle, Loader2, PawPrint } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '../lib/api'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -49,17 +49,6 @@ export function PublicVetSummaryPage() {
             )}
           </div>
         </div>
-
-        {publicQuery.data && (
-          <button
-            type="button"
-            onClick={() => window.print()}
-            className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
-          >
-            <Printer className="h-3.5 w-3.5" />
-            {t('vet.exportPdf')}
-          </button>
-        )}
       </div>
 
       {publicQuery.isLoading ? (

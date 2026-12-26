@@ -93,9 +93,9 @@ describe('Vet-Ready Health Summary & Public Link Integration (Postgres 16)', () 
       .set(devAuthHeaders(OTHER))
       .expect(404)
 
-    // Owner gets 30d summary cleanly, but 90d is gated on FREE
+    // Owner gets 14d summary cleanly, but 30d+ is gated on FREE
     const sumRes = await request(app)
-      .get(`/api/vet-summary/pets/${petId}?rangeDays=30`)
+      .get(`/api/vet-summary/pets/${petId}?rangeDays=14`)
       .set(devAuthHeaders(OWNER))
       .expect(200)
     expect(sumRes.body.summary.stats).toMatchObject({
@@ -109,16 +109,16 @@ describe('Vet-Ready Health Summary & Public Link Integration (Postgres 16)', () 
     })
 
     const gatedRangeRes = await request(app)
-      .get(`/api/vet-summary/pets/${petId}?rangeDays=90`)
+      .get(`/api/vet-summary/pets/${petId}?rangeDays=30`)
       .set(devAuthHeaders(OWNER))
       .expect(403)
     expect(gatedRangeRes.body.code).toBe('UPGRADE_REQUIRED')
 
-    // Create 1st public link (FREE allows 1)
+    // Create 1st public link (FREE allows 1, 14d max)
     const link1Res = await request(app)
       .post(`/api/vet-summary/pets/${petId}/links`)
       .set(devAuthHeaders(OWNER))
-      .send({ label: 'Dr. Tan Vet Clinic', rangeDays: 30, includePhotos: true })
+      .send({ label: 'Dr. Tan Vet Clinic', rangeDays: 14, includePhotos: true })
       .expect(201)
     const link1Id: string = link1Res.body.link.id
     const link1Token: string = link1Res.body.link.token
@@ -177,7 +177,7 @@ describe('Vet-Ready Health Summary & Public Link Integration (Postgres 16)', () 
     await request(app)
       .post(`/api/vet-summary/pets/${petId}/links`)
       .set(devAuthHeaders(OWNER))
-      .send({ label: 'Clinic B', rangeDays: 90 })
+      .send({ label: 'Clinic B', rangeDays: 30 })
       .expect(201)
   })
 })

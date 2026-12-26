@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Palette, Pencil, Plus, Sparkles, Stethoscope, Users } from 'lucide-react'
+import { ChevronRight, FolderHeart, KeyRound, Lock, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -62,7 +62,7 @@ const SHOWCASE_MOCHIS: ReadonlyArray<{ id: string; config: MochiAvatarConfig }> 
 export function MyPetsCard() {
   const navigate = useNavigate()
   const { language, t } = useLanguage()
-  const { pets, petsLoading, setSelectedPetId } = useQuickAction()
+  const { pets, petsLoading, petQuota, setSelectedPetId } = useQuickAction()
   const [editorState, setEditorState] = useState<{
     open: boolean
     pet: PetItem | null
@@ -76,8 +76,14 @@ export function MyPetsCard() {
   const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinCode, setJoinCode] = useState('')
+  const [petPlusBannerOpen, setPetPlusBannerOpen] = useState(false)
 
   const openCreatePet = () => {
+    if (!petQuota.canAddMore) {
+      setPetPlusBannerOpen(true)
+      return
+    }
+    setPetPlusBannerOpen(false)
     setEditorState({ open: true, pet: null, section: 'details' })
   }
 
@@ -102,9 +108,17 @@ export function MyPetsCard() {
     <section className="petdesk-card mt-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-            {t('pets.title')}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+              {t('pets.title')}
+            </h2>
+            <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+              {t('pets.quotaBadge', {
+                used: petQuota.ownedCount,
+                limit: petQuota.effectiveLimit,
+              })}
+            </span>
+          </div>
           <p className="text-xs text-[var(--color-text-muted)]">
             {t('pets.subtitle')}
           </p>
@@ -123,13 +137,48 @@ export function MyPetsCard() {
           <button
             type="button"
             onClick={openCreatePet}
-            className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
+            className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold shadow-xs cursor-pointer ${
+              petQuota.canAddMore
+                ? 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]'
+                : 'border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200'
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" />
+            {petQuota.canAddMore ? (
+              <Plus className="h-3.5 w-3.5" />
+            ) : (
+              <Lock className="h-3.5 w-3.5" />
+            )}
             {t('pets.addPet')}
           </button>
         </div>
       </div>
+
+      {petPlusBannerOpen && !petQuota.canAddMore && (
+        <div className="mt-3 flex items-start justify-between gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/15">
+          <div className="flex items-start gap-2.5">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            <div className="text-xs">
+              <p className="font-heading font-extrabold text-amber-900 dark:text-amber-200">
+                {t('pets.plusLimitTitle')}
+              </p>
+              <p className="mt-0.5 leading-relaxed text-amber-800 dark:text-amber-200/90">
+                {t('pets.plusLimitBody', {
+                  free: petQuota.freeLimit,
+                  plus: petQuota.plusLimit,
+                })}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPetPlusBannerOpen(false)}
+            aria-label={t('common.close')}
+            className="rounded-full p-1 text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-500/20 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {joinOpen && (
         <form
@@ -204,12 +253,21 @@ export function MyPetsCard() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => (isOwner ? openEditPet(pet) : setFamilyPet(pet))}
-                    className="motion-press flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                    onClick={() => (isOwner ? openCustomizePet(pet) : setFamilyPet(pet))}
+                    aria-label={isOwner ? t('pets.customizeAria', { name: pet.name }) : t('family.manageAria', { name: pet.name })}
+                    className="motion-press shrink-0 rounded-2xl cursor-pointer"
                   >
                     <PetAvatar pet={pet} size="lg" shape="squircle" fallback="emoji" ring={hasCustom} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => (isOwner ? openEditPet(pet) : setFamilyPet(pet))}
+                    aria-label={isOwner ? t('pets.editAria', { name: pet.name }) : t('family.manageAria', { name: pet.name })}
+                    className="motion-press group flex min-w-0 flex-1 items-center justify-between gap-2 text-left cursor-pointer"
+                  >
                     <div className="min-w-0">
-                      <p className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
+                      <p className="truncate font-heading text-sm font-extrabold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">
                         {pet.name}
                       </p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -232,11 +290,33 @@ export function MyPetsCard() {
                           {t('pets.born', { date: formatShortMonthYear(pet.birthdate, language) })}
                         </p>
                       )}
+                      {isOwner && (
+                        <p className="mt-0.5 text-[10px] font-medium text-[var(--color-text-muted)]/80">
+                          {t('pets.tapToEditHint')}
+                        </p>
+                      )}
                     </div>
+
+                    {isOwner && (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-primary)]" />
+                    )}
                   </button>
                 </div>
 
                 <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--color-divider)]/70 pt-2">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedPetId(pet.id)
+                      navigate('/vault')
+                    }}
+                    aria-label={t('vault.openAria', { name: pet.name })}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
+                  >
+                    <FolderHeart className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <span>{t('vault.buttonLabel')}</span>
+                  </button>
+
                   <button
                     type="button"
                     onClick={() => setVetSummaryPet(pet)}
@@ -261,30 +341,6 @@ export function MyPetsCard() {
                       </span>
                     )}
                   </button>
-
-                  {isOwner && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openEditPet(pet)}
-                        aria-label={t('pets.editAria', { name: pet.name })}
-                        className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5 text-[var(--color-text-soft)]" />
-                        {t('common.edit')}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => openCustomizePet(pet)}
-                        aria-label={t('pets.customizeAria', { name: pet.name })}
-                        className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-                      >
-                        <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                        {hasCustom ? t('pets.style') : t('common.create')}
-                      </button>
-                    </>
-                  )}
                 </div>
               </div>
             )

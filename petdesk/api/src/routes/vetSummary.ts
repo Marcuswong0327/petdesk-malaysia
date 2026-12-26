@@ -26,7 +26,7 @@ import {
 
 const createShareLinkSchema = z.object({
   label: z.string().trim().max(60).nullable().optional(),
-  rangeDays: z.union([z.literal(14), z.literal(30), z.literal(90), z.literal(365)]).default(30),
+  rangeDays: z.union([z.literal(14), z.literal(30), z.literal(90), z.literal(365)]).default(14),
   includePhotos: z.boolean().default(true),
 })
 

@@ -64,7 +64,15 @@ describe('Phase 2 Calendar, Pets, Quick Logs & Reminders Integration (Postgres 1
       .expect(201)
     const oyenId: string = pet2.body.pet.id
 
-    // 2. Create custom log type + verify duplicate 409 guard
+    // Free plan caps owned pets at 2 (3rd pet returns 403 UPGRADE_REQUIRED)
+    const pet3Blocked = await request(app)
+      .post('/api/pets')
+      .set(devAuthHeaders(USER))
+      .send({ name: 'Biscuit', species: 'Dog' })
+      .expect(403)
+    expect(pet3Blocked.body.code).toBe('UPGRADE_REQUIRED')
+
+    // 2. Create custom log types + verify duplicate 409 guard and 3-category FREE cap
     const customType = await request(app)
       .post('/api/care-logs/types')
       .set(devAuthHeaders(USER))
@@ -76,6 +84,25 @@ describe('Phase 2 Calendar, Pets, Quick Logs & Reminders Integration (Postgres 1
       .set(devAuthHeaders(USER))
       .send({ name: 'Ear Drops' })
       .expect(409)
+
+    await request(app)
+      .post('/api/care-logs/types')
+      .set(devAuthHeaders(USER))
+      .send({ name: 'Tooth Brushing', iconKey: 'sparkles', color: '#52B2AA' })
+      .expect(201)
+
+    await request(app)
+      .post('/api/care-logs/types')
+      .set(devAuthHeaders(USER))
+      .send({ name: 'Eye Wipes', iconKey: 'droplet', color: '#3B82F6' })
+      .expect(201)
+
+    const type4Blocked = await request(app)
+      .post('/api/care-logs/types')
+      .set(devAuthHeaders(USER))
+      .send({ name: 'Physio', iconKey: 'footprints', color: '#8B5CF6' })
+      .expect(403)
+    expect(type4Blocked.body.code).toBe('UPGRADE_REQUIRED')
 
     // 3. Free tier allows 1 image and blocks 2 images
     const nowIso = '2026-12-09T08:00:00.000Z'

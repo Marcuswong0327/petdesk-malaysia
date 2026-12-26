@@ -56,6 +56,8 @@ model User {
   petInvitesCreated     PetInvite[]          @relation("PetInviteCreatedBy")
   petInvitesAccepted    PetInvite[]          @relation("PetInviteAcceptedBy")
   vetShareLinksCreated  VetShareLink[]
+  petHealthRecords      PetHealthRecord[]
+  petExpenses           PetExpense[]
   customLogTypes        CustomLogType[]
   careLogs              CareLog[]
   reminders             Reminder[]
@@ -202,6 +204,8 @@ model Pet {
   members       PetMember[]
   invites       PetInvite[]
   vetShareLinks VetShareLink[]
+  healthRecords PetHealthRecord[]
+  expenses      PetExpense[]
   careLogs      CareLog[]
   reminders     Reminder[]
   galleryPhotos GalleryPhoto[]
@@ -269,6 +273,56 @@ model VetShareLink {
   @@index([petId, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("vet_share_links")
+}
+
+model PetHealthRecord {
+  id                  String    @id @default(cuid())
+  petId               String    @map("pet_id")
+  userId              String    @map("user_id")
+  recordType          String    @map("record_type")
+  title               String
+  providerName        String?   @map("provider_name")
+  referenceNo         String?   @map("reference_no")
+  recordedAt          DateTime  @map("recorded_at")
+  expiresAt           DateTime? @map("expires_at")
+  note                String?
+  attachmentObjectKey String?   @map("attachment_object_key")
+  attachmentUrl       String?   @map("attachment_url")
+  deletedAt           DateTime? @map("deleted_at")
+  createdAt           DateTime  @default(now()) @map("created_at")
+  updatedAt           DateTime  @updatedAt @map("updated_at")
+
+  pet  Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([petId, recordedAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, recordedAt(sort: Desc)])
+  @@map("pet_health_records")
+}
+
+model PetExpense {
+  id               String    @id @default(cuid())
+  petId            String    @map("pet_id")
+  userId           String    @map("user_id")
+  category         String
+  title            String
+  amountCents      Int       @map("amount_cents")
+  currency         String    @default("MYR")
+  spentAt          DateTime  @map("spent_at")
+  vendorName       String?   @map("vendor_name")
+  note             String?
+  receiptObjectKey String?   @map("receipt_object_key")
+  receiptUrl       String?   @map("receipt_url")
+  deletedAt        DateTime? @map("deleted_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  pet  Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([petId, spentAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, spentAt(sort: Desc)])
+  @@map("pet_expenses")
 }
 
 model CustomLogType {

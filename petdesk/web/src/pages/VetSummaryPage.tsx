@@ -6,7 +6,6 @@ import {
   Link2,
   Loader2,
   Lock,
-  Printer,
   Sparkles,
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
@@ -22,7 +21,7 @@ const RANGE_OPTIONS: readonly VetSummaryRangeDays[] = [14, 30, 90, 365]
 function parseDaysParam(raw: string | null): VetSummaryRangeDays {
   const n = Number(raw)
   if (n === 14 || n === 30 || n === 90 || n === 365) return n
-  return 30
+  return 14
 }
 
 export function VetSummaryPage() {
@@ -49,8 +48,8 @@ export function VetSummaryPage() {
 
   const petObj = pets.find((p) => p.id === petId) ?? null
   const quota = summaryQuery.data?.quota
-  const maxFreeDays = quota?.freeMaxRangeDays ?? 30
-  const effectiveMaxDays = quota?.effectiveMaxRangeDays ?? 30
+  const maxFreeDays = quota?.freeMaxRangeDays ?? 14
+  const effectiveMaxDays = quota?.effectiveMaxRangeDays ?? 14
 
   const handleSelectRange = (days: VetSummaryRangeDays) => {
     if (days > effectiveMaxDays) {
@@ -79,22 +78,12 @@ export function VetSummaryPage() {
               <button
                 type="button"
                 onClick={() => setShareSheetOpen(true)}
-                className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-secondary)] cursor-pointer"
+                className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
               >
-                <Link2 className="h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                <Link2 className="h-3.5 w-3.5" />
                 {t('vet.sharePublicLink')}
               </button>
             )}
-
-            <button
-              type="button"
-              disabled={!summaryQuery.data}
-              onClick={() => window.print()}
-              className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-50 cursor-pointer"
-            >
-              <Printer className="h-3.5 w-3.5" />
-              {t('vet.exportPdf')}
-            </button>
           </div>
         </div>
 

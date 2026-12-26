@@ -17,7 +17,7 @@ const MIME_TO_EXT: Record<string, string> = {
   'image/webp': 'webp',
 }
 
-export type UploadScope = 'posts' | 'logs' | 'gallery' | 'feedback'
+export type UploadScope = 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault'
 
 export interface PresignRequest {
   userId: string

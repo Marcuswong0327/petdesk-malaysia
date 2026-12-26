@@ -58,7 +58,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
   const { showToast } = useToast()
 
   const [closing, setClosing] = useState(false)
-  const [rangeDays, setRangeDays] = useState<VetSummaryRangeDays>(30)
+  const [rangeDays, setRangeDays] = useState<VetSummaryRangeDays>(14)
   const [includePhotos, setIncludePhotos] = useState(true)
   const [label, setLabel] = useState('')
   const [copiedId, setCopiedId] = useState<string | null>(null)
@@ -89,7 +89,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
 
   const summaryQuery = useQuery({
     queryKey: ['vet-summary-meta', pet.id],
-    queryFn: () => api.getPetVetSummary(pet.id, { rangeDays: 30, includePhotos: false }),
+    queryFn: () => api.getPetVetSummary(pet.id, { rangeDays: 14, includePhotos: false }),
     staleTime: 15_000,
   })
 
@@ -165,7 +165,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
 
   const data = summaryQuery.data
   const quota = data?.quota
-  const effectiveMaxDays = quota?.effectiveMaxRangeDays ?? 30
+  const effectiveMaxDays = quota?.effectiveMaxRangeDays ?? 14
   const isFreeAtLinkLimit = Boolean(
     quota && !quota.canCreateMoreLinks && quota.plan.toUpperCase() !== 'PRO',
   )
@@ -287,7 +287,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                     {t('vet.plusRangeTitle')}
                   </p>
                   <p className="mt-0.5 text-amber-800 dark:text-amber-200/90">
-                    {t('vet.plusRangeBody', { days: quota?.freeMaxRangeDays ?? 30 })}
+                    {t('vet.plusRangeBody', { days: quota?.freeMaxRangeDays ?? 14 })}
                   </p>
                 </div>
               </div>

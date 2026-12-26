@@ -158,8 +158,9 @@ function BirthdayPopover({ petId, initialBirthdate, onClose }: BirthdayPopoverPr
 
 export function GalleryPage() {
   const { language, t } = useLanguage()
-  const { pets, petsLoading, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
+  const { pets, petsLoading, petQuota, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
   const { retryUpload, dismissUpload } = useUploadQueue()
+  const { showToast } = useToast()
 
   const [petMenuOpen, setPetMenuOpen] = useState(false)
   const [birthdayMenuOpen, setBirthdayMenuOpen] = useState(false)
@@ -320,12 +321,31 @@ export function GalleryPage() {
                       type="button"
                       onClick={() => {
                         setPetMenuOpen(false)
+                        if (!petQuota.canAddMore) {
+                          showToast({
+                            message: t('pets.plusLimitBody', {
+                              free: petQuota.freeLimit,
+                              plus: petQuota.plusLimit,
+                            }),
+                            tone: 'info',
+                          })
+                          return
+                        }
                         setAddPetOpen(true)
                       }}
-                      className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] cursor-pointer"
+                      className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[var(--color-primary)] hover:bg-[var(--color-primary-soft)] cursor-pointer"
                     >
-                      <PlusCircle className="h-4 w-4" />
-                      {t('pets.addNewPet')}
+                      <span className="inline-flex items-center gap-2">
+                        {petQuota.canAddMore ? (
+                          <PlusCircle className="h-4 w-4" />
+                        ) : (
+                          <Lock className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+                        )}
+                        <span>{t('pets.addNewPet')}</span>
+                      </span>
+                      <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                        {petQuota.ownedCount}/{petQuota.effectiveLimit}
+                      </span>
                     </button>
                   </div>
                 )}
