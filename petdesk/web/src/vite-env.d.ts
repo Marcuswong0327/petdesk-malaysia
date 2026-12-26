@@ -1,6 +1,8 @@
 /// <reference types="vite/client" />
 /// <reference types="unplugin-icons/types/react" />
 
+declare const __APP_BUILD_ID__: string
+
 interface ImportMetaEnv {
   readonly VITE_API_BASE_URL?: string
   readonly VITE_FIREBASE_API_KEY?: string

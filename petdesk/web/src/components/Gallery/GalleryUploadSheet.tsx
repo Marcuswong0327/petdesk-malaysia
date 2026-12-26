@@ -4,7 +4,7 @@ import { Calendar, ImagePlus, Lock, Sparkles, X } from 'lucide-react'
 import type { GalleryQuota } from '../../lib/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import {
   formatMonthHeading,
@@ -47,6 +47,7 @@ function GalleryUploadSheetInner({
   const [closing, setClosing] = useState(false)
 
   const requestClose = useCallback(() => {
+    blurActiveFormControl()
     setClosing(true)
   }, [])
 
