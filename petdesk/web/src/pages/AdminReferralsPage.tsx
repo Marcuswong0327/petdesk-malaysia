@@ -5,13 +5,14 @@ import {
   AlertTriangle,
   ArrowLeft,
   Bell,
-  Camera,
   CheckCircle2,
   ChevronRight,
   Download,
+  FileText,
   Gift,
   Heart,
   Loader2,
+  MessageCircle,
   PawPrint,
   Search,
   ShieldAlert,
@@ -31,7 +32,7 @@ import { navigateBackOrFallback } from '../lib/navigation'
 function StatusPill({ ok, label, optional = false }: { ok: boolean; label: string; optional?: boolean }) {
   if (ok) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700">
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
         <CheckCircle2 className="h-3 w-3 shrink-0" />
         {label}
       </span>
@@ -42,7 +43,7 @@ function StatusPill({ ok, label, optional = false }: { ok: boolean; label: strin
       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
         optional
           ? 'bg-[var(--color-cream-soft)] text-[var(--color-text-muted)]'
-          : 'bg-red-50 text-red-600'
+          : 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300'
       }`}
     >
       <XCircle className="h-3 w-3 shrink-0" />
@@ -118,7 +119,7 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
               <h2 className="truncate font-heading text-lg font-extrabold text-[var(--color-text)]">
                 {referrer.displayName}{' '}
                 {referrer.referralCode && (
-                  <span className="ml-1 rounded-full bg-white/80 px-2.5 py-0.5 text-xs font-extrabold text-[var(--color-primary)]">
+                  <span className="ml-1 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-xs font-extrabold text-[var(--color-primary)]">
                     {referrer.referralCode}
                   </span>
                 )}
@@ -131,7 +132,7 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
               type="button"
               onClick={requestClose}
               aria-label="Close drill-down"
-              className="motion-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/75 text-[var(--color-text)] hover:bg-white cursor-pointer"
+              className="motion-press flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text)] hover:brightness-95 cursor-pointer"
             >
               <X className="h-4 w-4" />
             </button>
@@ -182,15 +183,18 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
                           : 'bg-[var(--color-cream-soft)] text-[var(--color-text-soft)]'
                       }`}
                     >
-                      {u.isQualified ? 'Qualified ✓' : 'In Progress'}
+                      {u.isQualified
+                        ? 'Qualified ✓ (5/5)'
+                        : `${u.completedTasksCount}/5 Tasks`}
                     </span>
                   </div>
 
                   <div className="mt-2.5 flex flex-wrap gap-1.5">
                     <StatusPill ok={u.addedToHomeScreen} label="Home Screen" />
                     <StatusPill ok={u.notificationsOn} label="Push Notifications" />
-                    <StatusPill ok={u.createdPet} label="Created Pet" />
-                    <StatusPill ok={u.postedPhotoWithCaption} label="Photo + Caption Post" />
+                    <StatusPill ok={u.createdPet} label="First Pet Profile" />
+                    <StatusPill ok={u.sharedPost} label="First Post" />
+                    <StatusPill ok={u.commentedPost} label="Commented Post" />
                     <StatusPill ok={u.likedPost} label="Liked Post" />
                   </div>
 
@@ -311,7 +315,7 @@ export function AdminReferralsPage() {
               Referrals &amp; Commission Tracker
             </h1>
             <p className="text-xs text-[var(--color-text-muted)]">
-              Qualified = All 5 steps (Home Screen + Push + Pet + Photo Post + Liked Post)
+              Qualified = All 5 onboarding tasks (Home Screen + Push + First Pet + First Post + Comment &amp; Like)
             </p>
           </div>
         </div>
@@ -338,7 +342,7 @@ export function AdminReferralsPage() {
       )}
 
       {/* Top KPI Cards */}
-      <div className="mb-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+      <div className="mb-3 grid grid-cols-2 gap-2.5 sm:grid-cols-4">
         <div className="petdesk-card p-4">
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
             <Users className="h-3.5 w-3.5 text-[var(--color-primary)]" />
@@ -346,6 +350,15 @@ export function AdminReferralsPage() {
           </div>
           <p className="mt-1 font-heading text-2xl font-extrabold text-[var(--color-text)]">
             {totals?.totalReferredSignups ?? 0}
+          </p>
+        </div>
+        <div className="petdesk-card p-4">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+            <Gift className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+            Qualified (5/5)
+          </div>
+          <p className="mt-1 font-heading text-2xl font-extrabold text-[var(--color-primary)]">
+            {totals?.totalQualified ?? 0}
           </p>
         </div>
         <div className="petdesk-card p-4">
@@ -366,13 +379,35 @@ export function AdminReferralsPage() {
             {totals?.totalNotificationsOn ?? 0}
           </p>
         </div>
-        <div className="petdesk-card p-4">
+      </div>
+
+      {/* Onboarding Task Funnel Breakdown */}
+      <div className="mb-4 grid grid-cols-3 gap-2.5">
+        <div className="petdesk-card p-3">
           <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
-            <Gift className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-            Qualified
+            <PawPrint className="h-3.5 w-3.5 text-[var(--color-text-soft)]" />
+            First Pet Profile
           </div>
-          <p className="mt-1 font-heading text-2xl font-extrabold text-[var(--color-primary)]">
-            {totals?.totalQualified ?? 0}
+          <p className="mt-1 font-heading text-xl font-extrabold text-[var(--color-text)]">
+            {totals?.totalCreatedPet ?? 0}
+          </p>
+        </div>
+        <div className="petdesk-card p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+            <FileText className="h-3.5 w-3.5 text-[var(--color-text-soft)]" />
+            Shared First Post
+          </div>
+          <p className="mt-1 font-heading text-xl font-extrabold text-[var(--color-text)]">
+            {totals?.totalSharedPost ?? 0}
+          </p>
+        </div>
+        <div className="petdesk-card p-3">
+          <div className="flex items-center gap-1.5 text-[11px] font-bold text-[var(--color-text-muted)]">
+            <Heart className="h-3.5 w-3.5 text-pink-600 dark:text-pink-400" />
+            Comment &amp; Like
+          </div>
+          <p className="mt-1 font-heading text-xl font-extrabold text-pink-700 dark:text-pink-300">
+            {totals?.totalCommentedAndLiked ?? 0}
           </p>
         </div>
       </div>
@@ -474,20 +509,6 @@ export function AdminReferralsPage() {
                     {row.addedToHomeScreenCount}
                   </span>
                   <span
-                    title="Created a Pet"
-                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-cream-soft)] px-2 py-1 text-[var(--color-text-soft)]"
-                  >
-                    <PawPrint className="h-3 w-3" />
-                    {row.createdPetCount}
-                  </span>
-                  <span
-                    title="Posted Photo + Caption"
-                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-cream-soft)] px-2 py-1 text-[var(--color-text-soft)]"
-                  >
-                    <Camera className="h-3 w-3" />
-                    {row.postedPhotoWithCaptionCount}
-                  </span>
-                  <span
                     title="Notifications Enabled"
                     className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-accent-soft)] px-2 py-1 text-[var(--color-accent-dark)]"
                   >
@@ -495,11 +516,26 @@ export function AdminReferralsPage() {
                     {row.notificationsOnCount}
                   </span>
                   <span
-                    title="Liked a Community Post"
+                    title="Created First Pet Profile"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-cream-soft)] px-2 py-1 text-[var(--color-text-soft)]"
+                  >
+                    <PawPrint className="h-3 w-3" />
+                    {row.createdPetCount}
+                  </span>
+                  <span
+                    title="Shared First Post"
+                    className="inline-flex items-center gap-1 rounded-lg bg-[var(--color-cream-soft)] px-2 py-1 text-[var(--color-text-soft)]"
+                  >
+                    <FileText className="h-3 w-3" />
+                    {row.sharedPostCount}
+                  </span>
+                  <span
+                    title={`Comment & Like a Post (Commented: ${row.commentedPostCount}, Liked: ${row.likedPostCount})`}
                     className="inline-flex items-center gap-1 rounded-lg bg-pink-50 px-2 py-1 text-pink-700 dark:bg-pink-500/20 dark:text-pink-300"
                   >
+                    <MessageCircle className="h-3 w-3" />
                     <Heart className="h-3 w-3" />
-                    {row.likedPostCount}
+                    {row.commentedAndLikedCount}
                   </span>
                   <span
                     title="Qualified for Rewards (All 5 Required)"

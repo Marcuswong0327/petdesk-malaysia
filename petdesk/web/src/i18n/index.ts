@@ -183,30 +183,30 @@ const STARTER_TASK_TEXT: Record<
   },
   FIRST_PHOTO_POST: {
     en: {
-      title: 'Share Your First Pet Photo',
-      description: 'Post a pet photo with a caption to the PetDesk Community feed.',
+      title: 'Share Your First Post',
+      description: 'Publish your first post to the PetDesk Community feed.',
     },
     zh: {
-      title: '分享第一张宠物照片',
-      description: '在 PetDesk 社区发布一张带配文的毛孩子照片。',
+      title: '发布第一条动态',
+      description: '在 PetDesk 社区发布你的第一条动态。',
     },
     ms: {
-      title: 'Kongsi Foto Haiwan Pertama Anda',
-      description: 'Muat naik foto haiwan dengan kapsyen ke suapan Komuniti PetDesk.',
+      title: 'Kongsi Kiriman Pertama Anda',
+      description: 'Terbitkan kiriman pertama anda ke suapan Komuniti PetDesk.',
     },
   },
   FIRST_LIKE: {
     en: {
-      title: 'Like a Community Post',
-      description: 'Tap the heart button on any community post to support fellow pet parents.',
+      title: 'Comment & Like a Community Post',
+      description: 'Leave a comment and tap the heart on a community post to connect with fellow pet parents.',
     },
     zh: {
-      title: '点赞一条社区动态',
-      description: '点击任意社区动态的爱心按钮，为其他宠友加油打气。',
+      title: '评论并点赞一条社区动态',
+      description: '在社区动态下留言并点赞，与其他宠友互动交流。',
     },
     ms: {
-      title: 'Sukai Satu Kiriman Komuniti',
-      description: 'Ketik butang hati pada mana-mana kiriman komuniti untuk menyokong pemilik lain.',
+      title: 'Komen & Sukai Kiriman Komuniti',
+      description: 'Tinggalkan komen dan ketik butang hati pada kiriman komuniti untuk berinteraksi dengan pemilik haiwan lain.',
     },
   },
 }

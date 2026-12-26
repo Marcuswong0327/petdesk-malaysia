@@ -121,7 +121,8 @@ export async function syncUserStarterAndReferralRewards(userId: string): Promise
       added_to_home_screen: boolean
       notifications_on: boolean
       created_pet: boolean
-      posted_photo_with_caption: boolean
+      shared_post: boolean
+      commented_post: boolean
       liked_post: boolean
     }>
   >`
@@ -137,10 +138,22 @@ export async function syncUserStarterAndReferralRewards(userId: string): Promise
         FROM "posts" p
         WHERE p.author_id = u.id
           AND p.deleted_at IS NULL
-          AND length(btrim(p.content)) > 0
-          AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
-      ) AS posted_photo_with_caption,
-      EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id) AS liked_post
+      ) AS shared_post,
+      EXISTS (
+        SELECT 1
+        FROM "comments" c
+        INNER JOIN "posts" cp ON cp.id = c.post_id
+        WHERE c.author_id = u.id
+          AND c.deleted_at IS NULL
+          AND cp.deleted_at IS NULL
+      ) AS commented_post,
+      EXISTS (
+        SELECT 1
+        FROM "post_likes" pl
+        INNER JOIN "posts" lp ON lp.id = pl.post_id
+        WHERE pl.user_id = u.id
+          AND lp.deleted_at IS NULL
+      ) AS liked_post
     FROM "users" u
     WHERE u.id = ${userId}
   `
@@ -154,8 +167,8 @@ export async function syncUserStarterAndReferralRewards(userId: string): Promise
     ADD_HOMESCREEN: state.added_to_home_screen,
     ENABLE_NOTIFICATIONS: state.notifications_on,
     CREATE_PET: state.created_pet,
-    FIRST_PHOTO_POST: state.posted_photo_with_caption,
-    FIRST_LIKE: state.liked_post,
+    FIRST_PHOTO_POST: state.shared_post,
+    FIRST_LIKE: state.commented_post && state.liked_post,
   }
 
   const starterCredits: LedgerCreditInput[] = []
@@ -171,7 +184,7 @@ export async function syncUserStarterAndReferralRewards(userId: string): Promise
   }
 
   const allFiveComplete = STARTER_TASKS.every((task) => completedMap[task.key])
-  if (allFiveComplete) {
+  if (allFiveComplete && STARTER_COMPLETE_BONUS_POINTS > 0) {
     starterCredits.push({
       delta: STARTER_COMPLETE_BONUS_POINTS,
       type: 'ONBOARDING_BONUS',
@@ -262,10 +275,22 @@ export async function syncReferrerQualifiedCredits(referrerId: string): Promise<
         FROM "posts" p
         WHERE p.author_id = u.id
           AND p.deleted_at IS NULL
-          AND length(btrim(p.content)) > 0
-          AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
       )
-      AND EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id)
+      AND EXISTS (
+        SELECT 1
+        FROM "comments" c
+        INNER JOIN "posts" cp ON cp.id = c.post_id
+        WHERE c.author_id = u.id
+          AND c.deleted_at IS NULL
+          AND cp.deleted_at IS NULL
+      )
+      AND EXISTS (
+        SELECT 1
+        FROM "post_likes" pl
+        INNER JOIN "posts" lp ON lp.id = pl.post_id
+        WHERE pl.user_id = u.id
+          AND lp.deleted_at IS NULL
+      )
       AND NOT EXISTS (
         SELECT 1
         FROM "point_ledger" plg
@@ -529,97 +554,134 @@ export async function getRewardsOverview(userId: string) {
     referralMilestoneIdempotencyKey(userId, m.target),
   )
 
-  const [user, creditedLedgerRows, qualifiedReferralCount, catalogItems, myRedemptions, recentLedger] =
-    await Promise.all([
-      prisma.user.findUnique({
-        where: { id: userId },
-        select: {
-          id: true,
-          displayName: true,
-          email: true,
-          referralCode: true,
-          pointsBalance: true,
-          currentStreak: true,
-          longestStreak: true,
-          lastStreakDate: true,
-        },
-      }),
-      prisma.pointLedger.findMany({
-        where: {
-          userId,
-          idempotencyKey: { in: [...todayHabitKeys, ...starterKeys, ...milestoneKeys] },
-        },
-        select: { idempotencyKey: true },
-      }),
-      prisma.pointLedger.count({
-        where: { userId, type: 'REFERRAL_QUALIFIED' },
-      }),
-      prisma.rewardItem.findMany({
-        where: { isActive: true },
-        orderBy: [{ sortOrder: 'asc' }, { pointsCost: 'asc' }],
-        select: {
-          id: true,
-          slug: true,
-          title: true,
-          description: true,
-          category: true,
-          imageUrl: true,
-          pointsCost: true,
-          monthlyCap: true,
-          stockRemaining: true,
-          sortOrder: true,
-        },
-      }),
-      prisma.rewardRedemption.findMany({
-        where: { userId },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: 25,
-        select: {
-          id: true,
-          code: true,
-          pointsSpent: true,
-          status: true,
-          trackingNumber: true,
-          adminNote: true,
-          createdAt: true,
-          reviewedAt: true,
-          rewardItem: {
-            select: {
-              id: true,
-              slug: true,
-              title: true,
-              category: true,
-            },
+  const [
+    user,
+    creditedLedgerRows,
+    qualifiedReferralCount,
+    catalogItems,
+    myRedemptions,
+    recentLedger,
+    engagementRows,
+  ] = await Promise.all([
+    prisma.user.findUnique({
+      where: { id: userId },
+      select: {
+        id: true,
+        displayName: true,
+        email: true,
+        referralCode: true,
+        pointsBalance: true,
+        currentStreak: true,
+        longestStreak: true,
+        lastStreakDate: true,
+      },
+    }),
+    prisma.pointLedger.findMany({
+      where: {
+        userId,
+        idempotencyKey: { in: [...todayHabitKeys, ...starterKeys, ...milestoneKeys] },
+      },
+      select: { idempotencyKey: true },
+    }),
+    prisma.pointLedger.count({
+      where: { userId, type: 'REFERRAL_QUALIFIED' },
+    }),
+    prisma.rewardItem.findMany({
+      where: { isActive: true },
+      orderBy: [{ sortOrder: 'asc' }, { pointsCost: 'asc' }],
+      select: {
+        id: true,
+        slug: true,
+        title: true,
+        description: true,
+        category: true,
+        imageUrl: true,
+        pointsCost: true,
+        monthlyCap: true,
+        stockRemaining: true,
+        sortOrder: true,
+      },
+    }),
+    prisma.rewardRedemption.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 25,
+      select: {
+        id: true,
+        code: true,
+        pointsSpent: true,
+        status: true,
+        trackingNumber: true,
+        adminNote: true,
+        createdAt: true,
+        reviewedAt: true,
+        rewardItem: {
+          select: {
+            id: true,
+            slug: true,
+            title: true,
+            category: true,
           },
         },
-      }),
-      prisma.pointLedger.findMany({
-        where: { userId },
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        take: 25,
-        select: {
-          id: true,
-          delta: true,
-          type: true,
-          metadata: true,
-          createdAt: true,
-        },
-      }),
-    ])
+      },
+    }),
+    prisma.pointLedger.findMany({
+      where: { userId },
+      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
+      take: 25,
+      select: {
+        id: true,
+        delta: true,
+        type: true,
+        metadata: true,
+        createdAt: true,
+      },
+    }),
+    prisma.$queryRaw<Array<{ commented_post: boolean; liked_post: boolean }>>`
+      SELECT
+        EXISTS (
+          SELECT 1
+          FROM "comments" c
+          INNER JOIN "posts" cp ON cp.id = c.post_id
+          WHERE c.author_id = ${userId}
+            AND c.deleted_at IS NULL
+            AND cp.deleted_at IS NULL
+        ) AS commented_post,
+        EXISTS (
+          SELECT 1
+          FROM "post_likes" pl
+          INNER JOIN "posts" lp ON lp.id = pl.post_id
+          WHERE pl.user_id = ${userId}
+            AND lp.deleted_at IS NULL
+        ) AS liked_post
+    `,
+  ])
 
   if (!user) {
     throw new HttpError(404, 'User not found', 'NOT_FOUND')
   }
 
   const creditedSet = new Set(creditedLedgerRows.map((r) => r.idempotencyKey))
+  const engagement = engagementRows[0] ?? { commented_post: false, liked_post: false }
 
-  const starterTasks = STARTER_TASKS.map((t) => ({
-    key: t.key,
-    title: t.title,
-    description: t.description,
-    points: t.points,
-    completed: creditedSet.has(starterTaskIdempotencyKey(userId, t.key)),
-  }))
+  const starterTasks = STARTER_TASKS.map((t) => {
+    const completed = creditedSet.has(starterTaskIdempotencyKey(userId, t.key))
+    return {
+      key: t.key,
+      title: t.title,
+      description: t.description,
+      points: t.points,
+      completed,
+      ...(t.key === 'FIRST_LIKE'
+        ? {
+            subtasks: {
+              commented: completed ? true : engagement.commented_post,
+              liked: completed ? true : engagement.liked_post,
+            },
+          }
+        : {}),
+    }
+  })
 
   const starterCompletedCount = starterTasks.filter((t) => t.completed).length
   const starterBonusAwarded = creditedSet.has(starterBonusIdempotencyKey(userId))

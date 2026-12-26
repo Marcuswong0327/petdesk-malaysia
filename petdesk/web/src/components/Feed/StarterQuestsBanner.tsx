@@ -72,7 +72,7 @@ export function StarterQuestsBanner() {
                 {starterAllDone
                   ? t('starterBanner.keepStreakBody')
                   : t('starterBanner.earnGiftsBody', {
-                      points: overview?.starterKit.totalPossiblePoints ?? 150,
+                      points: overview?.starterKit.totalPossiblePoints ?? 70,
                     })}
               </p>
             </div>
@@ -96,7 +96,11 @@ export function StarterQuestsBanner() {
                 {t('starterBanner.progress', { done: starterDone, total: starterTotal })}
               </span>
               <span className="text-[var(--color-primary)]">
-                {t('starterBanner.bonusAtComplete', { points: overview.starterKit.bonusPoints })}
+                {overview.starterKit.bonusPoints > 0
+                  ? t('starterBanner.bonusAtComplete', { points: overview.starterKit.bonusPoints })
+                  : t('starterBanner.totalPoints', {
+                      points: overview.starterKit.totalPossiblePoints,
+                    })}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-white/10">

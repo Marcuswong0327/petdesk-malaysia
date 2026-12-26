@@ -3,7 +3,6 @@ import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import {
   ArrowDown,
   ArrowLeft,
-  Award,
   CheckCircle2,
   ChevronRight,
   Clock,
@@ -272,8 +271,7 @@ export function RewardsPage() {
                   style={{ width: `${Math.max(progressToGiftPct, 4)}%` }}
                 />
               </div>
-              <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px] text-white/90">
-                <span>{t('rewards.redeemSubtext')}</span>
+              <div className="mt-2.5 flex items-center justify-end">
                 <button
                   type="button"
                   onClick={() => setTab('gifts')}
@@ -345,11 +343,7 @@ export function RewardsPage() {
                       </p>
                     </div>
                   </div>
-                  {data.streak.activeToday ? (
-                    <span className="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-extrabold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
-                      {t('rewards.dayLit', { day: data.streak.cycleDay })}
-                    </span>
-                  ) : (
+                  {!data.streak.activeToday && (
                     <button
                       type="button"
                       onClick={handleScrollToDailyHabits}
@@ -416,16 +410,9 @@ export function RewardsPage() {
                 }`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div>
-                    <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                      {t('rewards.dailyHabitsTitle')}
-                    </h2>
-                    <p className="text-xs text-[var(--color-text-muted)]">
-                      {t('rewards.dailyHabitsSubtitle', {
-                        points: data.dailyHabits.maxDailyPoints,
-                      })}
-                    </p>
-                  </div>
+                  <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                    {t('rewards.dailyHabitsTitle')}
+                  </h2>
                   <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-1 text-xs font-extrabold text-[var(--color-primary)]">
                     {t('rewards.todayProgress', {
                       done: data.dailyHabits.completedCount,
@@ -506,10 +493,14 @@ export function RewardsPage() {
                         {t('rewards.starterKitTitle')}
                       </h2>
                       <p className="text-xs text-[var(--color-text-muted)]">
-                        {t('rewards.starterKitSubtitle', {
-                          total: data.starterKit.totalPossiblePoints,
-                          bonus: data.starterKit.bonusPoints,
-                        })}
+                        {data.starterKit.bonusPoints > 0
+                          ? t('rewards.starterKitSubtitleWithBonus', {
+                              total: data.starterKit.totalPossiblePoints,
+                              bonus: data.starterKit.bonusPoints,
+                            })
+                          : t('rewards.starterKitSubtitle', {
+                              total: data.starterKit.totalPossiblePoints,
+                            })}
                       </p>
                     </div>
                   </div>
@@ -572,6 +563,34 @@ export function RewardsPage() {
                             <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
                               {localized.description}
                             </p>
+                            {!task.completed && task.subtasks && (
+                              <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    task.subtasks.commented
+                                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                      : 'bg-[var(--color-cream-soft)] text-[var(--color-text-muted)]'
+                                  }`}
+                                >
+                                  {task.subtasks.commented && (
+                                    <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+                                  )}
+                                  {t('rewards.subtaskComment')}
+                                </span>
+                                <span
+                                  className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                    task.subtasks.liked
+                                      ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300'
+                                      : 'bg-[var(--color-cream-soft)] text-[var(--color-text-muted)]'
+                                  }`}
+                                >
+                                  {task.subtasks.liked && (
+                                    <CheckCircle2 className="h-2.5 w-2.5 shrink-0" />
+                                  )}
+                                  {t('rewards.subtaskLike')}
+                                </span>
+                              </div>
+                            )}
                           </div>
                         </div>
 
@@ -591,44 +610,6 @@ export function RewardsPage() {
                       </div>
                     )
                   })}
-
-                  {/* 5/5 Completion Bonus row */}
-                  <div
-                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
-                      data.starterKit.bonusAwarded
-                        ? 'border-emerald-300 bg-emerald-50 dark:border-emerald-500/35 dark:bg-emerald-500/15'
-                        : 'border-dashed border-orange-300 bg-orange-50/40 dark:border-orange-500/40 dark:bg-orange-500/10'
-                    }`}
-                  >
-                    <div className="flex items-center gap-2.5">
-                      <Award
-                        className={`h-5 w-5 shrink-0 ${
-                          data.starterKit.bonusAwarded
-                            ? 'text-emerald-600 dark:text-emerald-400'
-                            : 'text-[var(--color-primary)]'
-                        }`}
-                      />
-                      <div>
-                        <p className="text-xs font-extrabold text-[var(--color-text)]">
-                          {t('rewards.starterBonusTitle')}
-                        </p>
-                        <p className="text-[11px] text-[var(--color-text-muted)]">
-                          {t('rewards.starterBonusDesc')}
-                        </p>
-                      </div>
-                    </div>
-                    <span
-                      className={`shrink-0 rounded-full px-2.5 py-1 text-[11px] font-extrabold ${
-                        data.starterKit.bonusAwarded
-                          ? 'bg-emerald-600 text-white'
-                          : 'bg-[var(--color-primary)] text-white'
-                      }`}
-                    >
-                      {data.starterKit.bonusAwarded
-                        ? t('rewards.claimedBadge')
-                        : `+${t('common.ptsValue', { count: data.starterKit.bonusPoints })}`}
-                    </span>
-                  </div>
                 </div>
               </section>
             </div>

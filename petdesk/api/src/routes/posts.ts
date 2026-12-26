@@ -164,10 +164,7 @@ postsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
     // Cache invalidation strictly AFTER transaction commits (async post-response)
     await runPostResponseTask('post:create:invalidate', () => feedCache.invalidateAllFeed())
 
-    const hasPhotoWithCaption = images.length > 0 && content.trim().length > 0
-    const starterRewards = hasPhotoWithCaption
-      ? await syncUserStarterAndReferralRewards(userId)
-      : null
+    const starterRewards = await syncUserStarterAndReferralRewards(userId)
 
     const core = serializePostCore(created)
     res.status(201).json({
@@ -177,7 +174,7 @@ postsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
         isStarred: false,
         isFollowingAuthor: false,
       },
-      starterPointsAwarded: starterRewards?.starterPointsAwarded ?? 0,
+      starterPointsAwarded: starterRewards.starterPointsAwarded,
       rewardEarned: null,
     })
   } catch (err) {

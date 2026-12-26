@@ -22,35 +22,35 @@ export const STARTER_TASKS: readonly StarterTaskDefinition[] = [
     key: 'ADD_HOMESCREEN',
     title: 'Add PetDesk to Home Screen',
     description: 'Install PetDesk as an app on your phone for instant one-tap access.',
-    points: 20,
+    points: 10,
   },
   {
     key: 'ENABLE_NOTIFICATIONS',
     title: 'Enable Push Notifications',
     description: 'Turn on care reminder and community alerts on your device.',
-    points: 20,
+    points: 10,
   },
   {
     key: 'CREATE_PET',
     title: 'Create Your First Pet Profile',
     description: 'Add your dog, cat, or furry buddy under Calendar or Gallery.',
-    points: 15,
+    points: 10,
   },
   {
     key: 'FIRST_PHOTO_POST',
-    title: 'Share Your First Pet Photo',
-    description: 'Post a pet photo with a caption to the PetDesk Community feed.',
-    points: 30,
+    title: 'Share Your First Post',
+    description: 'Publish your first post to the PetDesk Community feed.',
+    points: 20,
   },
   {
     key: 'FIRST_LIKE',
-    title: 'Like a Community Post',
-    description: 'Tap the heart button on any community post to support fellow pet parents.',
-    points: 15,
+    title: 'Comment & Like a Community Post',
+    description: 'Leave a comment and tap the heart on a community post to connect with fellow pet parents.',
+    points: 20,
   },
 ] as const
 
-export const STARTER_COMPLETE_BONUS_POINTS = 50
+export const STARTER_COMPLETE_BONUS_POINTS = 0
 export const STARTER_TOTAL_POINTS =
   STARTER_TASKS.reduce((acc, item) => acc + item.points, 0) + STARTER_COMPLETE_BONUS_POINTS
 

@@ -55,8 +55,8 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
     100,
     Math.round((pointsBalance / Math.max(cheapestCost, 1)) * 100),
   )
-  const starterTotalPoints = data?.starterKit.totalPossiblePoints ?? 150
-  const starterBonusPoints = data?.starterKit.bonusPoints ?? 50
+  const starterTotalPoints = data?.starterKit.totalPossiblePoints ?? 70
+  const starterBonusPoints = data?.starterKit.bonusPoints ?? 0
 
   const handleBrowseGifts = () => {
     setClosing(false)
@@ -136,9 +136,11 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
                   <li>{t('rewardsGuide.step1Item4')}</li>
                   <li>{t('rewardsGuide.step1Item5')}</li>
                 </ul>
-                <p className="mt-2 text-xs font-semibold text-[var(--color-text)]">
-                  {t('rewardsGuide.step1Bonus', { points: starterBonusPoints })}
-                </p>
+                {starterBonusPoints > 0 && (
+                  <p className="mt-2 text-xs font-semibold text-[var(--color-text)]">
+                    {t('rewardsGuide.step1Bonus', { points: starterBonusPoints })}
+                  </p>
+                )}
               </div>
             </div>
           </div>

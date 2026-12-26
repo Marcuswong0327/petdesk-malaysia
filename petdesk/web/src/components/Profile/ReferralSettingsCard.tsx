@@ -34,7 +34,7 @@ function ReferredStatusPill({
 }) {
   if (ok) {
     return (
-      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700">
+      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2 py-0.5 text-[11px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
         <CheckCircle2 className="h-3 w-3 shrink-0" />
         {label}
       </span>
@@ -45,7 +45,7 @@ function ReferredStatusPill({
       className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-semibold ${
         optional
           ? 'bg-[var(--color-cream-soft)] text-[var(--color-text-muted)]'
-          : 'bg-red-50 text-red-600'
+          : 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300'
       }`}
     >
       <XCircle className="h-3 w-3 shrink-0" />
@@ -284,38 +284,66 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
 
                 {/* Quick Personal Referral Stats */}
                 {data && (
-                  <div className="grid grid-cols-2 gap-2 pt-0.5 text-center sm:grid-cols-4">
-                    <div className="rounded-xl bg-white/75 px-2 py-2">
-                      <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-                        {data.stats.signupsCount}
-                      </p>
-                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        {t('referral.statSignups')}
-                      </p>
+                  <div className="space-y-2 pt-0.5">
+                    <div className="grid grid-cols-2 gap-2 text-center">
+                      <div className="rounded-xl bg-[var(--color-surface)] px-2.5 py-2">
+                        <p className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                          {data.stats.signupsCount}
+                        </p>
+                        <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statSignups')}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[var(--color-surface)] px-2.5 py-2">
+                        <p className="font-heading text-base font-extrabold text-[var(--color-primary)]">
+                          {data.stats.qualifiedCount}
+                        </p>
+                        <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statQualified')}
+                        </p>
+                      </div>
                     </div>
-                    <div className="rounded-xl bg-white/75 px-2 py-2">
-                      <p className="font-heading text-sm font-extrabold text-[var(--color-secondary-hover)]">
-                        {data.stats.addedToHomeScreenCount}
-                      </p>
-                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        {t('referral.statHomeScreen')}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-white/75 px-2 py-2">
-                      <p className="font-heading text-sm font-extrabold text-[var(--color-accent-dark)]">
-                        {data.stats.notificationsOnCount}
-                      </p>
-                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        {t('referral.statNotifications')}
-                      </p>
-                    </div>
-                    <div className="rounded-xl bg-white/75 px-2 py-2">
-                      <p className="font-heading text-sm font-extrabold text-[var(--color-primary)]">
-                        {data.stats.qualifiedCount}
-                      </p>
-                      <p className="text-[10px] font-semibold text-[var(--color-text-muted)]">
-                        {t('referral.statQualified')}
-                      </p>
+                    <div className="grid grid-cols-2 gap-1.5 text-center sm:grid-cols-5">
+                      <div className="rounded-xl bg-[var(--color-surface)] px-2 py-1.5">
+                        <p className="font-heading text-xs font-extrabold text-[var(--color-secondary-hover)]">
+                          {data.stats.addedToHomeScreenCount}
+                        </p>
+                        <p className="truncate text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statHomeScreen')}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[var(--color-surface)] px-2 py-1.5">
+                        <p className="font-heading text-xs font-extrabold text-[var(--color-accent-dark)]">
+                          {data.stats.notificationsOnCount}
+                        </p>
+                        <p className="truncate text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statNotifications')}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[var(--color-surface)] px-2 py-1.5">
+                        <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
+                          {data.stats.createdPetCount}
+                        </p>
+                        <p className="truncate text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statCreatedPet')}
+                        </p>
+                      </div>
+                      <div className="rounded-xl bg-[var(--color-surface)] px-2 py-1.5">
+                        <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
+                          {data.stats.sharedPostCount}
+                        </p>
+                        <p className="truncate text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statSharedPost')}
+                        </p>
+                      </div>
+                      <div className="col-span-2 rounded-xl bg-[var(--color-surface)] px-2 py-1.5 sm:col-span-1">
+                        <p className="font-heading text-xs font-extrabold text-pink-700 dark:text-pink-300">
+                          {data.stats.commentedAndLikedCount}
+                        </p>
+                        <p className="truncate text-[10px] font-semibold text-[var(--color-text-muted)]">
+                          {t('referral.statCommentLike')}
+                        </p>
+                      </div>
                     </div>
                   </div>
                 )}
@@ -426,7 +454,9 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                             >
                               {referredUser.isQualified
                                 ? t('referral.statusQualified')
-                                : t('referral.statusInProgress')}
+                                : t('referral.statusInProgress', {
+                                    done: referredUser.completedTasksCount,
+                                  })}
                             </span>
                           </div>
 
@@ -445,8 +475,12 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                               label={t('referral.pillCreatedPet')}
                             />
                             <ReferredStatusPill
-                              ok={referredUser.postedPhotoWithCaption}
+                              ok={referredUser.sharedPost}
                               label={t('referral.pillPhotoCaption')}
+                            />
+                            <ReferredStatusPill
+                              ok={referredUser.commentedPost}
+                              label={t('referral.pillCommentedPost')}
                             />
                             <ReferredStatusPill
                               ok={referredUser.likedPost}

@@ -44,6 +44,10 @@ export interface StarterTaskItem {
   description: string
   points: number
   completed: boolean
+  subtasks?: {
+    commented: boolean
+    liked: boolean
+  }
 }
 
 export interface DailyHabitItem {
@@ -208,6 +212,9 @@ export interface MyReferralSummary {
     signupsCount: number
     addedToHomeScreenCount: number
     notificationsOnCount: number
+    createdPetCount: number
+    sharedPostCount: number
+    commentedAndLikedCount: number
     qualifiedCount: number
   }
 }
@@ -219,10 +226,13 @@ export interface MyReferredUserItem {
   createdAt: string
   referredAt: string | null
   addedToHomeScreen: boolean
-  createdPet: boolean
-  postedPhotoWithCaption: boolean
   notificationsOn: boolean
+  createdPet: boolean
+  sharedPost: boolean
+  commentedPost: boolean
   likedPost: boolean
+  commentedAndLikedPost: boolean
+  completedTasksCount: number
   isQualified: boolean
 }
 
@@ -234,10 +244,12 @@ export interface AdminReferrerRow {
   createdAt: string
   signupsCount: number
   addedToHomeScreenCount: number
-  createdPetCount: number
-  postedPhotoWithCaptionCount: number
   notificationsOnCount: number
+  createdPetCount: number
+  sharedPostCount: number
+  commentedPostCount: number
   likedPostCount: number
+  commentedAndLikedCount: number
   qualifiedCount: number
   fraudFlags: FraudFlagCode[]
   flaggedReferredCount: number
@@ -249,6 +261,9 @@ export interface AdminReferralOverview {
     totalReferredSignups: number
     totalAddedToHomeScreen: number
     totalNotificationsOn: number
+    totalCreatedPet: number
+    totalSharedPost: number
+    totalCommentedAndLiked: number
     totalQualified: number
   }
   items: AdminReferrerRow[]
@@ -266,10 +281,13 @@ export interface AdminReferredUserDetail {
   pushPermission: string | null
   lastClientEnv: string | null
   addedToHomeScreen: boolean
-  createdPet: boolean
-  postedPhotoWithCaption: boolean
   notificationsOn: boolean
+  createdPet: boolean
+  sharedPost: boolean
+  commentedPost: boolean
   likedPost: boolean
+  commentedAndLikedPost: boolean
+  completedTasksCount: number
   isQualified: boolean
   fraudFlags: FraudFlagCode[]
   sharedDeviceUserNames: string[]
@@ -727,7 +745,11 @@ export const api = {
     postId: string,
     payload: { content: string; parentId?: string; replyToUserId?: string },
   ) =>
-    requestJson<{ comment: CommentItem; rewardEarned?: RewardEarnedSummary | null }>(`/api/posts/${postId}/comments`, {
+    requestJson<{
+      comment: CommentItem
+      starterPointsAwarded?: number
+      rewardEarned?: RewardEarnedSummary | null
+    }>(`/api/posts/${postId}/comments`, {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
