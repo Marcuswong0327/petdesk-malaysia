@@ -6,6 +6,7 @@ import { sharedToggleQueue } from '../lib/latestIntentQueue'
 import {
   patchAuthMe,
   patchAuthorFollowAcrossCaches,
+  patchAuthorLikesAndCollectionsAcrossCaches,
   patchPostAcrossCaches,
   removePostAcrossCaches,
   restoreQueryCaches,
@@ -34,6 +35,8 @@ export function useOptimisticSocialMutations() {
         ['my-stars'],
         ['user-posts'],
         ['post', post.id],
+        ['user-profile', post.authorId],
+        ['auth', 'me'],
       ])
 
       patchPostAcrossCaches(queryClient, post.id, (p) => ({
@@ -41,6 +44,7 @@ export function useOptimisticSocialMutations() {
         isLiked: nextLiked,
         likeCount: Math.max(0, p.likeCount + (nextLiked ? 1 : -1)),
       }))
+      patchAuthorLikesAndCollectionsAcrossCaches(queryClient, post.authorId, nextLiked ? 1 : -1)
 
       sharedToggleQueue.enqueue(
         key,
@@ -84,6 +88,7 @@ export function useOptimisticSocialMutations() {
         ['my-stars'],
         ['user-posts'],
         ['post', post.id],
+        ['user-profile', post.authorId],
         ['auth', 'me'],
       ])
 
@@ -99,6 +104,7 @@ export function useOptimisticSocialMutations() {
         starCount: Math.max(0, p.starCount + (nextStarred ? 1 : -1)),
       }))
       upsertPostInMyStars(queryClient, optimisticPost, nextStarred)
+      patchAuthorLikesAndCollectionsAcrossCaches(queryClient, post.authorId, nextStarred ? 1 : -1)
       patchAuthMe(queryClient, (me) => ({
         ...me,
         savedCount: Math.max(0, (me.savedCount ?? 0) + (nextStarred ? 1 : -1)),
@@ -192,6 +198,9 @@ export function useOptimisticSocialMutations() {
       }))
       onOptimisticDone?.()
       return { snapshot }
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.snapshot) {

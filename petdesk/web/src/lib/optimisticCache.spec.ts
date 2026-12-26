@@ -5,11 +5,13 @@ import type {
   CommentItem,
   PaginatedResponse,
   PostItem,
+  PublicUserProfile,
   ReminderItem,
   UserProfile,
 } from './api'
 import {
   patchAuthMe,
+  patchAuthorLikesAndCollectionsAcrossCaches,
   patchCommentAcrossCaches,
   patchPostAcrossCaches,
   restoreQueryCaches,
@@ -190,5 +192,51 @@ describe('optimisticCache', () => {
     expect(qc.getQueryData<CalendarRangeResponse>(keyMatch)?.reminders).toHaveLength(1)
     expect(qc.getQueryData<CalendarRangeResponse>(keyWrongPet)?.reminders).toHaveLength(0)
     expect(qc.getQueryData<CalendarRangeResponse>(keyWrongDate)?.reminders).toHaveLength(0)
+  })
+
+  it('patches author likesAndCollectionsCount across public profile and auth me caches without going below zero', () => {
+    const qc = new QueryClient()
+    qc.setQueryData<UserProfile>(['auth', 'me', 'uid-1'], {
+      id: 'user-1',
+      firebaseUid: 'uid-1',
+      email: 'me@test.local',
+      displayName: 'Me',
+      avatarUrl: null,
+      bio: null,
+      postsCount: 1,
+      followersCount: 2,
+      followingCount: 3,
+      likesAndCollectionsCount: 1,
+    })
+    qc.setQueryData<{ user: PublicUserProfile }>(['user-profile', 'user-2'], {
+      user: {
+        id: 'user-2',
+        displayName: 'Alice',
+        avatarUrl: null,
+        bio: null,
+        postsCount: 2,
+        followersCount: 5,
+        followingCount: 4,
+        likesAndCollectionsCount: 0,
+        createdAt: '2026-12-10T01:00:00.000Z',
+        isMe: false,
+        isFollowing: false,
+      },
+    })
+
+    patchAuthorLikesAndCollectionsAcrossCaches(qc, 'user-1', 1)
+    expect(qc.getQueryData<UserProfile>(['auth', 'me', 'uid-1'])?.likesAndCollectionsCount).toBe(2)
+
+    patchAuthorLikesAndCollectionsAcrossCaches(qc, 'user-2', 1)
+    expect(
+      qc.getQueryData<{ user: PublicUserProfile }>(['user-profile', 'user-2'])?.user
+        .likesAndCollectionsCount,
+    ).toBe(1)
+
+    patchAuthorLikesAndCollectionsAcrossCaches(qc, 'user-2', -5)
+    expect(
+      qc.getQueryData<{ user: PublicUserProfile }>(['user-profile', 'user-2'])?.user
+        .likesAndCollectionsCount,
+    ).toBe(0)
   })
 })

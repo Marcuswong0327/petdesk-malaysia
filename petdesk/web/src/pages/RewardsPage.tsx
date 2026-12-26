@@ -271,7 +271,7 @@ export function RewardsPage() {
                   style={{ width: `${Math.max(progressToGiftPct, 4)}%` }}
                 />
               </div>
-              <div className="mt-2.5 flex items-center justify-end">
+              <div className="mt-2.5 flex items-center justify-start">
                 <button
                   type="button"
                   onClick={() => setTab('gifts')}

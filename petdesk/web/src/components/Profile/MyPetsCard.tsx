@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { ChevronRight, FolderHeart, KeyRound, Lock, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
+import { FolderHeart, KeyRound, Lock, Pencil, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -290,20 +290,20 @@ export function MyPetsCard() {
                           {t('pets.born', { date: formatShortMonthYear(pet.birthdate, language) })}
                         </p>
                       )}
-                      {isOwner && (
-                        <p className="mt-0.5 text-[10px] font-medium text-[var(--color-text-muted)]/80">
-                          {t('pets.tapToEditHint')}
-                        </p>
-                      )}
                     </div>
 
                     {isOwner && (
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-primary)]" />
+                      <span
+                        aria-hidden="true"
+                        className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-2xs transition-colors group-hover:border-[var(--color-primary)] group-hover:text-[var(--color-primary)]"
+                      >
+                        <Pencil className="h-3.5 w-3.5" />
+                      </span>
                     )}
                   </button>
                 </div>
 
-                <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--color-divider)]/70 pt-2">
+                <div className="flex flex-wrap items-center justify-start gap-1.5 border-t border-[var(--color-divider)]/70 pt-2">
                   <button
                     type="button"
                     onClick={() => {

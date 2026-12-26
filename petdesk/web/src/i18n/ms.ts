@@ -91,10 +91,9 @@ export const ms: Record<TranslationKey, string> = {
   // Profile & Settings
   'profile.edit': 'Sunting',
   'profile.signOut': 'Log Keluar',
-  'profile.stats.posts': 'Kiriman',
-  'profile.stats.saved': 'Disimpan',
-  'profile.stats.followers': 'Pengikut',
   'profile.stats.following': 'Mengikuti',
+  'profile.stats.followers': 'Pengikut',
+  'profile.stats.likesAndCollections': 'Suka & Koleksi',
   'profile.displayName': 'Nama Paparan',
   'profile.bio': 'Bio',
   'profile.bioPlaceholder': 'Ceritakan kepada pemilik haiwan lain tentang haiwan kesayangan anda...',
@@ -286,7 +285,6 @@ export const ms: Record<TranslationKey, string> = {
   // My Pets & Mochi Avatar Studio
   'pets.title': 'Haiwan Saya',
   'pets.subtitle': 'Ketik avatar atau nama haiwan untuk sunting maklumat & gaya Mochi',
-  'pets.tapToEditHint': 'Ketik avatar atau nama untuk sunting',
   'pets.addPet': 'Tambah Haiwan',
   'pets.addNewPet': 'Tambah Haiwan Baharu',
   'pets.newPet': 'Haiwan Baharu',
@@ -436,7 +434,6 @@ export const ms: Record<TranslationKey, string> = {
   'gallery.closeBirthdayAria': 'Tutup penyunting hari lahir',
   'gallery.clear': 'Padam',
   'gallery.birthdayUpdateFailed': 'Tidak dapat mengemas kini hari lahir — dibatalkan.',
-  'gallery.styleMochi': 'Gaya Mochi',
   'gallery.noPetsTitle': 'Tambah haiwan untuk mulakan Galeri Tumbesaran',
   'gallery.noPetsBody':
     'Simpan sehingga 3 foto percuma setiap bulan bagi setiap haiwan, tambah kenangan lalu, dan saksikan tumbesaran mereka setiap bulan.',
@@ -713,9 +710,9 @@ export const ms: Record<TranslationKey, string> = {
   'rewardsGuide.step3Title': '3. Rujuk Rakan Pemilik Haiwan (Terpantas!)',
   'rewardsGuide.step3Badge': '+1,450 mata pada 10 rakan',
   'rewardsGuide.step3Steps':
-    'Pergi ke Profil > Jana Kod Rujukan > Salin Kod & Pautan > Kongsi pautan kepada rakan > Rakan selesaikan semua 5 langkah Kit Permulaan.',
+    'Pergi ke Ganjaran > Rujukan > Jana Kod Rujukan > Salin Kod & Pautan > Kongsi pautan kepada rakan > Rakan selesaikan semua 5 langkah Kit Permulaan.',
   'rewardsGuide.step3Tip':
-    'Pastikan rakan anda memasukkan kod rujukan anda di Profil supaya ia dikira!',
+    'Pastikan rakan anda memasukkan kod rujukan anda di Ganjaran > Rujukan supaya ia dikira!',
   'rewardsGuide.step3Summary':
     'Setiap rakan layak menerima +{{friendPoints}} mata dan anda menerima +100 mata, serta bonus pencapaian pada 3 (+50), 5 (+100), dan 10 (+300) rakan!',
   'rewardsGuide.ctaDone': 'Faham — Jom Kumpul Mata!',
@@ -751,7 +748,7 @@ export const ms: Record<TranslationKey, string> = {
   'loading.tip5': 'Ketik bintang pada kiriman komuniti untuk simpan tip penjagaan dan cadangan vet.',
   'loading.tip6': 'Rekod tabiat harian dan selesaikan peringatan untuk kumpul Mata bagi ganjaran sebenar.',
   'loading.tip7': 'Tarik ke bawah di suapan komuniti bila-bila masa untuk muat semula kiriman terkini.',
-  'loading.tip8': 'Ajak rakan pemilik haiwan dari Profil untuk raih bonus Mata bersama-sama.',
+  'loading.tip8': 'Ajak rakan pemilik haiwan dari Ganjaran untuk raih bonus Mata bersama-sama.',
 
   // App Feedback
   'feedback.title': 'Maklum Balas',

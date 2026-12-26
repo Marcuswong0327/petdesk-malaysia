@@ -3,8 +3,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const { mockPrisma } = vi.hoisted(() => ({
   mockPrisma: {
-    user: { update: vi.fn() },
+    user: { findUnique: vi.fn(), update: vi.fn() },
     postStar: { count: vi.fn() },
+    post: { aggregate: vi.fn() },
+    follow: { findUnique: vi.fn() },
   },
 }))
 
@@ -20,14 +22,18 @@ vi.mock('../lib/prisma.js', () => ({
 import { usersRouter } from './users.js'
 import { HttpError } from '../lib/errors.js'
 
-async function invokePatchMe(body: Record<string, unknown>) {
+async function invokeRoute(
+  method: 'get' | 'patch',
+  path: string,
+  options: { body?: Record<string, unknown>; params?: Record<string, string> } = {},
+) {
   const layer = usersRouter.stack.find(
     (entry) =>
-      entry.route?.path === '/me' &&
-      (entry.route as unknown as { methods?: Record<string, boolean> }).methods?.patch,
+      entry.route?.path === path &&
+      (entry.route as unknown as { methods?: Record<string, boolean> }).methods?.[method],
   )
   if (!layer?.route?.stack?.length) {
-    throw new Error('PATCH /me handler not registered on usersRouter')
+    throw new Error(`${method.toUpperCase()} ${path} handler not registered on usersRouter`)
   }
   const handler = layer.route.stack[layer.route.stack.length - 1].handle as (
     req: Request,
@@ -37,7 +43,8 @@ async function invokePatchMe(body: Record<string, unknown>) {
 
   let jsonPayload: unknown = undefined
   const req = {
-    body,
+    body: options.body ?? {},
+    params: options.params ?? {},
     user: { id: 'user-1', isAdmin: false },
   } as unknown as Request
   const res = {
@@ -52,13 +59,18 @@ async function invokePatchMe(body: Record<string, unknown>) {
   return { body: jsonPayload as Record<string, unknown> | undefined, next }
 }
 
+async function invokePatchMe(body: Record<string, unknown>) {
+  return invokeRoute('patch', '/me', { body })
+}
+
 describe('PATCH /api/users/me preferences validation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
     mockPrisma.postStar.count.mockResolvedValue(2)
+    mockPrisma.post.aggregate.mockResolvedValue({ _sum: { likeCount: 5, starCount: 3 } })
   })
 
-  it('persists valid locale and theme preferences', async () => {
+  it('persists valid locale and theme preferences and returns likesAndCollectionsCount', async () => {
     mockPrisma.user.update.mockResolvedValueOnce({
       id: 'user-1',
       displayName: 'Marcus',
@@ -75,10 +87,57 @@ describe('PATCH /api/users/me preferences validation', () => {
         data: { locale: 'ms', theme: 'dark' },
       }),
     )
-    expect((body?.user as { locale: string; theme: string; savedCount: number })).toMatchObject({
+    expect(
+      body?.user as {
+        locale: string
+        theme: string
+        savedCount: number
+        likesAndCollectionsCount: number
+      },
+    ).toMatchObject({
       locale: 'ms',
       theme: 'dark',
       savedCount: 2,
+      likesAndCollectionsCount: 8,
+    })
+  })
+
+  it('returns summed likesAndCollectionsCount on GET /api/users/me and GET /api/users/:userId', async () => {
+    mockPrisma.user.findUnique
+      .mockResolvedValueOnce({
+        id: 'user-1',
+        displayName: 'Marcus',
+        followersCount: 4,
+        followingCount: 6,
+      })
+      .mockResolvedValueOnce({
+        id: 'user-2',
+        displayName: 'Sarah',
+        avatarUrl: null,
+        bio: null,
+        postsCount: 2,
+        followersCount: 10,
+        followingCount: 3,
+        createdAt: new Date('2026-01-01T00:00:00.000Z'),
+      })
+    mockPrisma.follow.findUnique.mockResolvedValueOnce({ followingId: 'user-2' })
+    mockPrisma.post.aggregate
+      .mockResolvedValueOnce({ _sum: { likeCount: 7, starCount: 4 } })
+      .mockResolvedValueOnce({ _sum: { likeCount: null, starCount: null } })
+
+    const meRes = await invokeRoute('get', '/me')
+    expect(meRes.next).not.toHaveBeenCalled()
+    expect(meRes.body?.user).toMatchObject({
+      id: 'user-1',
+      likesAndCollectionsCount: 11,
+    })
+
+    const publicRes = await invokeRoute('get', '/:userId', { params: { userId: 'user-2' } })
+    expect(publicRes.next).not.toHaveBeenCalled()
+    expect(publicRes.body?.user).toMatchObject({
+      id: 'user-2',
+      isFollowing: true,
+      likesAndCollectionsCount: 0,
     })
   })
 
