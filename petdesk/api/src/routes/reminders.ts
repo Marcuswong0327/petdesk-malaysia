@@ -17,7 +17,7 @@ const createReminderSchema = z
     category: z.enum(REMINDER_CATEGORIES),
     title: z.string().trim().min(1, 'Reminder title is required').max(120),
     note: z.string().trim().max(500).nullable().optional(),
-    petId: z.string().min(1).nullable().optional(),
+    petId: z.string().trim().nullable().optional(),
     scheduleType: z.enum(['ONE_OFF', 'REPEATING']).default('ONE_OFF'),
     repeatInterval: z.enum(REPEAT_INTERVALS).nullable().optional(),
     dueAt: z.string().datetime({ offset: true }),
@@ -82,17 +82,22 @@ remindersRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => 
     const userId = req.user!.id
     const { category, title, note, petId, scheduleType, repeatInterval, dueAt } = parsed.data
 
-    let resolvedPetId: string | null = null
-    if (petId) {
-      const pet = await prisma.pet.findFirst({
-        where: { id: petId, userId },
-        select: { id: true },
-      })
-      if (!pet) {
-        throw new HttpError(404, 'Pet not found', 'PET_NOT_FOUND')
-      }
-      resolvedPetId = pet.id
+    if (!petId) {
+      throw new HttpError(
+        400,
+        'Please create a pet profile before creating a reminder.',
+        'PET_REQUIRED',
+      )
     }
+
+    const pet = await prisma.pet.findFirst({
+      where: { id: petId, userId },
+      select: { id: true },
+    })
+    if (!pet) {
+      throw new HttpError(404, 'Pet not found', 'PET_NOT_FOUND')
+    }
+    const resolvedPetId = pet.id
 
     const created = await prisma.reminder.create({
       data: {

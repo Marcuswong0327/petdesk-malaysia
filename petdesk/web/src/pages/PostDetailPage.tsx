@@ -82,7 +82,11 @@ export function PostDetailPage() {
   })
 
   const createCommentMutation = useMutation<
-    { comment: CommentDto; rewardEarned?: import('../lib/api').RewardEarnedSummary | null },
+    {
+      comment: CommentDto
+      starterPointsAwarded?: number
+      rewardEarned?: import('../lib/api').RewardEarnedSummary | null
+    },
     Error,
     { content: string; target: ReplyTarget | null },
     { snapshot: QuerySnapshot; tempId: string; prevText: string; prevTarget: ReplyTarget | null }
@@ -141,12 +145,13 @@ export function PostDetailPage() {
 
       return { snapshot, tempId, prevText, prevTarget }
     },
-    onSuccess: ({ comment, rewardEarned }, _vars, ctx) => {
+    onSuccess: ({ comment, rewardEarned, starterPointsAwarded }, _vars, ctx) => {
       if (ctx) {
         replaceCommentInCaches(queryClient, postId, ctx.tempId, comment)
       }
       notifyRewardEarned({
         reward: rewardEarned,
+        starterPointsAwarded,
         showToast,
         queryClient,
       })

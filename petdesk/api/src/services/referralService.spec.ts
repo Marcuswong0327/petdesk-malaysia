@@ -128,6 +128,9 @@ describe('referralService new-account attribution guards', () => {
         signups_count: 0,
         added_to_home_screen_count: 0,
         notifications_on_count: 0,
+        created_pet_count: 0,
+        shared_post_count: 0,
+        commented_and_liked_count: 0,
         qualified_count: 0,
       },
     ])
@@ -150,6 +153,9 @@ describe('referralService new-account attribution guards', () => {
         signups_count: 0,
         added_to_home_screen_count: 0,
         notifications_on_count: 0,
+        created_pet_count: 0,
+        shared_post_count: 0,
+        commented_and_liked_count: 0,
         qualified_count: 0,
       },
     ])
@@ -176,6 +182,9 @@ describe('referralService new-account attribution guards', () => {
         signups_count: 0,
         added_to_home_screen_count: 0,
         notifications_on_count: 0,
+        created_pet_count: 0,
+        shared_post_count: 0,
+        commented_and_liked_count: 0,
         qualified_count: 0,
       },
     ])

@@ -74,26 +74,34 @@ export interface ReferralQualificationFlags {
   addedToHomeScreen: boolean
   notificationsOn: boolean
   createdPet: boolean
-  postedPhotoWithCaption: boolean
+  sharedPost: boolean
+  commentedPost: boolean
   likedPost: boolean
 }
 
 /**
- * Referral qualification requires all five actions:
+ * Counts how many of the 5 starter kit onboarding tasks a user has completed:
  * 1) Added to Home Screen (PWA standalone)
  * 2) Notifications enabled (push permission granted / device registered)
  * 3) Created at least one pet
- * 4) Posted at least one non-deleted community photo post with a non-empty caption
- * 5) Liked at least one community post
+ * 4) Shared at least one non-deleted community post (text, photo, or both)
+ * 5) Commented on AND liked a non-deleted community post
+ */
+export function countCompletedOnboardingTasks(flags: ReferralQualificationFlags): number {
+  let count = 0
+  if (flags.addedToHomeScreen) count += 1
+  if (flags.notificationsOn) count += 1
+  if (flags.createdPet) count += 1
+  if (flags.sharedPost) count += 1
+  if (flags.commentedPost && flags.likedPost) count += 1
+  return count
+}
+
+/**
+ * Referral qualification requires all five starter kit onboarding tasks.
  */
 export function isReferredUserQualified(flags: ReferralQualificationFlags): boolean {
-  return Boolean(
-    flags.addedToHomeScreen &&
-      flags.notificationsOn &&
-      flags.createdPet &&
-      flags.postedPhotoWithCaption &&
-      flags.likedPost,
-  )
+  return countCompletedOnboardingTasks(flags) === 5
 }
 
 /**

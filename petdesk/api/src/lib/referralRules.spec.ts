@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildCsvDocument,
+  countCompletedOnboardingTasks,
   deriveReferralPrefix,
   escapeCsvCell,
   formatReferralCode,
@@ -29,66 +30,35 @@ describe('referralRules', () => {
     expect(isValidReferralCodeFormat('BAD!CODE')).toBe(false)
   })
 
-  it('requires all 5 actions for referral qualification (including push notifications and post like)', () => {
-    expect(
-      isReferredUserQualified({
-        addedToHomeScreen: true,
-        notificationsOn: true,
-        createdPet: true,
-        postedPhotoWithCaption: true,
-        likedPost: true,
-      }),
-    ).toBe(true)
+  it('requires all 5 onboarding tasks for referral qualification (including comment & like)', () => {
+    const allDone = {
+      addedToHomeScreen: true,
+      notificationsOn: true,
+      createdPet: true,
+      sharedPost: true,
+      commentedPost: true,
+      likedPost: true,
+    }
+    expect(countCompletedOnboardingTasks(allDone)).toBe(5)
+    expect(isReferredUserQualified(allDone)).toBe(true)
 
     expect(
-      isReferredUserQualified({
+      countCompletedOnboardingTasks({
+        ...allDone,
         addedToHomeScreen: false,
-        notificationsOn: true,
-        createdPet: true,
-        postedPhotoWithCaption: true,
-        likedPost: true,
       }),
-    ).toBe(false)
+    ).toBe(4)
+    expect(isReferredUserQualified({ ...allDone, addedToHomeScreen: false })).toBe(false)
 
-    expect(
-      isReferredUserQualified({
-        addedToHomeScreen: true,
-        notificationsOn: false,
-        createdPet: true,
-        postedPhotoWithCaption: true,
-        likedPost: true,
-      }),
-    ).toBe(false)
+    expect(isReferredUserQualified({ ...allDone, notificationsOn: false })).toBe(false)
+    expect(isReferredUserQualified({ ...allDone, createdPet: false })).toBe(false)
+    expect(isReferredUserQualified({ ...allDone, sharedPost: false })).toBe(false)
 
-    expect(
-      isReferredUserQualified({
-        addedToHomeScreen: true,
-        notificationsOn: true,
-        createdPet: false,
-        postedPhotoWithCaption: true,
-        likedPost: true,
-      }),
-    ).toBe(false)
-
-    expect(
-      isReferredUserQualified({
-        addedToHomeScreen: true,
-        notificationsOn: true,
-        createdPet: true,
-        postedPhotoWithCaption: false,
-        likedPost: true,
-      }),
-    ).toBe(false)
-
-    expect(
-      isReferredUserQualified({
-        addedToHomeScreen: true,
-        notificationsOn: true,
-        createdPet: true,
-        postedPhotoWithCaption: true,
-        likedPost: false,
-      }),
-    ).toBe(false)
+    // Commenting alone or liking alone does not complete the 5th task
+    expect(countCompletedOnboardingTasks({ ...allDone, commentedPost: false })).toBe(4)
+    expect(isReferredUserQualified({ ...allDone, commentedPost: false })).toBe(false)
+    expect(countCompletedOnboardingTasks({ ...allDone, likedPost: false })).toBe(4)
+    expect(isReferredUserQualified({ ...allDone, likedPost: false })).toBe(false)
   })
 
   it('escapes CSV values safely including quotes, commas, and spreadsheet formulas', () => {

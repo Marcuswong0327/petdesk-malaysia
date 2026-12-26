@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Bell, Loader2, MessageSquarePlus, PenSquare, Search, X } from 'lucide-react'
+import { Bell, Loader2, MessageSquarePlus, Search, X } from 'lucide-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -30,6 +30,17 @@ export function FeedPage() {
   const [searchInput, setSearchInput] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [composeOpen, setComposeOpen] = useState(false)
+  const composeFromUrl = searchParams.get('compose') === '1'
+  const isComposeOpen = composeOpen || composeFromUrl
+
+  const handleCloseCompose = () => {
+    setComposeOpen(false)
+    if (composeFromUrl) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('compose')
+      setSearchParams(next, { replace: true })
+    }
+  }
 
   const setTab = (nextTab: 'all' | 'following') => {
     if (nextTab === 'following') {
@@ -111,23 +122,14 @@ export function FeedPage() {
             type="button"
             onClick={openDrawer}
             aria-label={t('feed.openNotificationsAria')}
-            className="motion-press relative flex h-9 w-9 items-center justify-center rounded-full bg-white text-[var(--color-text)] shadow-xs transition hover:text-[var(--color-primary)] sm:h-10 sm:w-10 cursor-pointer"
+            className="motion-press relative flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] sm:h-10 sm:w-10 cursor-pointer"
           >
             <Bell className="h-5 w-5" />
             {unreadCount > 0 && (
-              <span className="motion-pop absolute -right-0.5 -top-0.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-[10px] font-extrabold text-white ring-2 ring-[var(--color-bg)]">
+              <span className="motion-pop absolute -right-0.5 -top-0.5 flex min-h-[18px] min-w-[18px] items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-extrabold text-white ring-2 ring-[var(--color-bg)]">
                 {unreadCount > 99 ? '99+' : unreadCount}
               </span>
             )}
-          </button>
-
-          <button
-            type="button"
-            onClick={() => setComposeOpen(true)}
-            aria-label={t('feed.createPostAria')}
-            className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-[var(--color-primary)] text-white shadow-xs transition hover:bg-[var(--color-primary-hover)] sm:h-10 sm:w-10 cursor-pointer"
-          >
-            <PenSquare className="h-5 w-5" />
           </button>
         </div>
       </header>
@@ -258,7 +260,7 @@ export function FeedPage() {
         </div>
       )}
 
-      <CreatePostModal open={composeOpen} onClose={() => setComposeOpen(false)} />
+      <CreatePostModal open={isComposeOpen} onClose={handleCloseCompose} />
     </AppShell>
   )
 }

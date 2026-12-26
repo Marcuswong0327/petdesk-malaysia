@@ -13,6 +13,7 @@ import {
 } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 import { runPostResponseTask } from '../lib/backgroundTasks.js'
+import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
 
 const listCommentsSchema = z.object({
   cursor: z.string().optional(),
@@ -379,12 +380,15 @@ commentsRouter.post('/posts/:postId/comments', requireAuth, async (req: AuthedRe
       await Promise.all(tasks)
     })
 
+    const starterRewards = await syncUserStarterAndReferralRewards(userId)
+
     res.status(201).json({
       comment: {
         ...serializeComment(created),
         isLiked: false,
         repliesPreview: [],
       },
+      starterPointsAwarded: starterRewards.starterPointsAwarded,
       rewardEarned: null,
     })
   } catch (err) {

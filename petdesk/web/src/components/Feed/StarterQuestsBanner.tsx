@@ -9,7 +9,7 @@ import { RewardsGuideSheet } from '../Rewards/RewardsGuideSheet'
 const DISMISS_STORAGE_KEY = 'petdesk_starter_quests_banner_dismissed_v1'
 
 export function StarterQuestsBanner() {
-  const { t } = useLanguage()
+  const { intlLocale, t } = useLanguage()
   const [dismissed, setDismissed] = useState<boolean>(() => {
     try {
       return window.localStorage.getItem(DISMISS_STORAGE_KEY) === '1'
@@ -42,6 +42,8 @@ export function StarterQuestsBanner() {
   const starterTotal = overview?.starterKit.totalCount ?? 5
   const starterAllDone = overview ? starterDone >= starterTotal : false
   const pct = Math.round((starterDone / Math.max(starterTotal, 1)) * 100)
+  const tngVoucherPoints =
+    overview?.catalog.find((item) => item.slug === 'rm15-tng-evoucher')?.pointsCost ?? 1000
 
   const handleDismiss = () => {
     setDismissed(true)
@@ -72,7 +74,7 @@ export function StarterQuestsBanner() {
                 {starterAllDone
                   ? t('starterBanner.keepStreakBody')
                   : t('starterBanner.earnGiftsBody', {
-                      points: overview?.starterKit.totalPossiblePoints ?? 150,
+                      points: tngVoucherPoints.toLocaleString(intlLocale),
                     })}
               </p>
             </div>
@@ -96,7 +98,11 @@ export function StarterQuestsBanner() {
                 {t('starterBanner.progress', { done: starterDone, total: starterTotal })}
               </span>
               <span className="text-[var(--color-primary)]">
-                {t('starterBanner.bonusAtComplete', { points: overview.starterKit.bonusPoints })}
+                {overview.starterKit.bonusPoints > 0
+                  ? t('starterBanner.bonusAtComplete', { points: overview.starterKit.bonusPoints })
+                  : t('starterBanner.totalPoints', {
+                      points: overview.starterKit.totalPossiblePoints,
+                    })}
               </span>
             </div>
             <div className="h-2 w-full overflow-hidden rounded-full bg-orange-100 dark:bg-white/10">

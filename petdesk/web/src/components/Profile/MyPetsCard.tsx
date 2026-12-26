@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Palette, Plus, Sparkles } from 'lucide-react'
+import { Palette, Pencil, Plus, Sparkles } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -77,6 +77,10 @@ export function MyPetsCard() {
     setEditorState({ open: true, pet, section: 'avatar' })
   }
 
+  const openEditPet = (pet: PetItem) => {
+    setEditorState({ open: true, pet, section: 'details' })
+  }
+
   return (
     <section className="petdesk-card mt-4 p-5">
       <div className="flex items-center justify-between gap-3">
@@ -146,7 +150,7 @@ export function MyPetsCard() {
               >
                 <button
                   type="button"
-                  onClick={() => openCustomizePet(pet)}
+                  onClick={() => openEditPet(pet)}
                   className="motion-press flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
                 >
                   <PetAvatar pet={pet} size="lg" shape="squircle" fallback="emoji" ring={hasCustom} />
@@ -172,15 +176,27 @@ export function MyPetsCard() {
                   </div>
                 </button>
 
-                <button
-                  type="button"
-                  onClick={() => openCustomizePet(pet)}
-                  aria-label={t('pets.customizeAria', { name: pet.name })}
-                  className="motion-press petdesk-pill inline-flex shrink-0 items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-                >
-                  <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                  {hasCustom ? t('pets.style') : t('common.create')}
-                </button>
+                <div className="flex shrink-0 items-center gap-1.5">
+                  <button
+                    type="button"
+                    onClick={() => openEditPet(pet)}
+                    aria-label={t('pets.editAria', { name: pet.name })}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                  >
+                    <Pencil className="h-3.5 w-3.5 text-[var(--color-text-soft)]" />
+                    {t('common.edit')}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => openCustomizePet(pet)}
+                    aria-label={t('pets.customizeAria', { name: pet.name })}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1.5 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                  >
+                    <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                    {hasCustom ? t('pets.style') : t('common.create')}
+                  </button>
+                </div>
               </div>
             )
           })}

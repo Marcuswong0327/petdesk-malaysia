@@ -2,6 +2,7 @@ import { Prisma } from '@prisma/client'
 import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../lib/errors.js'
 import {
+  countCompletedOnboardingTasks,
   deriveReferralPrefix,
   formatReferralCode,
   isReferredUserQualified,
@@ -30,6 +31,9 @@ export interface MyReferralSummary {
     signupsCount: number
     addedToHomeScreenCount: number
     notificationsOnCount: number
+    createdPetCount: number
+    sharedPostCount: number
+    commentedAndLikedCount: number
     qualifiedCount: number
   }
 }
@@ -41,10 +45,13 @@ export interface MyReferredUserItem {
   createdAt: string
   referredAt: string | null
   addedToHomeScreen: boolean
-  createdPet: boolean
-  postedPhotoWithCaption: boolean
   notificationsOn: boolean
+  createdPet: boolean
+  sharedPost: boolean
+  commentedPost: boolean
   likedPost: boolean
+  commentedAndLikedPost: boolean
+  completedTasksCount: number
   isQualified: boolean
 }
 
@@ -56,10 +63,12 @@ export interface AdminReferrerRow {
   createdAt: string
   signupsCount: number
   addedToHomeScreenCount: number
-  createdPetCount: number
-  postedPhotoWithCaptionCount: number
   notificationsOnCount: number
+  createdPetCount: number
+  sharedPostCount: number
+  commentedPostCount: number
   likedPostCount: number
+  commentedAndLikedCount: number
   qualifiedCount: number
   fraudFlags: FraudFlagCode[]
   flaggedReferredCount: number
@@ -71,6 +80,9 @@ export interface AdminReferralOverview {
     totalReferredSignups: number
     totalAddedToHomeScreen: number
     totalNotificationsOn: number
+    totalCreatedPet: number
+    totalSharedPost: number
+    totalCommentedAndLiked: number
     totalQualified: number
   }
   items: AdminReferrerRow[]
@@ -88,10 +100,13 @@ export interface AdminReferredUserDetail {
   pushPermission: string | null
   lastClientEnv: string | null
   addedToHomeScreen: boolean
-  createdPet: boolean
-  postedPhotoWithCaption: boolean
   notificationsOn: boolean
+  createdPet: boolean
+  sharedPost: boolean
+  commentedPost: boolean
   likedPost: boolean
+  commentedAndLikedPost: boolean
+  completedTasksCount: number
   isQualified: boolean
   fraudFlags: FraudFlagCode[]
   sharedDeviceUserNames: string[]
@@ -344,6 +359,9 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
         signups_count: number
         added_to_home_screen_count: number
         notifications_on_count: number
+        created_pet_count: number
+        shared_post_count: number
+        commented_and_liked_count: number
         qualified_count: number
       }>
     >`
@@ -351,17 +369,29 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
         SELECT
           u.id,
           (u.pwa_installed_at IS NOT NULL) AS added_to_home_screen,
+          (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
           EXISTS (SELECT 1 FROM "pets" pt WHERE pt.user_id = u.id) AS created_pet,
           EXISTS (
             SELECT 1
             FROM "posts" p
             WHERE p.author_id = u.id
               AND p.deleted_at IS NULL
-              AND length(btrim(p.content)) > 0
-              AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
-          ) AS posted_photo_with_caption,
-          (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
-          EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id) AS liked_post
+          ) AS shared_post,
+          EXISTS (
+            SELECT 1
+            FROM "comments" c
+            INNER JOIN "posts" cp ON cp.id = c.post_id
+            WHERE c.author_id = u.id
+              AND c.deleted_at IS NULL
+              AND cp.deleted_at IS NULL
+          ) AS commented_post,
+          EXISTS (
+            SELECT 1
+            FROM "post_likes" pl
+            INNER JOIN "posts" lp ON lp.id = pl.post_id
+            WHERE pl.user_id = u.id
+              AND lp.deleted_at IS NULL
+          ) AS liked_post
         FROM "users" u
         WHERE u.referred_by_id = ${userId}
       )
@@ -369,8 +399,11 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
         COUNT(*)::int AS signups_count,
         COUNT(*) FILTER (WHERE added_to_home_screen)::int AS added_to_home_screen_count,
         COUNT(*) FILTER (WHERE notifications_on)::int AS notifications_on_count,
+        COUNT(*) FILTER (WHERE created_pet)::int AS created_pet_count,
+        COUNT(*) FILTER (WHERE shared_post)::int AS shared_post_count,
+        COUNT(*) FILTER (WHERE commented_post AND liked_post)::int AS commented_and_liked_count,
         COUNT(*) FILTER (
-          WHERE added_to_home_screen AND notifications_on AND created_pet AND posted_photo_with_caption AND liked_post
+          WHERE added_to_home_screen AND notifications_on AND created_pet AND shared_post AND commented_post AND liked_post
         )::int AS qualified_count
       FROM referred_flags
     `,
@@ -384,6 +417,9 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
     signups_count: 0,
     added_to_home_screen_count: 0,
     notifications_on_count: 0,
+    created_pet_count: 0,
+    shared_post_count: 0,
+    commented_and_liked_count: 0,
     qualified_count: 0,
   }
 
@@ -404,6 +440,9 @@ export async function getMyReferralSummary(userId: string): Promise<MyReferralSu
       signupsCount: stats.signups_count,
       addedToHomeScreenCount: stats.added_to_home_screen_count,
       notificationsOnCount: stats.notifications_on_count,
+      createdPetCount: stats.created_pet_count,
+      sharedPostCount: stats.shared_post_count,
+      commentedAndLikedCount: stats.commented_and_liked_count,
       qualifiedCount: stats.qualified_count,
     },
   }
@@ -427,9 +466,10 @@ export async function getMyReferredUsers(
       created_at: Date
       referred_at: Date | null
       added_to_home_screen: boolean
-      created_pet: boolean
-      posted_photo_with_caption: boolean
       notifications_on: boolean
+      created_pet: boolean
+      shared_post: boolean
+      commented_post: boolean
       liked_post: boolean
     }>
   >`
@@ -440,17 +480,29 @@ export async function getMyReferredUsers(
       u.created_at,
       u.referred_at,
       (u.pwa_installed_at IS NOT NULL) AS added_to_home_screen,
+      (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
       EXISTS (SELECT 1 FROM "pets" pt WHERE pt.user_id = u.id) AS created_pet,
       EXISTS (
         SELECT 1
         FROM "posts" p
         WHERE p.author_id = u.id
           AND p.deleted_at IS NULL
-          AND length(btrim(p.content)) > 0
-          AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
-      ) AS posted_photo_with_caption,
-      (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
-      EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id) AS liked_post
+      ) AS shared_post,
+      EXISTS (
+        SELECT 1
+        FROM "comments" c
+        INNER JOIN "posts" cp ON cp.id = c.post_id
+        WHERE c.author_id = u.id
+          AND c.deleted_at IS NULL
+          AND cp.deleted_at IS NULL
+      ) AS commented_post,
+      EXISTS (
+        SELECT 1
+        FROM "post_likes" pl
+        INNER JOIN "posts" lp ON lp.id = pl.post_id
+        WHERE pl.user_id = u.id
+          AND lp.deleted_at IS NULL
+      ) AS liked_post
     FROM "users" u
     WHERE u.referred_by_id = ${userId}
     ORDER BY u.created_at DESC, u.id DESC
@@ -458,25 +510,27 @@ export async function getMyReferredUsers(
   `
 
   return {
-    users: rows.map((row) => ({
-      id: row.id,
-      displayName: row.display_name,
-      avatarUrl: row.avatar_url,
-      createdAt: row.created_at.toISOString(),
-      referredAt: row.referred_at ? row.referred_at.toISOString() : null,
-      addedToHomeScreen: row.added_to_home_screen,
-      createdPet: row.created_pet,
-      postedPhotoWithCaption: row.posted_photo_with_caption,
-      notificationsOn: row.notifications_on,
-      likedPost: row.liked_post,
-      isQualified: isReferredUserQualified({
+    users: rows.map((row) => {
+      const flags = {
         addedToHomeScreen: row.added_to_home_screen,
         notificationsOn: row.notifications_on,
         createdPet: row.created_pet,
-        postedPhotoWithCaption: row.posted_photo_with_caption,
+        sharedPost: row.shared_post,
+        commentedPost: row.commented_post,
         likedPost: row.liked_post,
-      }),
-    })),
+      }
+      return {
+        id: row.id,
+        displayName: row.display_name,
+        avatarUrl: row.avatar_url,
+        createdAt: row.created_at.toISOString(),
+        referredAt: row.referred_at ? row.referred_at.toISOString() : null,
+        ...flags,
+        commentedAndLikedPost: row.commented_post && row.liked_post,
+        completedTasksCount: countCompletedOnboardingTasks(flags),
+        isQualified: isReferredUserQualified(flags),
+      }
+    }),
   }
 }
 
@@ -511,6 +565,9 @@ export async function getAdminReferralStats(params: {
         total_referred_signups: number
         total_added_to_home_screen: number
         total_notifications_on: number
+        total_created_pet: number
+        total_shared_post: number
+        total_commented_and_liked: number
         total_qualified: number
       }>
     >`
@@ -519,17 +576,29 @@ export async function getAdminReferralStats(params: {
           u.id,
           u.referred_by_id,
           (u.pwa_installed_at IS NOT NULL) AS added_to_home_screen,
+          (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
           EXISTS (SELECT 1 FROM "pets" pt WHERE pt.user_id = u.id) AS created_pet,
           EXISTS (
             SELECT 1
             FROM "posts" p
             WHERE p.author_id = u.id
               AND p.deleted_at IS NULL
-              AND length(btrim(p.content)) > 0
-              AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
-          ) AS posted_photo_with_caption,
-          (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
-          EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id) AS liked_post
+          ) AS shared_post,
+          EXISTS (
+            SELECT 1
+            FROM "comments" c
+            INNER JOIN "posts" cp ON cp.id = c.post_id
+            WHERE c.author_id = u.id
+              AND c.deleted_at IS NULL
+              AND cp.deleted_at IS NULL
+          ) AS commented_post,
+          EXISTS (
+            SELECT 1
+            FROM "post_likes" pl
+            INNER JOIN "posts" lp ON lp.id = pl.post_id
+            WHERE pl.user_id = u.id
+              AND lp.deleted_at IS NULL
+          ) AS liked_post
         FROM "users" u
         WHERE u.referred_by_id IS NOT NULL
       )
@@ -538,8 +607,11 @@ export async function getAdminReferralStats(params: {
         COUNT(*)::int AS total_referred_signups,
         COUNT(*) FILTER (WHERE added_to_home_screen)::int AS total_added_to_home_screen,
         COUNT(*) FILTER (WHERE notifications_on)::int AS total_notifications_on,
+        COUNT(*) FILTER (WHERE created_pet)::int AS total_created_pet,
+        COUNT(*) FILTER (WHERE shared_post)::int AS total_shared_post,
+        COUNT(*) FILTER (WHERE commented_post AND liked_post)::int AS total_commented_and_liked,
         COUNT(*) FILTER (
-          WHERE added_to_home_screen AND notifications_on AND created_pet AND posted_photo_with_caption AND liked_post
+          WHERE added_to_home_screen AND notifications_on AND created_pet AND shared_post AND commented_post AND liked_post
         )::int AS total_qualified
       FROM referred_flags
     `,
@@ -566,10 +638,12 @@ export async function getAdminReferralStats(params: {
         created_at: Date
         signups_count: number
         added_to_home_screen_count: number
-        created_pet_count: number
-        posted_photo_with_caption_count: number
         notifications_on_count: number
+        created_pet_count: number
+        shared_post_count: number
+        commented_post_count: number
         liked_post_count: number
+        commented_and_liked_count: number
         qualified_count: number
       }>
     >`
@@ -578,17 +652,29 @@ export async function getAdminReferralStats(params: {
           u.id,
           u.referred_by_id,
           (u.pwa_installed_at IS NOT NULL) AS added_to_home_screen,
+          (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
           EXISTS (SELECT 1 FROM "pets" pt WHERE pt.user_id = u.id) AS created_pet,
           EXISTS (
             SELECT 1
             FROM "posts" p
             WHERE p.author_id = u.id
               AND p.deleted_at IS NULL
-              AND length(btrim(p.content)) > 0
-              AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
-          ) AS posted_photo_with_caption,
-          (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
-          EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id) AS liked_post
+          ) AS shared_post,
+          EXISTS (
+            SELECT 1
+            FROM "comments" c
+            INNER JOIN "posts" cp ON cp.id = c.post_id
+            WHERE c.author_id = u.id
+              AND c.deleted_at IS NULL
+              AND cp.deleted_at IS NULL
+          ) AS commented_post,
+          EXISTS (
+            SELECT 1
+            FROM "post_likes" pl
+            INNER JOIN "posts" lp ON lp.id = pl.post_id
+            WHERE pl.user_id = u.id
+              AND lp.deleted_at IS NULL
+          ) AS liked_post
         FROM "users" u
         WHERE u.referred_by_id IS NOT NULL
       ),
@@ -597,12 +683,14 @@ export async function getAdminReferralStats(params: {
           referred_by_id,
           COUNT(*)::int AS signups_count,
           COUNT(*) FILTER (WHERE added_to_home_screen)::int AS added_to_home_screen_count,
-          COUNT(*) FILTER (WHERE created_pet)::int AS created_pet_count,
-          COUNT(*) FILTER (WHERE posted_photo_with_caption)::int AS posted_photo_with_caption_count,
           COUNT(*) FILTER (WHERE notifications_on)::int AS notifications_on_count,
+          COUNT(*) FILTER (WHERE created_pet)::int AS created_pet_count,
+          COUNT(*) FILTER (WHERE shared_post)::int AS shared_post_count,
+          COUNT(*) FILTER (WHERE commented_post)::int AS commented_post_count,
           COUNT(*) FILTER (WHERE liked_post)::int AS liked_post_count,
+          COUNT(*) FILTER (WHERE commented_post AND liked_post)::int AS commented_and_liked_count,
           COUNT(*) FILTER (
-            WHERE added_to_home_screen AND notifications_on AND created_pet AND posted_photo_with_caption AND liked_post
+            WHERE added_to_home_screen AND notifications_on AND created_pet AND shared_post AND commented_post AND liked_post
           )::int AS qualified_count
         FROM referred_flags
         GROUP BY referred_by_id
@@ -615,10 +703,12 @@ export async function getAdminReferralStats(params: {
         r.created_at,
         COALESCE(agg.signups_count, 0)::int AS signups_count,
         COALESCE(agg.added_to_home_screen_count, 0)::int AS added_to_home_screen_count,
-        COALESCE(agg.created_pet_count, 0)::int AS created_pet_count,
-        COALESCE(agg.posted_photo_with_caption_count, 0)::int AS posted_photo_with_caption_count,
         COALESCE(agg.notifications_on_count, 0)::int AS notifications_on_count,
+        COALESCE(agg.created_pet_count, 0)::int AS created_pet_count,
+        COALESCE(agg.shared_post_count, 0)::int AS shared_post_count,
+        COALESCE(agg.commented_post_count, 0)::int AS commented_post_count,
         COALESCE(agg.liked_post_count, 0)::int AS liked_post_count,
+        COALESCE(agg.commented_and_liked_count, 0)::int AS commented_and_liked_count,
         COALESCE(agg.qualified_count, 0)::int AS qualified_count
       FROM "users" r
       LEFT JOIN agg ON agg.referred_by_id = r.id
@@ -665,6 +755,9 @@ export async function getAdminReferralStats(params: {
     total_referred_signups: 0,
     total_added_to_home_screen: 0,
     total_notifications_on: 0,
+    total_created_pet: 0,
+    total_shared_post: 0,
+    total_commented_and_liked: 0,
     total_qualified: 0,
   }
 
@@ -674,6 +767,9 @@ export async function getAdminReferralStats(params: {
       totalReferredSignups: totals.total_referred_signups,
       totalAddedToHomeScreen: totals.total_added_to_home_screen,
       totalNotificationsOn: totals.total_notifications_on,
+      totalCreatedPet: totals.total_created_pet,
+      totalSharedPost: totals.total_shared_post,
+      totalCommentedAndLiked: totals.total_commented_and_liked,
       totalQualified: totals.total_qualified,
     },
     items: rows.map((row) => ({
@@ -684,10 +780,12 @@ export async function getAdminReferralStats(params: {
       createdAt: row.created_at.toISOString(),
       signupsCount: row.signups_count,
       addedToHomeScreenCount: row.added_to_home_screen_count,
-      createdPetCount: row.created_pet_count,
-      postedPhotoWithCaptionCount: row.posted_photo_with_caption_count,
       notificationsOnCount: row.notifications_on_count,
+      createdPetCount: row.created_pet_count,
+      sharedPostCount: row.shared_post_count,
+      commentedPostCount: row.commented_post_count,
       likedPostCount: row.liked_post_count,
+      commentedAndLikedCount: row.commented_and_liked_count,
       qualifiedCount: row.qualified_count,
       fraudFlags: fraudMap.get(row.referrer_id)?.flags ?? [],
       flaggedReferredCount: flaggedReferredByReferrer.get(row.referrer_id) ?? 0,
@@ -730,9 +828,10 @@ export async function getAdminReferrerUsers(referrerId: string): Promise<{
       push_permission: string | null
       last_client_env: string | null
       added_to_home_screen: boolean
-      created_pet: boolean
-      posted_photo_with_caption: boolean
       notifications_on: boolean
+      created_pet: boolean
+      shared_post: boolean
+      commented_post: boolean
       liked_post: boolean
     }>
   >`
@@ -747,17 +846,29 @@ export async function getAdminReferrerUsers(referrerId: string): Promise<{
       u.push_permission,
       u.last_client_env,
       (u.pwa_installed_at IS NOT NULL) AS added_to_home_screen,
+      (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
       EXISTS (SELECT 1 FROM "pets" pt WHERE pt.user_id = u.id) AS created_pet,
       EXISTS (
         SELECT 1
         FROM "posts" p
         WHERE p.author_id = u.id
           AND p.deleted_at IS NULL
-          AND length(btrim(p.content)) > 0
-          AND EXISTS (SELECT 1 FROM "post_images" pi WHERE pi.post_id = p.id)
-      ) AS posted_photo_with_caption,
-      (u.push_enabled_at IS NOT NULL OR EXISTS (SELECT 1 FROM "push_devices" pd WHERE pd.user_id = u.id)) AS notifications_on,
-      EXISTS (SELECT 1 FROM "post_likes" pl WHERE pl.user_id = u.id) AS liked_post
+      ) AS shared_post,
+      EXISTS (
+        SELECT 1
+        FROM "comments" c
+        INNER JOIN "posts" cp ON cp.id = c.post_id
+        WHERE c.author_id = u.id
+          AND c.deleted_at IS NULL
+          AND cp.deleted_at IS NULL
+      ) AS commented_post,
+      EXISTS (
+        SELECT 1
+        FROM "post_likes" pl
+        INNER JOIN "posts" lp ON lp.id = pl.post_id
+        WHERE pl.user_id = u.id
+          AND lp.deleted_at IS NULL
+      ) AS liked_post
     FROM "users" u
     WHERE u.referred_by_id = ${referrerId}
     ORDER BY COALESCE(u.referred_at, u.created_at) DESC, u.id DESC
@@ -770,6 +881,14 @@ export async function getAdminReferrerUsers(referrerId: string): Promise<{
     referrer,
     users: rows.map((row) => {
       const fraud = fraudMap.get(row.id) ?? { flags: [], sharedDeviceUserNames: [] }
+      const flags = {
+        addedToHomeScreen: row.added_to_home_screen,
+        notificationsOn: row.notifications_on,
+        createdPet: row.created_pet,
+        sharedPost: row.shared_post,
+        commentedPost: row.commented_post,
+        likedPost: row.liked_post,
+      }
       return {
         id: row.id,
         displayName: row.display_name,
@@ -780,18 +899,10 @@ export async function getAdminReferrerUsers(referrerId: string): Promise<{
         pushEnabledAt: row.push_enabled_at ? row.push_enabled_at.toISOString() : null,
         pushPermission: row.push_permission,
         lastClientEnv: row.last_client_env,
-        addedToHomeScreen: row.added_to_home_screen,
-        createdPet: row.created_pet,
-        postedPhotoWithCaption: row.posted_photo_with_caption,
-        notificationsOn: row.notifications_on,
-        likedPost: row.liked_post,
-        isQualified: isReferredUserQualified({
-          addedToHomeScreen: row.added_to_home_screen,
-          notificationsOn: row.notifications_on,
-          createdPet: row.created_pet,
-          postedPhotoWithCaption: row.posted_photo_with_caption,
-          likedPost: row.liked_post,
-        }),
+        ...flags,
+        commentedAndLikedPost: row.commented_post && row.liked_post,
+        completedTasksCount: countCompletedOnboardingTasks(flags),
+        isQualified: isReferredUserQualified(flags),
         fraudFlags: fraud.flags,
         sharedDeviceUserNames: fraud.sharedDeviceUserNames,
       }

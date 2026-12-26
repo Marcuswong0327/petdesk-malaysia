@@ -70,10 +70,10 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   : Info
             const toneStyles =
               toast.tone === 'error'
-                ? 'border-red-200 bg-red-50 text-red-700'
+                ? 'border-red-200 bg-red-50 text-red-700 dark:border-red-500/35 dark:bg-red-950/90 dark:text-red-200'
                 : toast.tone === 'success'
-                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
-                  : 'border-[var(--color-border)] bg-white text-[var(--color-text)]'
+                  ? 'border-emerald-200 bg-emerald-50 text-emerald-700 dark:border-emerald-500/35 dark:bg-emerald-950/90 dark:text-emerald-200'
+                  : 'border-[var(--color-border)] bg-[var(--color-surface)] text-[var(--color-text)]'
 
             return (
               <div

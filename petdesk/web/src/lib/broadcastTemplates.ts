@@ -121,15 +121,15 @@ export const BROADCAST_TEMPLATES: readonly BroadcastTemplate[] = [
     copy: {
       en: {
         title: 'Keep your streak alive tonight! 🔥',
-        body: '1 quick log or reminder before midnight earns up to +10 pts today. Day 7 unlocks a +20 pt bonus!',
+        body: '1 quick log or reminder before midnight earns up to +10 pts today plus a +2 pt daily streak bonus!',
       },
       zh: {
         title: '今晚别让连续打卡断掉！🔥',
-        body: '午夜前完成 1 次记录或提醒即可赚高达 +10 积分，连续第 7 天还能解锁 +20 积分大奖！',
+        body: '午夜前完成 1 次记录或提醒即可赚高达 +10 积分，还能领取每日 +2 积分连续打卡奖励！',
       },
       ms: {
         title: 'Jangan biar streak putus malam ini! 🔥',
-        body: '1 catatan atau peringatan sebelum tengah malam beri hingga +10 mata. Hari ke-7 ada bonus +20 mata!',
+        body: '1 catatan atau peringatan sebelum tengah malam beri hingga +10 mata dan bonus streak harian +2 mata!',
       },
     },
   },
