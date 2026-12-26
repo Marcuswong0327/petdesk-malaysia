@@ -312,9 +312,7 @@ export const ms: Record<TranslationKey, string> = {
   'pets.breedLabel': 'Baka (pilihan)',
   'pets.breedPlaceholder': 'cth., Toy Poodle, British Shorthair',
   'pets.birthdateLabel': 'Tarikh Lahir / Pengambilan (pilihan)',
-  'pets.birthdateHint':
-    'Membuka lencana umur automatik (cth., 4 bln) dalam Galeri Tumbesaran.',
-  'pets.customizeMochiCardTitle': 'Sesuaikan Avatar Mochi',
+  'pets.customizeMochiCardTitle': 'Sesuaikan avatar haiwan anda',
   'pets.customizeMochiCardBody': 'Pilih telinga, warna bulu, corak, ekspresi & aksesori comel',
   'pets.saveMochiAvatar': 'Simpan Avatar Mochi',
   'pets.mochiUpdatedToast': 'Avatar Mochi {{name}} dikemas kini!',

@@ -398,9 +398,6 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                   onChange={(e) => setBirthdate(e.target.value)}
                   className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                  {t('pets.birthdateHint')}
-                </p>
               </div>
 
               {!isEditing && (
