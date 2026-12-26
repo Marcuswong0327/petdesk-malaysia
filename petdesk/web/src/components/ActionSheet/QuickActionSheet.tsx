@@ -207,6 +207,10 @@ function QuickActionSheetInner({
       setErrorMsg(null)
       setStepDir('back')
       setStep(returnStepAfterPet)
+      showToast({
+        message: t('pets.welcomePetToast', { name: res.pet.name }),
+        tone: 'success',
+      })
       notifyRewardEarned({
         starterPointsAwarded: res.starterPointsAwarded,
         showToast,
