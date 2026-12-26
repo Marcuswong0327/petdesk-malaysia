@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Palette, Pencil, Plus, Sparkles, Users } from 'lucide-react'
+import { KeyRound, Palette, Pencil, Plus, Sparkles, Stethoscope, Users } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -10,6 +10,7 @@ import { hasCustomPetAvatar, type MochiAvatarConfig } from '../../lib/mochiAvata
 import { MochiAvatarSvg, PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 import { PetFamilySheet } from '../Pets/PetFamilySheet'
+import { VetSummarySheet } from '../Pets/VetSummarySheet'
 
 const SHOWCASE_MOCHIS: ReadonlyArray<{ id: string; config: MochiAvatarConfig }> = [
   {
@@ -72,6 +73,7 @@ export function MyPetsCard() {
     section: 'avatar',
   })
   const [familyPet, setFamilyPet] = useState<PetItem | null>(null)
+  const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinCode, setJoinCode] = useState('')
 
@@ -237,6 +239,16 @@ export function MyPetsCard() {
                 <div className="flex flex-wrap items-center justify-end gap-1.5 border-t border-[var(--color-divider)]/70 pt-2">
                   <button
                     type="button"
+                    onClick={() => setVetSummaryPet(pet)}
+                    aria-label={t('vet.openAria', { name: pet.name })}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 cursor-pointer"
+                  >
+                    <Stethoscope className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>{t('vet.buttonLabel')}</span>
+                  </button>
+
+                  <button
+                    type="button"
                     onClick={() => setFamilyPet(pet)}
                     aria-label={t('family.manageAria', { name: pet.name })}
                     className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-secondary)] hover:text-[var(--color-secondary-hover)] cursor-pointer"
@@ -298,6 +310,12 @@ export function MyPetsCard() {
           const remaining = pets.find((p) => p.id !== leftPetId)
           setSelectedPetId(remaining?.id ?? null)
         }}
+      />
+
+      <VetSummarySheet
+        open={Boolean(vetSummaryPet)}
+        pet={vetSummaryPet}
+        onClose={() => setVetSummaryPet(null)}
       />
     </section>
   )

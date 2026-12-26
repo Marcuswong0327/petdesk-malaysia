@@ -13,6 +13,7 @@ import { careLogsRouter } from './routes/careLogs.js'
 import { remindersRouter } from './routes/reminders.js'
 import { calendarRouter } from './routes/calendar.js'
 import { galleryRouter } from './routes/gallery.js'
+import { vetSummaryRouter } from './routes/vetSummary.js'
 import { notificationsRouter } from './routes/notifications.js'
 import { adminBroadcastsRouter } from './routes/adminBroadcasts.js'
 import { referralsRouter } from './routes/referrals.js'
@@ -67,6 +68,7 @@ export function createApp() {
   app.use('/api/reminders', remindersRouter)
   app.use('/api/calendar', calendarRouter)
   app.use('/api/gallery', galleryRouter)
+  app.use('/api/vet-summary', vetSummaryRouter)
   app.use('/api/notifications', notificationsRouter)
   app.use('/api/referrals', referralsRouter)
   app.use('/api/rewards', rewardsRouter)

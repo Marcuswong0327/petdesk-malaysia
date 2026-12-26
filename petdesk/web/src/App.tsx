@@ -38,6 +38,12 @@ const UserProfilePage = lazy(() =>
 const JoinPetPage = lazy(() =>
   import('./pages/JoinPetPage').then((m) => ({ default: m.JoinPetPage })),
 )
+const VetSummaryPage = lazy(() =>
+  import('./pages/VetSummaryPage').then((m) => ({ default: m.VetSummaryPage })),
+)
+const PublicVetSummaryPage = lazy(() =>
+  import('./pages/PublicVetSummaryPage').then((m) => ({ default: m.PublicVetSummaryPage })),
+)
 const AdminBroadcastPage = lazy(() =>
   import('./pages/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })),
 )
@@ -139,6 +145,7 @@ export default function App() {
       <BootSplashDismissal ready={!isLoading} />
       <Routes>
         <Route path="/r/:code" element={<ReferralCaptureRoute />} />
+        <Route path="/vet-summary/:token" element={<PublicVetSummaryPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route
           path="/feed"
@@ -201,6 +208,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <JoinPetPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/pets/:petId/vet-summary"
+          element={
+            <ProtectedRoute>
+              <VetSummaryPage />
             </ProtectedRoute>
           }
         />

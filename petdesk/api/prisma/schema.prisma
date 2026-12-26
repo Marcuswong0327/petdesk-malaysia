@@ -55,6 +55,7 @@ model User {
   petMembersInvited     PetMember[]          @relation("PetMemberInvitedBy")
   petInvitesCreated     PetInvite[]          @relation("PetInviteCreatedBy")
   petInvitesAccepted    PetInvite[]          @relation("PetInviteAcceptedBy")
+  vetShareLinksCreated  VetShareLink[]
   customLogTypes        CustomLogType[]
   careLogs              CareLog[]
   reminders             Reminder[]
@@ -200,6 +201,7 @@ model Pet {
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   members       PetMember[]
   invites       PetInvite[]
+  vetShareLinks VetShareLink[]
   careLogs      CareLog[]
   reminders     Reminder[]
   galleryPhotos GalleryPhoto[]
@@ -245,6 +247,28 @@ model PetInvite {
   @@index([petId, createdAt(sort: Desc)])
   @@index([expiresAt])
   @@map("pet_invites")
+}
+
+model VetShareLink {
+  id            String    @id @default(cuid())
+  petId         String    @map("pet_id")
+  createdById   String    @map("created_by_id")
+  token         String    @unique
+  label         String?
+  rangeDays     Int       @default(30) @map("range_days")
+  includePhotos Boolean   @default(true) @map("include_photos")
+  expiresAt     DateTime  @map("expires_at")
+  revokedAt     DateTime? @map("revoked_at")
+  viewCount     Int       @default(0) @map("view_count")
+  lastViewedAt  DateTime? @map("last_viewed_at")
+  createdAt     DateTime  @default(now()) @map("created_at")
+
+  pet       Pet  @relation(fields: [petId], references: [id], onDelete: Cascade)
+  createdBy User @relation(fields: [createdById], references: [id], onDelete: Cascade)
+
+  @@index([petId, createdAt(sort: Desc)])
+  @@index([expiresAt])
+  @@map("vet_share_links")
 }
 
 model CustomLogType {

@@ -15,6 +15,7 @@ import {
   Plus,
   Repeat,
   RotateCw,
+  Stethoscope,
   Trash2,
   Users,
   X,
@@ -52,6 +53,7 @@ import {
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { PetAvatar } from '../components/Pets/PetAvatar'
 import { PetFamilySheet } from '../components/Pets/PetFamilySheet'
+import { VetSummarySheet } from '../components/Pets/VetSummarySheet'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
@@ -78,6 +80,7 @@ export function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date())
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   const [familySheetPet, setFamilySheetPet] = useState<PetItem | null>(null)
+  const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
   useBodyScrollLock(Boolean(lightboxUrl))
 
   const visibleDays =
@@ -404,19 +407,30 @@ export function CalendarPage() {
               )}
 
               {activePetObj && (
-                <button
-                  type="button"
-                  onClick={() => setFamilySheetPet(activePetObj)}
-                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
-                >
-                  <Users className="h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
-                  <span>{t('family.buttonLabel')}</span>
-                  {(activePetObj.memberCount ?? 0) > 0 && (
-                    <span className="rounded-full bg-[var(--color-secondary-soft)] px-1.5 text-[10px] font-extrabold text-[var(--color-secondary-hover)]">
-                      {(activePetObj.memberCount ?? 0) + 1}
-                    </span>
-                  )}
-                </button>
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setFamilySheetPet(activePetObj)}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
+                  >
+                    <Users className="h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                    <span>{t('family.buttonLabel')}</span>
+                    {(activePetObj.memberCount ?? 0) > 0 && (
+                      <span className="rounded-full bg-[var(--color-secondary-soft)] px-1.5 text-[10px] font-extrabold text-[var(--color-secondary-hover)]">
+                        {(activePetObj.memberCount ?? 0) + 1}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setVetSummaryPet(activePetObj)}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
+                  >
+                    <Stethoscope className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>{t('vet.buttonLabel')}</span>
+                  </button>
+                </>
               )}
             </div>
 
@@ -840,6 +854,12 @@ export function CalendarPage() {
             setSelectedPetId(pets.find((p) => p.id !== leftPetId)?.id ?? null)
           }
         }}
+      />
+
+      <VetSummarySheet
+        open={Boolean(vetSummaryPet)}
+        pet={vetSummaryPet}
+        onClose={() => setVetSummaryPet(null)}
       />
 
       {lightboxUrl &&

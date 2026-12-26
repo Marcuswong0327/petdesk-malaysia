@@ -477,6 +477,107 @@ export interface PetInvitePreview {
   }
 }
 
+export type VetSummaryRangeDays = 14 | 30 | 90 | 365
+
+export interface VetSummaryCategoryBreakdownItem {
+  categoryKey: string
+  categoryLabel: string
+  count: number
+  isSymptom: boolean
+}
+
+export interface VetSummaryReminderItem {
+  id: string
+  category: ReminderCategory
+  title: string
+  note: string | null
+  scheduleType: string
+  repeatInterval: RepeatInterval | null
+  dueAt: string
+  completedAt: string | null
+}
+
+export interface VetSummaryCareLogItem {
+  id: string
+  categoryKey: string
+  categoryLabel: string
+  isSymptom: boolean
+  loggedAt: string
+  note: string | null
+  loggedByName: string | null
+  images: Array<{ id: string; url: string }>
+}
+
+export interface VetSummaryDocument {
+  generatedAt: string
+  rangeDays: number
+  fromDate: string
+  toDate: string
+  includePhotos: boolean
+  pet: {
+    id: string
+    name: string
+    species: string
+    breed: string | null
+    birthdate: string | null
+    avatarUrl: string | null
+    ownerName: string
+    careCircleCount: number
+  }
+  stats: {
+    totalLogs: number
+    symptomCount: number
+    upcomingRemindersCount: number
+    completedRemindersCount: number
+  }
+  categoryBreakdown: VetSummaryCategoryBreakdownItem[]
+  upcomingReminders: VetSummaryReminderItem[]
+  completedReminders: VetSummaryReminderItem[]
+  careLogs: VetSummaryCareLogItem[]
+}
+
+export interface VetShareLinkItem {
+  id: string
+  token: string
+  label: string | null
+  rangeDays: number
+  includePhotos: boolean
+  expiresAt: string
+  viewCount: number
+  lastViewedAt: string | null
+  createdAt: string
+}
+
+export interface VetSummaryQuota {
+  plan: string
+  freeMaxRangeDays: number
+  plusMaxRangeDays: number
+  effectiveMaxRangeDays: number
+  freeActiveLinkLimit: number
+  plusActiveLinkLimit: number
+  effectiveActiveLinkLimit: number
+  freeLinkTtlDays: number
+  plusLinkTtlDays: number
+  effectiveLinkTtlDays: number
+  activeLinkCount: number
+  canCreateMoreLinks: boolean
+}
+
+export interface VetSummaryResponse {
+  summary: VetSummaryDocument
+  activeLinks: VetShareLinkItem[]
+  quota: VetSummaryQuota
+}
+
+export interface PublicVetSummaryResponse {
+  shareMeta: {
+    label: string | null
+    expiresAt: string
+    createdAt: string
+  }
+  summary: VetSummaryDocument
+}
+
 export interface OptimisticUploadState {
   tempId: string
   status: 'uploading' | 'failed'
@@ -693,6 +794,25 @@ let authHeaderProvider: AuthHeaderProvider = async () => ({})
 
 export function setAuthHeaderProvider(provider: AuthHeaderProvider) {
   authHeaderProvider = provider
+}
+
+async function requestPublicJson<T>(path: string): Promise<T> {
+  const res = await fetch(`${API_BASE}${path}`, {
+    cache: 'no-store',
+  })
+
+  if (!res.ok) {
+    let message = `Request failed (${res.status})`
+    try {
+      const errBody = (await res.json()) as { error?: string }
+      if (errBody.error) message = errBody.error
+    } catch {
+      // ignore non-json error body
+    }
+    throw new Error(message)
+  }
+
+  return (await res.json()) as T
 }
 
 async function requestJson<T>(path: string, init: RequestInit = {}): Promise<T> {
@@ -927,6 +1047,43 @@ export const api = {
     requestJson<{ ok: boolean }>(
       `/api/pets/${encodeURIComponent(petId)}/members/${encodeURIComponent(memberUserId)}`,
       { method: 'DELETE' },
+    ),
+
+  getPetVetSummary: (
+    petId: string,
+    params?: { rangeDays?: VetSummaryRangeDays; includePhotos?: boolean },
+  ) => {
+    const qs = new URLSearchParams()
+    if (params?.rangeDays) qs.set('rangeDays', String(params.rangeDays))
+    if (params?.includePhotos === false) qs.set('includePhotos', 'false')
+    const query = qs.toString()
+    return requestJson<VetSummaryResponse>(
+      `/api/vet-summary/pets/${encodeURIComponent(petId)}${query ? `?${query}` : ''}`,
+    )
+  },
+  createVetShareLink: (
+    petId: string,
+    payload: {
+      label?: string | null
+      rangeDays?: VetSummaryRangeDays
+      includePhotos?: boolean
+    },
+  ) =>
+    requestJson<{ link: VetShareLinkItem }>(
+      `/api/vet-summary/pets/${encodeURIComponent(petId)}/links`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  revokeVetShareLink: (petId: string, linkId: string) =>
+    requestJson<{ ok: boolean }>(
+      `/api/vet-summary/pets/${encodeURIComponent(petId)}/links/${encodeURIComponent(linkId)}`,
+      { method: 'DELETE' },
+    ),
+  getPublicVetSummary: (token: string) =>
+    requestPublicJson<PublicVetSummaryResponse>(
+      `/api/vet-summary/public/${encodeURIComponent(token)}`,
     ),
 
   getGallery: (params: { petId: string; cursor?: string | null; limit?: number }) => {
