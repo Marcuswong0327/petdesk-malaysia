@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from 'react'
+import { blurActiveFormControl } from './useBodyScrollLock'
 import {
   computeBackdropOpacity,
   evaluateSheetSwipeMove,
@@ -214,6 +215,7 @@ export function useSheetSwipeToDismiss({
     const animateDismiss = () => {
       const backdropEl = backdropRef.current
       dismissing = true
+      blurActiveFormControl()
       const durationMs = prefersReducedMotion() ? 1 : DISMISS_DURATION_MS
       const rect = sheetEl.getBoundingClientRect()
       const exitY =

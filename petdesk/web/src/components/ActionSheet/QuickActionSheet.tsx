@@ -60,7 +60,7 @@ import {
   removeReminderFromCalendarCaches,
   upsertReminderInCalendarCaches,
 } from '../../lib/optimisticCache'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { notifyRewardEarned } from '../../lib/rewardToast'
 
@@ -118,6 +118,7 @@ function QuickActionSheetInner({
   const [closing, setClosing] = useState(false)
 
   const requestClose = useCallback(() => {
+    blurActiveFormControl()
     setClosing(true)
   }, [])
 

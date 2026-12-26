@@ -17,7 +17,7 @@ import {
   restoreQueryCaches,
   snapshotQueryCaches,
 } from '../../lib/optimisticCache'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
@@ -84,7 +84,10 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
     return () => window.removeEventListener('keydown', onKeyDown)
   }, [])
 
-  const requestClose = () => setClosing(true)
+  const requestClose = () => {
+    blurActiveFormControl()
+    setClosing(true)
+  }
 
   const handleSpeciesChange = (nextSpecies: PetSpecies) => {
     setSpecies(nextSpecies)

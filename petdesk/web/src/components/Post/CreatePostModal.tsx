@@ -5,7 +5,7 @@ import { Camera, Check, ImagePlus, PawPrint, Sparkles, X } from 'lucide-react'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { api } from '../../lib/api'
 import {
@@ -106,6 +106,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
   })
 
   const requestClose = useCallback(() => {
+    blurActiveFormControl()
     setClosing(true)
   }, [])
 

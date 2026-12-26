@@ -28,7 +28,7 @@ import {
   uploadPhotoFile,
   type FeedbackCategory,
 } from '../../lib/api'
-import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
+import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { ADMIN_FEEDBACK_UNREAD_QUERY_KEY } from '../../hooks/useAdminFeedbackUnreadCount'
 
@@ -98,6 +98,7 @@ function FeedbackSheetContent({ onClose }: { onClose: () => void }) {
   const previewUrlRef = useRef<string | null>(null)
 
   const requestClose = useCallback(() => {
+    blurActiveFormControl()
     setClosing(true)
   }, [])
 
