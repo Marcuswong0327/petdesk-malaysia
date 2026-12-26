@@ -384,6 +384,24 @@ export interface BroadcastCampaignItem {
 
 export type PetAccessRole = 'OWNER' | 'CAREGIVER'
 
+export interface PetQuota {
+  ownedCount: number
+  freeLimit: number
+  plusLimit: number
+  effectiveLimit: number
+  plan: string
+  canAddMore: boolean
+}
+
+export interface CustomLogTypeQuota {
+  currentCount: number
+  freeLimit: number
+  plusLimit: number
+  effectiveLimit: number
+  plan: string
+  canAddMore: boolean
+}
+
 export interface PetItem {
   id: string
   name: string
@@ -990,7 +1008,7 @@ export const api = {
       body: JSON.stringify({ scope, files }),
     }),
 
-  getPets: () => requestJson<{ items: PetItem[] }>('/api/pets'),
+  getPets: () => requestJson<{ items: PetItem[]; quota?: PetQuota }>('/api/pets'),
   createPet: (payload: {
     name: string
     species: string
@@ -1116,7 +1134,11 @@ export const api = {
     requestJson<{ ok: boolean }>(`/api/gallery/${photoId}`, { method: 'DELETE' }),
 
   getCareLogTypes: () =>
-    requestJson<{ builtIn: BuiltInLogType[]; custom: CustomLogTypeItem[] }>('/api/care-logs/types'),
+    requestJson<{
+      builtIn: BuiltInLogType[]
+      custom: CustomLogTypeItem[]
+      quota?: CustomLogTypeQuota
+    }>('/api/care-logs/types'),
   createCustomLogType: (payload: { name: string; iconKey: string; color: string }) =>
     requestJson<{ type: CustomLogTypeItem }>('/api/care-logs/types', {
       method: 'POST',

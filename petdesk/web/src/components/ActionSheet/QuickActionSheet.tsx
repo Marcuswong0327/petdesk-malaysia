@@ -13,6 +13,7 @@ import {
   Plus,
   PlusCircle,
   Search,
+  Sparkles,
   Trash2,
   X,
 } from 'lucide-react'
@@ -104,7 +105,7 @@ function QuickActionSheetInner({
 }: QuickActionSheetInnerProps) {
   const queryClient = useQueryClient()
   const { language, t } = useLanguage()
-  const { pets, petsLoading, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
+  const { pets, petsLoading, petQuota, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
   const { enqueueCareLogUpload } = useUploadQueue()
   const { showToast } = useToast()
 
@@ -115,6 +116,8 @@ function QuickActionSheetInner({
   const [searchText, setSearchText] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [upgradePromptOpen, setUpgradePromptOpen] = useState(false)
+  const [customTypePlusOpen, setCustomTypePlusOpen] = useState(false)
+  const [petLimitPlusOpen, setPetLimitPlusOpen] = useState(false)
   const [closing, setClosing] = useState(false)
 
   const requestClose = useCallback(() => {
@@ -366,6 +369,14 @@ function QuickActionSheetInner({
 
   const builtInTypes = typesQuery.data?.builtIn ?? []
   const customTypes = typesQuery.data?.custom ?? []
+  const customTypeQuota = typesQuery.data?.quota ?? {
+    currentCount: customTypes.length,
+    freeLimit: 3,
+    plusLimit: 30,
+    effectiveLimit: 3,
+    plan: 'FREE',
+    canAddMore: customTypes.length < 3,
+  }
   const needle = searchText.trim().toLowerCase()
 
   const filteredBuiltIn = needle
@@ -407,6 +418,11 @@ function QuickActionSheetInner({
   const openAddPet = () => {
     setPetMenuOpen(false)
     setErrorMsg(null)
+    if (!petQuota.canAddMore) {
+      setPetLimitPlusOpen(true)
+      return
+    }
+    setPetLimitPlusOpen(false)
     setReturnStepAfterPet(step === 'add-pet' ? 'quick-logs' : step)
     goForward('add-pet')
   }
@@ -590,10 +606,19 @@ function QuickActionSheetInner({
                       <button
                         type="button"
                         onClick={openAddPet}
-                        className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[var(--color-primary-soft)] cursor-pointer"
+                        className="flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-bold text-[var(--color-primary)] transition hover:bg-[var(--color-primary-soft)] cursor-pointer"
                       >
-                        <PlusCircle className="h-4 w-4" />
-                        {t('pets.addNewPet')}
+                        <span className="inline-flex items-center gap-2">
+                          {petQuota.canAddMore ? (
+                            <PlusCircle className="h-4 w-4" />
+                          ) : (
+                            <Lock className="h-4 w-4 text-amber-600 dark:text-amber-300" />
+                          )}
+                          <span>{t('pets.addNewPet')}</span>
+                        </span>
+                        <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                          {petQuota.ownedCount}/{petQuota.effectiveLimit}
+                        </span>
                       </button>
                     </div>
                   )}
@@ -613,6 +638,33 @@ function QuickActionSheetInner({
           {errorMsg && (
             <div className="motion-modal-enter mb-3 rounded-xl bg-red-50 px-3.5 py-2.5 text-xs font-semibold text-red-600 dark:bg-red-500/15 dark:text-red-300">
               {errorMsg}
+            </div>
+          )}
+
+          {petLimitPlusOpen && !petQuota.canAddMore && (
+            <div className="motion-modal-enter mb-3 flex items-start justify-between gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/15">
+              <div className="flex items-start gap-2">
+                <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+                <div className="text-xs">
+                  <p className="font-heading font-extrabold text-amber-900 dark:text-amber-200">
+                    {t('pets.plusLimitTitle')}
+                  </p>
+                  <p className="mt-0.5 text-amber-800 dark:text-amber-200/90">
+                    {t('pets.plusLimitBody', {
+                      free: petQuota.freeLimit,
+                      plus: petQuota.plusLimit,
+                    })}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setPetLimitPlusOpen(false)}
+                aria-label={t('common.close')}
+                className="rounded-full p-1 text-amber-700 hover:bg-amber-100 dark:text-amber-300 cursor-pointer"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
             </div>
           )}
 
@@ -775,18 +827,73 @@ function QuickActionSheetInner({
                   type="button"
                   onClick={() => {
                     setErrorMsg(null)
+                    if (!customTypeQuota.canAddMore) {
+                      setCustomTypePlusOpen(true)
+                      return
+                    }
+                    setCustomTypePlusOpen(false)
                     goForward('new-type')
                   }}
-                  className="motion-press flex flex-col items-center justify-center gap-2 rounded-2xl border-2 border-dashed border-[var(--color-border)] bg-[var(--color-cream-soft)]/70 p-4 text-center hover:border-[var(--color-primary)] hover:bg-white cursor-pointer"
+                  className={`motion-press flex flex-col items-center justify-center gap-1.5 rounded-2xl border-2 border-dashed p-3.5 text-center cursor-pointer ${
+                    customTypeQuota.canAddMore
+                      ? 'border-[var(--color-border)] bg-[var(--color-cream-soft)]/70 hover:border-[var(--color-primary)] hover:bg-[var(--color-surface)]'
+                      : 'border-amber-200 bg-amber-50/70 dark:border-amber-500/30 dark:bg-amber-500/10'
+                  }`}
                 >
-                  <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white text-[var(--color-primary)] shadow-xs">
-                    <PlusCircle className="h-6 w-6" />
+                  <span
+                    className={`flex h-11 w-11 items-center justify-center rounded-2xl bg-[var(--color-surface)] shadow-xs ${
+                      customTypeQuota.canAddMore
+                        ? 'text-[var(--color-primary)]'
+                        : 'text-amber-600 dark:text-amber-300'
+                    }`}
+                  >
+                    {customTypeQuota.canAddMore ? (
+                      <PlusCircle className="h-6 w-6" />
+                    ) : (
+                      <Lock className="h-5 w-5" />
+                    )}
                   </span>
-                  <span className="text-xs font-bold text-[var(--color-primary)]">
+                  <span
+                    className={`text-xs font-bold ${
+                      customTypeQuota.canAddMore
+                        ? 'text-[var(--color-primary)]'
+                        : 'text-amber-800 dark:text-amber-200'
+                    }`}
+                  >
                     {t('quickAction.newTypeTile')}
+                  </span>
+                  <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-muted)]">
+                    {customTypeQuota.currentCount}/{customTypeQuota.effectiveLimit}
                   </span>
                 </button>
               </div>
+
+              {customTypePlusOpen && !customTypeQuota.canAddMore && (
+                <div className="motion-modal-enter flex items-start justify-between gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/15">
+                  <div className="flex items-start gap-2">
+                    <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+                    <div className="text-xs">
+                      <p className="font-heading font-extrabold text-amber-900 dark:text-amber-200">
+                        {t('quickAction.customTypePlusTitle')}
+                      </p>
+                      <p className="mt-0.5 leading-relaxed text-amber-800 dark:text-amber-200/90">
+                        {t('quickAction.customTypePlusBody', {
+                          free: customTypeQuota.freeLimit,
+                          plus: customTypeQuota.plusLimit,
+                        })}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setCustomTypePlusOpen(false)}
+                    aria-label={t('common.close')}
+                    className="rounded-full p-1 text-amber-700 hover:bg-amber-100 dark:text-amber-300 cursor-pointer"
+                  >
+                    <X className="h-3.5 w-3.5" />
+                  </button>
+                </div>
+              )}
             </div>
           )}
 
@@ -947,10 +1054,18 @@ function QuickActionSheetInner({
               }}
               className="petdesk-card space-y-4 p-4"
             >
-              <div>
+              <div className="flex items-center justify-between gap-2">
                 <label className="block text-xs font-bold text-[var(--color-text-soft)]">
                   {t('quickAction.logTypeNameLabel')}
                 </label>
+                <span className="rounded-full bg-[var(--color-cream-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+                  {t('quickAction.customTypeQuotaBadge', {
+                    used: customTypeQuota.currentCount,
+                    limit: customTypeQuota.effectiveLimit,
+                  })}
+                </span>
+              </div>
+              <div className="!mt-1.5">
                 <input
                   type="text"
                   required
@@ -958,7 +1073,7 @@ function QuickActionSheetInner({
                   value={newTypeName}
                   onChange={(e) => setNewTypeName(e.target.value)}
                   placeholder={t('quickAction.logTypeNamePlaceholder')}
-                  className="petdesk-pill mt-1.5 w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
+                  className="petdesk-pill w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
               </div>
 

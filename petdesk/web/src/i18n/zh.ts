@@ -812,13 +812,13 @@ export const zh: Record<TranslationKey, string> = {
   'vet.sheetTitle': '{{name}} 的就诊健康摘要',
   'vet.sheetSubtitle': '导出 PDF 或分享公开链接',
   'vet.timeRangeHeading': '记录时间范围',
-  'vet.rangePlanBadge': '免费 30 天 · Plus 支持 90 天/1 年',
+  'vet.rangePlanBadge': '免费 14 天 · Plus 30 天起',
   'vet.rangeDays': '近 {{days}} 天',
   'vet.range1Year': '近 1 年',
   'vet.includePhotos': '包含护理记录照片',
   'vet.plusRangeTitle': 'PetDesk Plus — 更长周期健康记录',
   'vet.plusRangeBody':
-    '免费版支持导出近 {{days}} 天的就诊摘要。升级 PetDesk Plus 可解锁近 90 天及 1 年完整健康导出。',
+    '免费版支持导出近 {{days}} 天的就诊摘要。升级 PetDesk Plus 可解锁近 30 天、90 天及 1 年完整健康导出。',
   'vet.pdfCardTitle': '兽医就诊 PDF 报告',
   'vet.pdfCardBody':
     '简洁清晰、适合打印的症状记录、日常护理及疫苗/用药提醒，方便兽医快速了解情况。',
@@ -868,4 +868,14 @@ export const zh: Record<TranslationKey, string> = {
   'vet.noLogsInRange': '此时间范围内暂无护理记录。',
   'vet.symptomTag': '症状',
   'vet.footerDisclaimer': '由宠物主人记录，供兽医就诊参考。',
+
+  // Multi-Pet & Custom Log Type Tiers
+  'pets.quotaBadge': '{{used}}/{{limit}} 只宠物',
+  'pets.plusLimitTitle': 'PetDesk Plus — 多宠家庭管理',
+  'pets.plusLimitBody':
+    '免费版最多可创建 {{free}} 个宠物档案。升级 PetDesk Plus 可管理最多 {{plus}} 只毛孩子。',
+  'quickAction.customTypeQuotaBadge': '{{used}}/{{limit}} 个自定义分类',
+  'quickAction.customTypePlusTitle': 'PetDesk Plus — 扩展自定义护理分类',
+  'quickAction.customTypePlusBody':
+    '免费版最多可创建 {{free}} 个自定义护理分类。升级 PetDesk Plus 可创建最多 {{plus}} 个分类。',
 }

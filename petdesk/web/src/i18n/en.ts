@@ -839,13 +839,13 @@ export const en = {
   'vet.sheetTitle': "{{name}}'s Vet Summary",
   'vet.sheetSubtitle': 'Export PDF or share a public link',
   'vet.timeRangeHeading': 'History Range',
-  'vet.rangePlanBadge': '30d Free · 90d & 1Y Plus',
+  'vet.rangePlanBadge': '14d Free · 30d+ Plus',
   'vet.rangeDays': 'Last {{days}}d',
   'vet.range1Year': 'Last 1 Year',
   'vet.includePhotos': 'Include care log photos',
   'vet.plusRangeTitle': 'PetDesk Plus — Extended Clinical History',
   'vet.plusRangeBody':
-    'Free accounts include up to {{days}}-day vet summaries. Upgrade to PetDesk Plus for 90-day and 1-year exports.',
+    'Free accounts include up to {{days}}-day vet summaries. Upgrade to PetDesk Plus for 30-day, 90-day, and 1-year exports.',
   'vet.pdfCardTitle': 'Vet-Ready PDF Report',
   'vet.pdfCardBody':
     'Clean, printable summary of symptoms, care logs, and upcoming vaccines/meds — easy for any vet to scan in seconds.',
@@ -895,6 +895,16 @@ export const en = {
   'vet.noLogsInRange': 'No care logs recorded in this date range.',
   'vet.symptomTag': 'Symptom',
   'vet.footerDisclaimer': 'Owner-recorded care log for veterinary reference.',
+
+  // Multi-Pet & Custom Log Type Tiers
+  'pets.quotaBadge': '{{used}}/{{limit}} pets',
+  'pets.plusLimitTitle': 'PetDesk Plus — Multi-Pet Households',
+  'pets.plusLimitBody':
+    'Free plan includes up to {{free}} pet profiles. Upgrade to PetDesk Plus to manage up to {{plus}} pets.',
+  'quickAction.customTypeQuotaBadge': '{{used}}/{{limit}} custom types',
+  'quickAction.customTypePlusTitle': 'PetDesk Plus — Unlimited Care Customization',
+  'quickAction.customTypePlusBody':
+    'Free plan includes up to {{free}} custom log categories. Upgrade to PetDesk Plus to create up to {{plus}} custom categories.',
 } as const
 
 export type TranslationKey = keyof typeof en

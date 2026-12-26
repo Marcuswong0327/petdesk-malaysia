@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Palette, Pencil, Plus, Sparkles, Stethoscope, Users } from 'lucide-react'
+import { KeyRound, Lock, Palette, Pencil, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -62,7 +62,7 @@ const SHOWCASE_MOCHIS: ReadonlyArray<{ id: string; config: MochiAvatarConfig }> 
 export function MyPetsCard() {
   const navigate = useNavigate()
   const { language, t } = useLanguage()
-  const { pets, petsLoading, setSelectedPetId } = useQuickAction()
+  const { pets, petsLoading, petQuota, setSelectedPetId } = useQuickAction()
   const [editorState, setEditorState] = useState<{
     open: boolean
     pet: PetItem | null
@@ -76,8 +76,14 @@ export function MyPetsCard() {
   const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinCode, setJoinCode] = useState('')
+  const [petPlusBannerOpen, setPetPlusBannerOpen] = useState(false)
 
   const openCreatePet = () => {
+    if (!petQuota.canAddMore) {
+      setPetPlusBannerOpen(true)
+      return
+    }
+    setPetPlusBannerOpen(false)
     setEditorState({ open: true, pet: null, section: 'details' })
   }
 
@@ -102,9 +108,17 @@ export function MyPetsCard() {
     <section className="petdesk-card mt-4 p-5">
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
-          <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-            {t('pets.title')}
-          </h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+              {t('pets.title')}
+            </h2>
+            <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+              {t('pets.quotaBadge', {
+                used: petQuota.ownedCount,
+                limit: petQuota.effectiveLimit,
+              })}
+            </span>
+          </div>
           <p className="text-xs text-[var(--color-text-muted)]">
             {t('pets.subtitle')}
           </p>
@@ -123,13 +137,48 @@ export function MyPetsCard() {
           <button
             type="button"
             onClick={openCreatePet}
-            className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
+            className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs font-bold shadow-xs cursor-pointer ${
+              petQuota.canAddMore
+                ? 'bg-[var(--color-primary)] text-white hover:bg-[var(--color-primary-hover)]'
+                : 'border border-amber-200 bg-amber-50 text-amber-800 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200'
+            }`}
           >
-            <Plus className="h-3.5 w-3.5" />
+            {petQuota.canAddMore ? (
+              <Plus className="h-3.5 w-3.5" />
+            ) : (
+              <Lock className="h-3.5 w-3.5" />
+            )}
             {t('pets.addPet')}
           </button>
         </div>
       </div>
+
+      {petPlusBannerOpen && !petQuota.canAddMore && (
+        <div className="mt-3 flex items-start justify-between gap-2.5 rounded-2xl border border-amber-200 bg-amber-50 p-3.5 dark:border-amber-500/30 dark:bg-amber-500/15">
+          <div className="flex items-start gap-2.5">
+            <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+            <div className="text-xs">
+              <p className="font-heading font-extrabold text-amber-900 dark:text-amber-200">
+                {t('pets.plusLimitTitle')}
+              </p>
+              <p className="mt-0.5 leading-relaxed text-amber-800 dark:text-amber-200/90">
+                {t('pets.plusLimitBody', {
+                  free: petQuota.freeLimit,
+                  plus: petQuota.plusLimit,
+                })}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setPetPlusBannerOpen(false)}
+            aria-label={t('common.close')}
+            className="rounded-full p-1 text-amber-700 hover:bg-amber-100 dark:text-amber-300 dark:hover:bg-amber-500/20 cursor-pointer"
+          >
+            <X className="h-3.5 w-3.5" />
+          </button>
+        </div>
+      )}
 
       {joinOpen && (
         <form

@@ -40,12 +40,73 @@ export type RepeatInterval = (typeof REPEAT_INTERVALS)[number]
 export const FREE_LOG_IMAGE_LIMIT = 1
 export const PRO_LOG_IMAGE_LIMIT = 4
 
+export const FREE_PET_LIMIT = 2
+export const PRO_PET_LIMIT = 15
+
+export const FREE_CUSTOM_LOG_TYPE_LIMIT = 3
+export const PRO_CUSTOM_LOG_TYPE_LIMIT = 30
+
+function isProTier(plan: string | null | undefined): boolean {
+  const normalized = (plan ?? 'FREE').trim().toUpperCase()
+  return normalized === 'PRO' || normalized === 'PLUS'
+}
+
+export function getPetProfileLimit(plan: string | null | undefined): number {
+  return isProTier(plan) ? PRO_PET_LIMIT : FREE_PET_LIMIT
+}
+
+export function assertPetProfileLimit(
+  ownedPetCount: number,
+  plan: string | null | undefined,
+): void {
+  const limit = getPetProfileLimit(plan)
+  if (ownedPetCount >= limit) {
+    if (isProTier(plan)) {
+      throw new HttpError(
+        400,
+        `You can create up to ${PRO_PET_LIMIT} pet profiles per account.`,
+        'PET_LIMIT_REACHED',
+      )
+    }
+    throw new HttpError(
+      403,
+      `Free plan includes up to ${FREE_PET_LIMIT} pet profiles. Upgrade to PetDesk Plus to add up to ${PRO_PET_LIMIT} pets.`,
+      'UPGRADE_REQUIRED',
+    )
+  }
+}
+
+export function getCustomLogTypeLimit(plan: string | null | undefined): number {
+  return isProTier(plan) ? PRO_CUSTOM_LOG_TYPE_LIMIT : FREE_CUSTOM_LOG_TYPE_LIMIT
+}
+
+export function assertCustomLogTypeLimit(
+  currentCustomTypeCount: number,
+  plan: string | null | undefined,
+): void {
+  const limit = getCustomLogTypeLimit(plan)
+  if (currentCustomTypeCount >= limit) {
+    if (isProTier(plan)) {
+      throw new HttpError(
+        400,
+        `You can create up to ${PRO_CUSTOM_LOG_TYPE_LIMIT} custom log categories.`,
+        'CUSTOM_TYPE_LIMIT_REACHED',
+      )
+    }
+    throw new HttpError(
+      403,
+      `Free plan includes up to ${FREE_CUSTOM_LOG_TYPE_LIMIT} custom log categories. Upgrade to PetDesk Plus to create up to ${PRO_CUSTOM_LOG_TYPE_LIMIT} custom categories.`,
+      'UPGRADE_REQUIRED',
+    )
+  }
+}
+
 export function assertCareLogImageLimit(imageCount: number, plan: string): void {
-  const maxAllowed = plan === 'PRO' ? PRO_LOG_IMAGE_LIMIT : FREE_LOG_IMAGE_LIMIT
+  const maxAllowed = isProTier(plan) ? PRO_LOG_IMAGE_LIMIT : FREE_LOG_IMAGE_LIMIT
   if (imageCount > maxAllowed) {
     throw new HttpError(
       403,
-      plan === 'PRO'
+      isProTier(plan)
         ? `You can attach up to ${PRO_LOG_IMAGE_LIMIT} images per care log.`
         : 'Free plan includes 1 photo per care log. Upgrade to PetDesk Plus to attach up to 4 photos.',
       'UPGRADE_REQUIRED',

@@ -6,6 +6,12 @@ import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
 import { parseCalendarDateInput } from '../lib/galleryRules.js'
 import { petAvatarUrlSchema } from '../lib/petAvatar.js'
 import {
+  assertPetProfileLimit,
+  FREE_PET_LIMIT,
+  getPetProfileLimit,
+  PRO_PET_LIMIT,
+} from '../lib/careRules.js'
+import {
   assertPetCoParentCapacity,
   computePetInviteExpiresAt,
   formatPetInviteCode,
@@ -129,8 +135,20 @@ petsRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
       return a.createdAt.getTime() - b.createdAt.getTime()
     })
 
+    const ownedCount = sorted.filter((row) => row.userId === userId).length
+    const plan = req.user!.plan
+    const effectiveLimit = getPetProfileLimit(plan)
+
     res.json({
       items: sorted.map((row) => serializePet(row, userId)),
+      quota: {
+        ownedCount,
+        freeLimit: FREE_PET_LIMIT,
+        plusLimit: PRO_PET_LIMIT,
+        effectiveLimit,
+        plan,
+        canAddMore: ownedCount < effectiveLimit,
+      },
     })
   } catch (err) {
     next(err)
@@ -153,22 +171,37 @@ petsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
         ? parseCalendarDateInput(parsed.data.birthdate, 'birthdate')
         : null
 
-    const created = await prisma.pet.create({
-      data: {
-        userId: req.user!.id,
-        name: parsed.data.name,
-        species: parsed.data.species,
-        breed: parsed.data.breed ?? null,
-        birthdate: parsedBirthdate,
-        avatarUrl: parsed.data.avatarUrl ?? null,
-      },
-      select: PET_SELECT,
+    const userId = req.user!.id
+    const userPlan = req.user!.plan
+
+    const created = await prisma.$transaction(async (tx) => {
+      // Serialize concurrent pet creations per user so FREE/PRO pet limits cannot be bypassed
+      await tx.$queryRaw<Array<{ id: string }>>`
+        SELECT id FROM "users" WHERE id = ${userId} FOR UPDATE
+      `
+
+      const ownedCount = await tx.pet.count({
+        where: { userId },
+      })
+      assertPetProfileLimit(ownedCount, userPlan)
+
+      return tx.pet.create({
+        data: {
+          userId,
+          name: parsed.data.name,
+          species: parsed.data.species,
+          breed: parsed.data.breed ?? null,
+          birthdate: parsedBirthdate,
+          avatarUrl: parsed.data.avatarUrl ?? null,
+        },
+        select: PET_SELECT,
+      })
     })
 
-    const rewards = await syncUserStarterAndReferralRewards(req.user!.id)
+    const rewards = await syncUserStarterAndReferralRewards(userId)
 
     res.status(201).json({
-      pet: serializePet(created, req.user!.id),
+      pet: serializePet(created, userId),
       starterPointsAwarded: rewards.starterPointsAwarded,
     })
   } catch (err) {

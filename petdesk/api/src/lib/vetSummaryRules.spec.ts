@@ -20,30 +20,31 @@ import {
 } from './vetSummaryRules.js'
 
 describe('vetSummaryRules', () => {
-  it('parses allowed range days and defaults unsupported values to 30', () => {
+  it('parses allowed range days and defaults unsupported values to 14', () => {
     expect(parseVetSummaryRangeDays('14')).toBe(14)
     expect(parseVetSummaryRangeDays(30)).toBe(30)
     expect(parseVetSummaryRangeDays('90')).toBe(90)
     expect(parseVetSummaryRangeDays('365')).toBe(365)
-    expect(parseVetSummaryRangeDays('999')).toBe(30)
-    expect(parseVetSummaryRangeDays(undefined)).toBe(30)
+    expect(parseVetSummaryRangeDays('999')).toBe(14)
+    expect(parseVetSummaryRangeDays(undefined)).toBe(14)
   })
 
-  it('enforces FREE (30d / 1 link) vs PRO (365d / 5 links) limits', () => {
+  it('enforces FREE (14d / 1 link) vs PRO (365d / 5 links) limits', () => {
     expect(getVetSummaryMaxRangeDays('FREE')).toBe(FREE_VET_MAX_RANGE_DAYS)
     expect(getVetSummaryMaxRangeDays('PRO')).toBe(PRO_VET_MAX_RANGE_DAYS)
     expect(getVetActiveLinkLimit('FREE')).toBe(FREE_VET_ACTIVE_LINK_LIMIT)
     expect(getVetActiveLinkLimit('PRO')).toBe(PRO_VET_ACTIVE_LINK_LIMIT)
 
-    expect(() => assertVetSummaryRangeAllowed(30, 'FREE')).not.toThrow()
+    expect(() => assertVetSummaryRangeAllowed(14, 'FREE')).not.toThrow()
     try {
-      assertVetSummaryRangeAllowed(90, 'FREE')
-      expect.unreachable('should reject 90d on FREE')
+      assertVetSummaryRangeAllowed(30, 'FREE')
+      expect.unreachable('should reject 30d on FREE')
     } catch (err) {
       expect(err).toBeInstanceOf(HttpError)
       expect((err as HttpError).status).toBe(403)
       expect((err as HttpError).code).toBe('UPGRADE_REQUIRED')
     }
+    expect(() => assertVetSummaryRangeAllowed(30, 'PRO')).not.toThrow()
     expect(() => assertVetSummaryRangeAllowed(365, 'PRO')).not.toThrow()
 
     expect(() => assertVetShareLinkCapacity(0, 'FREE')).not.toThrow()

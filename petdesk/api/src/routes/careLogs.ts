@@ -5,8 +5,12 @@ import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
 import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
 import {
   assertCareLogImageLimit,
+  assertCustomLogTypeLimit,
   BUILT_IN_LOG_KEY_MAP,
   BUILT_IN_LOG_TYPES,
+  FREE_CUSTOM_LOG_TYPE_LIMIT,
+  getCustomLogTypeLimit,
+  PRO_CUSTOM_LOG_TYPE_LIMIT,
   PRO_LOG_IMAGE_LIMIT,
 } from '../lib/careRules.js'
 import { recordDailyHabitAndStreak } from '../services/rewardsService.js'
@@ -119,12 +123,23 @@ careLogsRouter.get('/types', requireAuth, async (req: AuthedRequest, res, next) 
       take: 100,
     })
 
+    const plan = req.user!.plan
+    const effectiveLimit = getCustomLogTypeLimit(plan)
+
     res.json({
       builtIn: BUILT_IN_LOG_TYPES,
       custom: customTypes.map((c) => ({
         ...c,
         createdAt: c.createdAt.toISOString(),
       })),
+      quota: {
+        currentCount: customTypes.length,
+        freeLimit: FREE_CUSTOM_LOG_TYPE_LIMIT,
+        plusLimit: PRO_CUSTOM_LOG_TYPE_LIMIT,
+        effectiveLimit,
+        plan,
+        canAddMore: customTypes.length < effectiveLimit,
+      },
     })
   } catch (err) {
     next(err)
@@ -138,21 +153,36 @@ careLogsRouter.post('/types', requireAuth, async (req: AuthedRequest, res, next)
       throw new HttpError(400, parsed.error.issues[0]?.message || 'Invalid log type', 'VALIDATION_ERROR')
     }
 
+    const userId = req.user!.id
+    const userPlan = req.user!.plan
+
     try {
-      const created = await prisma.customLogType.create({
-        data: {
-          userId: req.user!.id,
-          name: parsed.data.name,
-          iconKey: parsed.data.iconKey,
-          color: parsed.data.color,
-        },
-        select: {
-          id: true,
-          name: true,
-          iconKey: true,
-          color: true,
-          createdAt: true,
-        },
+      const created = await prisma.$transaction(async (tx) => {
+        // Serialize concurrent custom log type creations per user to enforce plan limits atomically
+        await tx.$queryRaw<Array<{ id: string }>>`
+          SELECT id FROM "users" WHERE id = ${userId} FOR UPDATE
+        `
+
+        const existingCount = await tx.customLogType.count({
+          where: { userId },
+        })
+        assertCustomLogTypeLimit(existingCount, userPlan)
+
+        return tx.customLogType.create({
+          data: {
+            userId,
+            name: parsed.data.name,
+            iconKey: parsed.data.iconKey,
+            color: parsed.data.color,
+          },
+          select: {
+            id: true,
+            name: true,
+            iconKey: true,
+            color: true,
+            createdAt: true,
+          },
+        })
       })
 
       res.status(201).json({

@@ -22,7 +22,7 @@ const RANGE_OPTIONS: readonly VetSummaryRangeDays[] = [14, 30, 90, 365]
 function parseDaysParam(raw: string | null): VetSummaryRangeDays {
   const n = Number(raw)
   if (n === 14 || n === 30 || n === 90 || n === 365) return n
-  return 30
+  return 14
 }
 
 export function VetSummaryPage() {
@@ -49,8 +49,8 @@ export function VetSummaryPage() {
 
   const petObj = pets.find((p) => p.id === petId) ?? null
   const quota = summaryQuery.data?.quota
-  const maxFreeDays = quota?.freeMaxRangeDays ?? 30
-  const effectiveMaxDays = quota?.effectiveMaxRangeDays ?? 30
+  const maxFreeDays = quota?.freeMaxRangeDays ?? 14
+  const effectiveMaxDays = quota?.effectiveMaxRangeDays ?? 14
 
   const handleSelectRange = (days: VetSummaryRangeDays) => {
     if (days > effectiveMaxDays) {

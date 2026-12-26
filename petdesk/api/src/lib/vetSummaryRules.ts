@@ -5,7 +5,7 @@ import { isProPlan } from './petSharingRules.js'
 export const VET_SUMMARY_RANGE_OPTIONS = [14, 30, 90, 365] as const
 export type VetSummaryRangeDays = (typeof VET_SUMMARY_RANGE_OPTIONS)[number]
 
-export const FREE_VET_MAX_RANGE_DAYS = 30
+export const FREE_VET_MAX_RANGE_DAYS = 14
 export const PRO_VET_MAX_RANGE_DAYS = 365
 
 export const FREE_VET_ACTIVE_LINK_LIMIT = 1
@@ -32,7 +32,7 @@ export function parseVetSummaryRangeDays(raw: unknown): VetSummaryRangeDays {
   ) {
     return num
   }
-  return 30
+  return 14
 }
 
 export function getVetSummaryMaxRangeDays(plan: string | null | undefined): number {
@@ -55,7 +55,7 @@ export function assertVetSummaryRangeAllowed(
   if (rangeDays > maxDays) {
     throw new HttpError(
       403,
-      `Free plan includes up to ${FREE_VET_MAX_RANGE_DAYS}-day vet summaries. Upgrade to PetDesk Plus for 90-day and 1-year clinical history exports.`,
+      `Free plan includes up to ${FREE_VET_MAX_RANGE_DAYS}-day vet summaries. Upgrade to PetDesk Plus for 30-day, 90-day, and 1-year clinical history exports.`,
       'UPGRADE_REQUIRED',
     )
   }

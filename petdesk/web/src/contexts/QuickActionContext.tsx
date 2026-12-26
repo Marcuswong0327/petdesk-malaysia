@@ -1,7 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useState, type ReactNode } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
-import { api, type PetItem } from '../lib/api'
+import { api, type PetItem, type PetQuota } from '../lib/api'
 import {
   parseQuickActionFromSearch,
   stripQuickActionFromSearch,
@@ -24,6 +24,7 @@ interface QuickActionContextValue {
   closeSheet: () => void
   pets: PetItem[]
   petsLoading: boolean
+  petQuota: PetQuota
   selectedPetId: string | null
   selectedPet: PetItem | null
   setSelectedPetId: (petId: string | null) => void
@@ -42,7 +43,7 @@ function readStoredPetId(): string | null {
 const QuickActionContext = createContext<QuickActionContextValue | null>(null)
 
 export function QuickActionProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated, isLoading } = useAuth()
+  const { user, isAuthenticated, isLoading } = useAuth()
   const location = useLocation()
   const navigate = useNavigate()
   const [sheetOpen, setSheetOpen] = useState(false)
@@ -59,6 +60,17 @@ export function QuickActionProvider({ children }: { children: ReactNode }) {
   })
 
   const pets = petsQuery.data?.items ?? []
+  const ownedCount = pets.filter((p) => (p.accessRole ?? 'OWNER') === 'OWNER').length
+  const fallbackPlan = (user?.plan ?? 'FREE').toUpperCase()
+  const fallbackEffectiveLimit = fallbackPlan === 'PRO' || fallbackPlan === 'PLUS' ? 15 : 2
+  const petQuota: PetQuota = petsQuery.data?.quota ?? {
+    ownedCount,
+    freeLimit: 2,
+    plusLimit: 15,
+    effectiveLimit: fallbackEffectiveLimit,
+    plan: fallbackPlan,
+    canAddMore: ownedCount < fallbackEffectiveLimit,
+  }
 
   // Derive active pet cleanly during render (AGENTS.md Section 4 — no useEffect mirroring)
   const matchedPet =
@@ -110,6 +122,7 @@ export function QuickActionProvider({ children }: { children: ReactNode }) {
         closeSheet,
         pets,
         petsLoading: petsQuery.isLoading,
+        petQuota,
         selectedPetId,
         selectedPet: matchedPet,
         setSelectedPetId,

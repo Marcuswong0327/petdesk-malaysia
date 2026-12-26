@@ -844,13 +844,13 @@ export const ms: Record<TranslationKey, string> = {
   'vet.sheetTitle': 'Ringkasan Vet {{name}}',
   'vet.sheetSubtitle': 'Eksport PDF atau kongsi pautan awam',
   'vet.timeRangeHeading': 'Tempoh Rekod',
-  'vet.rangePlanBadge': '30h Percuma · 90h & 1T Plus',
+  'vet.rangePlanBadge': '14h Percuma · 30h+ Plus',
   'vet.rangeDays': '{{days}} hari lepas',
   'vet.range1Year': '1 Tahun lepas',
   'vet.includePhotos': 'Sertakan foto rekod penjagaan',
   'vet.plusRangeTitle': 'PetDesk Plus — Sejarah Klinikal Lanjutan',
   'vet.plusRangeBody':
-    'Pelan percuma termasuk ringkasan vet hingga {{days}} hari. Naik taraf ke PetDesk Plus untuk eksport 90 hari dan 1 tahun.',
+    'Pelan percuma termasuk ringkasan vet hingga {{days}} hari. Naik taraf ke PetDesk Plus untuk eksport 30 hari, 90 hari dan 1 tahun.',
   'vet.pdfCardTitle': 'Laporan PDF Sedia Untuk Vet',
   'vet.pdfCardBody':
     'Ringkasan kemas dan sedia dicetak bagi simptom, rekod penjagaan dan jadual vaksin/ubat — mudah difahami oleh doktor haiwan.',
@@ -900,4 +900,14 @@ export const ms: Record<TranslationKey, string> = {
   'vet.noLogsInRange': 'Tiada rekod penjagaan dicatatkan dalam tempoh ini.',
   'vet.symptomTag': 'Simptom',
   'vet.footerDisclaimer': 'Rekod penjagaan oleh pemilik untuk rujukan veterinar.',
+
+  // Multi-Pet & Custom Log Type Tiers
+  'pets.quotaBadge': '{{used}}/{{limit}} haiwan',
+  'pets.plusLimitTitle': 'PetDesk Plus — Pelbagai Haiwan Peliharaan',
+  'pets.plusLimitBody':
+    'Pelan percuma termasuk sehingga {{free}} profil haiwan. Naik taraf ke PetDesk Plus untuk mengurus sehingga {{plus}} haiwan.',
+  'quickAction.customTypeQuotaBadge': '{{used}}/{{limit}} kategori tersuai',
+  'quickAction.customTypePlusTitle': 'PetDesk Plus — Penyesuaian Penjagaan Lanjutan',
+  'quickAction.customTypePlusBody':
+    'Pelan percuma termasuk sehingga {{free}} kategori log tersuai. Naik taraf ke PetDesk Plus untuk mencipta sehingga {{plus}} kategori tersuai.',
 }
