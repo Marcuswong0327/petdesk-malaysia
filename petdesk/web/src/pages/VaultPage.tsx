@@ -9,6 +9,7 @@ import {
   FileHeart,
   Loader2,
   Lock,
+  Pencil,
   Plus,
   Receipt,
   ShieldCheck,
@@ -22,6 +23,8 @@ import {
   api,
   type ExpenseCategory,
   type HealthRecordType,
+  type PetExpenseItem,
+  type PetHealthRecordItem,
 } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -117,7 +120,9 @@ export function VaultPage() {
   const [monthKey, setMonthKey] = useState<string>(() => getCurrentMonthKey())
   const [expensePeriod, setExpensePeriod] = useState<'month' | 'year'>('month')
   const [addRecordOpen, setAddRecordOpen] = useState(false)
+  const [editingRecord, setEditingRecord] = useState<PetHealthRecordItem | null>(null)
   const [addExpenseOpen, setAddExpenseOpen] = useState(false)
+  const [editingExpense, setEditingExpense] = useState<PetExpenseItem | null>(null)
   const [addPetOpen, setAddPetOpen] = useState(false)
   const [plusNote, setPlusNote] = useState<'records' | 'expenses' | 'yearly' | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
@@ -186,6 +191,7 @@ export function VaultPage() {
         return
       }
       setPlusNote(null)
+      setEditingRecord(null)
       setAddRecordOpen(true)
     } else {
       if (expensesQuota && !expensesQuota.canAddMoreThisMonth) {
@@ -193,6 +199,7 @@ export function VaultPage() {
         return
       }
       setPlusNote(null)
+      setEditingExpense(null)
       setAddExpenseOpen(true)
     }
   }
@@ -527,15 +534,28 @@ export function VaultPage() {
                     </div>
 
                     {canDelete && (
-                      <button
-                        type="button"
-                        disabled={deleteRecordMutation.isPending}
-                        onClick={() => deleteRecordMutation.mutate(rec.id)}
-                        aria-label={t('vault.deleteRecordAria')}
-                        className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      <div className="flex shrink-0 items-center gap-0.5">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setEditingRecord(rec)
+                            setAddRecordOpen(true)
+                          }}
+                          aria-label={t('vault.editRecordAria')}
+                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-cream-soft)] hover:text-[var(--color-primary)] cursor-pointer"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          type="button"
+                          disabled={deleteRecordMutation.isPending}
+                          onClick={() => deleteRecordMutation.mutate(rec.id)}
+                          aria-label={t('vault.deleteRecordAria')}
+                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </div>
                     )}
                   </div>
                 )
@@ -732,20 +752,33 @@ export function VaultPage() {
                       )}
                     </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="flex shrink-0 items-center gap-1.5">
                       <span className="font-heading text-sm font-extrabold text-[var(--color-text)]">
                         {formatRm(exp.amountCents)}
                       </span>
                       {canDelete && (
-                        <button
-                          type="button"
-                          disabled={deleteExpenseMutation.isPending}
-                          onClick={() => deleteExpenseMutation.mutate(exp.id)}
-                          aria-label={t('vault.deleteExpenseAria')}
-                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setEditingExpense(exp)
+                              setAddExpenseOpen(true)
+                            }}
+                            aria-label={t('vault.editExpenseAria')}
+                            className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-cream-soft)] hover:text-[var(--color-primary)] cursor-pointer"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            type="button"
+                            disabled={deleteExpenseMutation.isPending}
+                            onClick={() => deleteExpenseMutation.mutate(exp.id)}
+                            aria-label={t('vault.deleteExpenseAria')}
+                            className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </>
                       )}
                     </div>
                   </div>
@@ -760,13 +793,21 @@ export function VaultPage() {
       <AddHealthRecordSheet
         open={addRecordOpen}
         pet={selectedPet}
-        onClose={() => setAddRecordOpen(false)}
+        record={editingRecord}
+        onClose={() => {
+          setAddRecordOpen(false)
+          setEditingRecord(null)
+        }}
       />
 
       <AddExpenseSheet
         open={addExpenseOpen}
         pet={selectedPet}
-        onClose={() => setAddExpenseOpen(false)}
+        expense={editingExpense}
+        onClose={() => {
+          setAddExpenseOpen(false)
+          setEditingExpense(null)
+        }}
       />
 
       <PetAvatarEditorSheet

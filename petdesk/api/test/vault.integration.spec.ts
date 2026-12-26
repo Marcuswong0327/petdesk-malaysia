@@ -85,6 +85,15 @@ describe('Health Records & Expense Vault Integration (Postgres 16)', () => {
       .expect(403)
     expect(rec6Blocked.body.code).toBe('UPGRADE_REQUIRED')
 
+    // Edit 1st record before deleting
+    const editedRec = await request(app)
+      .patch(`/api/vault/pets/${petId}/records/${firstRecordId}`)
+      .set(devAuthHeaders(OWNER))
+      .send({ title: 'Microchip Registration Updated', referenceNo: '900118009999999' })
+      .expect(200)
+    expect(editedRec.body.record.title).toBe('Microchip Registration Updated')
+    expect(editedRec.body.record.referenceNo).toBe('900118009999999')
+
     // Soft-delete 1st record frees up a slot
     await request(app)
       .delete(`/api/vault/pets/${petId}/records/${firstRecordId}`)
@@ -149,6 +158,14 @@ describe('Health Records & Expense Vault Integration (Postgres 16)', () => {
       .set(devAuthHeaders(OWNER))
       .expect(200)
     expect(yearExp.body.totalCents).toBe(31490)
+
+    // Edit 1st expense amount and verify updated value
+    const editedExp = await request(app)
+      .patch(`/api/vault/pets/${petId}/expenses/${exp1.body.expense.id}`)
+      .set(devAuthHeaders(OWNER))
+      .send({ title: 'Annual Vaccination + Deworm', amountCents: 21000 })
+      .expect(200)
+    expect(editedExp.body.expense.amountCents).toBe(21000)
 
     // Delete 1 expense and verify total updates
     await request(app)

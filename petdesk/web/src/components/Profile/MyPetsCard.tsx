@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FolderHeart, KeyRound, Lock, Palette, Pencil, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
+import { ChevronRight, FolderHeart, KeyRound, Lock, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -253,12 +253,21 @@ export function MyPetsCard() {
                 <div className="flex items-center gap-3">
                   <button
                     type="button"
-                    onClick={() => (isOwner ? openEditPet(pet) : setFamilyPet(pet))}
-                    className="motion-press flex min-w-0 flex-1 items-center gap-3 text-left cursor-pointer"
+                    onClick={() => (isOwner ? openCustomizePet(pet) : setFamilyPet(pet))}
+                    aria-label={isOwner ? t('pets.customizeAria', { name: pet.name }) : t('family.manageAria', { name: pet.name })}
+                    className="motion-press shrink-0 rounded-2xl cursor-pointer"
                   >
                     <PetAvatar pet={pet} size="lg" shape="squircle" fallback="emoji" ring={hasCustom} />
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => (isOwner ? openEditPet(pet) : setFamilyPet(pet))}
+                    aria-label={isOwner ? t('pets.editAria', { name: pet.name }) : t('family.manageAria', { name: pet.name })}
+                    className="motion-press group flex min-w-0 flex-1 items-center justify-between gap-2 text-left cursor-pointer"
+                  >
                     <div className="min-w-0">
-                      <p className="truncate font-heading text-sm font-extrabold text-[var(--color-text)]">
+                      <p className="truncate font-heading text-sm font-extrabold text-[var(--color-text)] group-hover:text-[var(--color-primary)]">
                         {pet.name}
                       </p>
                       <div className="mt-0.5 flex flex-wrap items-center gap-1.5">
@@ -281,7 +290,16 @@ export function MyPetsCard() {
                           {t('pets.born', { date: formatShortMonthYear(pet.birthdate, language) })}
                         </p>
                       )}
+                      {isOwner && (
+                        <p className="mt-0.5 text-[10px] font-medium text-[var(--color-text-muted)]/80">
+                          {t('pets.tapToEditHint')}
+                        </p>
+                      )}
                     </div>
+
+                    {isOwner && (
+                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--color-text-muted)] transition-transform group-hover:translate-x-0.5 group-hover:text-[var(--color-primary)]" />
+                    )}
                   </button>
                 </div>
 
@@ -323,30 +341,6 @@ export function MyPetsCard() {
                       </span>
                     )}
                   </button>
-
-                  {isOwner && (
-                    <>
-                      <button
-                        type="button"
-                        onClick={() => openEditPet(pet)}
-                        aria-label={t('pets.editAria', { name: pet.name })}
-                        className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-                      >
-                        <Pencil className="h-3.5 w-3.5 text-[var(--color-text-soft)]" />
-                        {t('common.edit')}
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => openCustomizePet(pet)}
-                        aria-label={t('pets.customizeAria', { name: pet.name })}
-                        className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
-                      >
-                        <Palette className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                        {hasCustom ? t('pets.style') : t('common.create')}
-                      </button>
-                    </>
-                  )}
                 </div>
               </div>
             )

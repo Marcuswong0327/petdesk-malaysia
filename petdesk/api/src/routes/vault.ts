@@ -42,6 +42,8 @@ const createHealthRecordSchema = z.object({
     .optional(),
 })
 
+const updateHealthRecordSchema = createHealthRecordSchema.partial()
+
 const createExpenseSchema = z.object({
   category: z.enum(EXPENSE_CATEGORIES),
   title: z.string().trim().min(1, 'Expense title is required').max(100),
@@ -57,6 +59,8 @@ const createExpenseSchema = z.object({
     .nullable()
     .optional(),
 })
+
+const updateExpenseSchema = createExpenseSchema.partial()
 
 const HEALTH_RECORD_SELECT = {
   id: true,
@@ -293,6 +297,85 @@ vaultRouter.post('/pets/:petId/records', requireAuth, async (req: AuthedRequest,
   }
 })
 
+vaultRouter.patch(
+  '/pets/:petId/records/:recordId',
+  requireAuth,
+  async (req: AuthedRequest, res, next) => {
+    try {
+      const parsed = updateHealthRecordSchema.safeParse(req.body)
+      if (!parsed.success) {
+        throw new HttpError(
+          400,
+          parsed.error.issues[0]?.message || 'Invalid health record update',
+          'VALIDATION_ERROR',
+        )
+      }
+
+      const userId = req.user!.id
+      const petId = String(req.params.petId)
+      const recordId = String(req.params.recordId)
+
+      const existing = await prisma.petHealthRecord.findFirst({
+        where: {
+          id: recordId,
+          petId,
+          deletedAt: null,
+          OR: [{ userId }, { pet: { userId } }],
+        },
+        select: { id: true },
+      })
+      if (!existing) {
+        throw new HttpError(404, 'Health record not found', 'NOT_FOUND')
+      }
+
+      const data: {
+        recordType?: string
+        title?: string
+        providerName?: string | null
+        referenceNo?: string | null
+        recordedAt?: Date
+        expiresAt?: Date | null
+        note?: string | null
+        attachmentObjectKey?: string | null
+        attachmentUrl?: string | null
+      } = {}
+
+      if (parsed.data.recordType !== undefined) data.recordType = parsed.data.recordType
+      if (parsed.data.title !== undefined) data.title = parsed.data.title
+      if (parsed.data.providerName !== undefined) {
+        data.providerName = parsed.data.providerName || null
+      }
+      if (parsed.data.referenceNo !== undefined) {
+        data.referenceNo = parsed.data.referenceNo || null
+      }
+      if (parsed.data.recordedAt !== undefined) {
+        data.recordedAt = parseCalendarDateInput(parsed.data.recordedAt, 'recordedAt')
+      }
+      if (parsed.data.expiresAt !== undefined) {
+        data.expiresAt =
+          parsed.data.expiresAt && parsed.data.expiresAt.length > 0
+            ? parseCalendarDateInput(parsed.data.expiresAt, 'expiresAt')
+            : null
+      }
+      if (parsed.data.note !== undefined) data.note = parsed.data.note || null
+      if (parsed.data.attachment !== undefined) {
+        data.attachmentObjectKey = parsed.data.attachment?.objectKey ?? null
+        data.attachmentUrl = parsed.data.attachment?.url ?? null
+      }
+
+      const updated = await prisma.petHealthRecord.update({
+        where: { id: existing.id },
+        data,
+        select: HEALTH_RECORD_SELECT,
+      })
+
+      res.json({ record: serializeRecord(updated) })
+    } catch (err) {
+      next(err)
+    }
+  },
+)
+
 vaultRouter.delete(
   '/pets/:petId/records/:recordId',
   requireAuth,
@@ -483,6 +566,109 @@ vaultRouter.post('/pets/:petId/expenses', requireAuth, async (req: AuthedRequest
     next(err)
   }
 })
+
+vaultRouter.patch(
+  '/pets/:petId/expenses/:expenseId',
+  requireAuth,
+  async (req: AuthedRequest, res, next) => {
+    try {
+      const parsed = updateExpenseSchema.safeParse(req.body)
+      if (!parsed.success) {
+        throw new HttpError(
+          400,
+          parsed.error.issues[0]?.message || 'Invalid expense update',
+          'VALIDATION_ERROR',
+        )
+      }
+
+      const userId = req.user!.id
+      const viewerPlan = req.user!.plan
+      const petId = String(req.params.petId)
+      const expenseId = String(req.params.expenseId)
+
+      const updated = await prisma.$transaction(async (tx) => {
+        const existing = await tx.petExpense.findFirst({
+          where: {
+            id: expenseId,
+            petId,
+            deletedAt: null,
+            OR: [{ userId }, { pet: { userId } }],
+          },
+          select: {
+            id: true,
+            petId: true,
+            spentAt: true,
+            pet: {
+              select: {
+                userId: true,
+                user: { select: { plan: true } },
+              },
+            },
+          },
+        })
+
+        if (!existing) {
+          throw new HttpError(404, 'Expense not found', 'NOT_FOUND')
+        }
+
+        let nextSpentAt: Date | undefined
+        if (parsed.data.spentAt !== undefined) {
+          nextSpentAt = parseCalendarDateInput(parsed.data.spentAt, 'spentAt')
+          const oldMonthKey = toUtcMonthKey(existing.spentAt)
+          const newMonthKey = toUtcMonthKey(nextSpentAt)
+
+          if (newMonthKey !== oldMonthKey) {
+            await tx.$queryRaw<Array<{ id: string }>>`
+              SELECT id FROM "pets" WHERE id = ${existing.petId} FOR UPDATE
+            `
+            const destBounds = getUtcMonthBounds(newMonthKey)
+            const destCount = await tx.petExpense.count({
+              where: {
+                petId: existing.petId,
+                deletedAt: null,
+                spentAt: { gte: destBounds.start, lt: destBounds.end },
+              },
+            })
+            const effectivePlan = resolveEffectivePlan(existing.pet.user.plan, viewerPlan)
+            assertMonthlyExpenseLimit(destCount, effectivePlan)
+          }
+        }
+
+        const data: {
+          category?: string
+          title?: string
+          amountCents?: number
+          spentAt?: Date
+          vendorName?: string | null
+          note?: string | null
+          receiptObjectKey?: string | null
+          receiptUrl?: string | null
+        } = {}
+
+        if (parsed.data.category !== undefined) data.category = parsed.data.category
+        if (parsed.data.title !== undefined) data.title = parsed.data.title
+        if (parsed.data.amountCents !== undefined) data.amountCents = parsed.data.amountCents
+        if (nextSpentAt !== undefined) data.spentAt = nextSpentAt
+        if (parsed.data.vendorName !== undefined) data.vendorName = parsed.data.vendorName || null
+        if (parsed.data.note !== undefined) data.note = parsed.data.note || null
+        if (parsed.data.receipt !== undefined) {
+          data.receiptObjectKey = parsed.data.receipt?.objectKey ?? null
+          data.receiptUrl = parsed.data.receipt?.url ?? null
+        }
+
+        return tx.petExpense.update({
+          where: { id: existing.id },
+          data,
+          select: EXPENSE_SELECT,
+        })
+      })
+
+      res.json({ expense: serializeExpense(updated) })
+    } catch (err) {
+      next(err)
+    }
+  },
+)
 
 vaultRouter.delete(
   '/pets/:petId/expenses/:expenseId',

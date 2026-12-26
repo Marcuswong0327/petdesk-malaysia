@@ -2,7 +2,13 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, uploadPhotoFile, type ExpenseCategory, type PetItem } from '../../lib/api'
+import {
+  api,
+  uploadPhotoFile,
+  type ExpenseCategory,
+  type PetExpenseItem,
+  type PetItem,
+} from '../../lib/api'
 import { toLocalDateInputValue } from '../../lib/galleryUtils'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
@@ -25,23 +31,38 @@ const EXPENSE_CATS: readonly ExpenseCategory[] = [
 export interface AddExpenseSheetProps {
   open: boolean
   pet: PetItem | null
+  expense?: PetExpenseItem | null
   onClose: () => void
 }
 
-function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => void }) {
+function AddExpenseSheetInner({
+  pet,
+  expense,
+  onClose,
+}: {
+  pet: PetItem
+  expense?: PetExpenseItem | null
+  onClose: () => void
+}) {
+  const isEditing = Boolean(expense)
   const queryClient = useQueryClient()
   const { t } = useLanguage()
   const { showToast } = useToast()
 
   const [closing, setClosing] = useState(false)
-  const [category, setCategory] = useState<ExpenseCategory>('VET')
-  const [amountInput, setAmountInput] = useState('')
-  const [title, setTitle] = useState('')
-  const [spentAt, setSpentAt] = useState(() => toLocalDateInputValue(new Date()))
-  const [vendorName, setVendorName] = useState('')
-  const [note, setNote] = useState('')
+  const [category, setCategory] = useState<ExpenseCategory>(expense?.category ?? 'VET')
+  const [amountInput, setAmountInput] = useState(() =>
+    expense ? (expense.amountCents / 100).toFixed(2) : '',
+  )
+  const [title, setTitle] = useState(expense?.title ?? '')
+  const [spentAt, setSpentAt] = useState(
+    () => expense?.spentAt ?? toLocalDateInputValue(new Date()),
+  )
+  const [vendorName, setVendorName] = useState(expense?.vendorName ?? '')
+  const [note, setNote] = useState(expense?.note ?? '')
   const [photoFile, setPhotoFile] = useState<File | null>(null)
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(expense?.receiptUrl ?? null)
+  const [photoRemoved, setPhotoRemoved] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useBodyScrollLock(true)
@@ -78,15 +99,17 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
       setErrorMsg(t('quickAction.photoSizeError'))
       return
     }
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
+    if (photoPreview && photoPreview.startsWith('blob:')) URL.revokeObjectURL(photoPreview)
     setPhotoFile(file)
     setPhotoPreview(URL.createObjectURL(file))
+    setPhotoRemoved(false)
   }
 
   const clearPhoto = () => {
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
+    if (photoPreview && photoPreview.startsWith('blob:')) URL.revokeObjectURL(photoPreview)
     setPhotoFile(null)
     setPhotoPreview(null)
+    setPhotoRemoved(true)
   }
 
   const saveMutation = useMutation({
@@ -101,10 +124,24 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
         throw new Error(t('vault.expenseTitleRequired'))
       }
 
-      let receipt: { objectKey: string; url: string } | null = null
+      let receipt: { objectKey: string; url: string } | null | undefined = undefined
       if (photoFile) {
         const uploaded = await uploadPhotoFile(photoFile, 'vault')
         receipt = { objectKey: uploaded.objectKey, url: uploaded.url }
+      } else if (photoRemoved) {
+        receipt = null
+      }
+
+      if (expense) {
+        return api.updatePetExpense(pet.id, expense.id, {
+          category,
+          title: cleanTitle,
+          amountCents,
+          spentAt,
+          vendorName: vendorName.trim() || null,
+          note: note.trim() || null,
+          ...(receipt !== undefined ? { receipt } : {}),
+        })
       }
 
       return api.createPetExpense(pet.id, {
@@ -114,12 +151,15 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
         spentAt,
         vendorName: vendorName.trim() || null,
         note: note.trim() || null,
-        receipt,
+        receipt: receipt ?? null,
       })
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['vault-expenses', pet.id] })
-      showToast({ message: t('vault.expenseSaved'), tone: 'success' })
+      showToast({
+        message: isEditing ? t('vault.expenseUpdated') : t('vault.expenseSaved'),
+        tone: 'success',
+      })
       requestClose()
     },
     onError: (err) => {
@@ -138,7 +178,7 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
       ref={backdropRef}
       role="dialog"
       aria-modal="true"
-      aria-label={t('vault.addExpenseTitle')}
+      aria-label={isEditing ? t('vault.editExpenseTitle') : t('vault.addExpenseTitle')}
       onClick={(e) => {
         if (e.target === e.currentTarget) requestClose()
       }}
@@ -164,7 +204,7 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                {t('vault.addExpenseTitle')}
+                {isEditing ? t('vault.editExpenseTitle') : t('vault.addExpenseTitle')}
               </h2>
               <p className="text-xs text-[var(--color-text-muted)]">{pet.name}</p>
             </div>
@@ -343,7 +383,7 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
             className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-2.5 text-sm font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
           >
             {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('vault.saveExpense')}
+            {isEditing ? t('vault.updateExpense') : t('vault.saveExpense')}
           </button>
         </div>
       </div>
@@ -352,7 +392,14 @@ function AddExpenseSheetInner({ pet, onClose }: { pet: PetItem; onClose: () => v
   )
 }
 
-export function AddExpenseSheet({ open, pet, onClose }: AddExpenseSheetProps) {
+export function AddExpenseSheet({ open, pet, expense, onClose }: AddExpenseSheetProps) {
   if (!open || !pet) return null
-  return <AddExpenseSheetInner key={pet.id} pet={pet} onClose={onClose} />
+  return (
+    <AddExpenseSheetInner
+      key={`${pet.id}-${expense?.id ?? 'new'}`}
+      pet={pet}
+      expense={expense}
+      onClose={onClose}
+    />
+  )
 }

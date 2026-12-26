@@ -1222,6 +1222,27 @@ export const api = {
         body: JSON.stringify(payload),
       },
     ),
+  updatePetHealthRecord: (
+    petId: string,
+    recordId: string,
+    payload: {
+      recordType?: HealthRecordType
+      title?: string
+      providerName?: string | null
+      referenceNo?: string | null
+      recordedAt?: string
+      expiresAt?: string | null
+      note?: string | null
+      attachment?: { objectKey: string; url: string } | null
+    },
+  ) =>
+    requestJson<{ record: PetHealthRecordItem }>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/records/${encodeURIComponent(recordId)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      },
+    ),
   deletePetHealthRecord: (petId: string, recordId: string) =>
     requestJson<{ ok: boolean }>(
       `/api/vault/pets/${encodeURIComponent(petId)}/records/${encodeURIComponent(recordId)}`,
@@ -1256,6 +1277,26 @@ export const api = {
       `/api/vault/pets/${encodeURIComponent(petId)}/expenses`,
       {
         method: 'POST',
+        body: JSON.stringify(payload),
+      },
+    ),
+  updatePetExpense: (
+    petId: string,
+    expenseId: string,
+    payload: {
+      category?: ExpenseCategory
+      title?: string
+      amountCents?: number
+      spentAt?: string
+      vendorName?: string | null
+      note?: string | null
+      receipt?: { objectKey: string; url: string } | null
+    },
+  ) =>
+    requestJson<{ expense: PetExpenseItem }>(
+      `/api/vault/pets/${encodeURIComponent(petId)}/expenses/${encodeURIComponent(expenseId)}`,
+      {
+        method: 'PATCH',
         body: JSON.stringify(payload),
       },
     ),

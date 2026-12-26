@@ -2,7 +2,13 @@ import { useEffect, useState, type ChangeEvent, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import { ImagePlus, Loader2, Trash2, X } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, uploadPhotoFile, type HealthRecordType, type PetItem } from '../../lib/api'
+import {
+  api,
+  uploadPhotoFile,
+  type HealthRecordType,
+  type PetHealthRecordItem,
+  type PetItem,
+} from '../../lib/api'
 import { toLocalDateInputValue } from '../../lib/galleryUtils'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
@@ -24,30 +30,37 @@ const RECORD_TYPES: readonly HealthRecordType[] = [
 export interface AddHealthRecordSheetProps {
   open: boolean
   pet: PetItem | null
+  record?: PetHealthRecordItem | null
   onClose: () => void
 }
 
 function AddHealthRecordSheetInner({
   pet,
+  record,
   onClose,
 }: {
   pet: PetItem
+  record?: PetHealthRecordItem | null
   onClose: () => void
 }) {
+  const isEditing = Boolean(record)
   const queryClient = useQueryClient()
   const { t } = useLanguage()
   const { showToast } = useToast()
 
   const [closing, setClosing] = useState(false)
-  const [recordType, setRecordType] = useState<HealthRecordType>('VACCINE')
-  const [title, setTitle] = useState('')
-  const [providerName, setProviderName] = useState('')
-  const [referenceNo, setReferenceNo] = useState('')
-  const [recordedAt, setRecordedAt] = useState(() => toLocalDateInputValue(new Date()))
-  const [expiresAt, setExpiresAt] = useState('')
-  const [note, setNote] = useState('')
+  const [recordType, setRecordType] = useState<HealthRecordType>(record?.recordType ?? 'VACCINE')
+  const [title, setTitle] = useState(record?.title ?? '')
+  const [providerName, setProviderName] = useState(record?.providerName ?? '')
+  const [referenceNo, setReferenceNo] = useState(record?.referenceNo ?? '')
+  const [recordedAt, setRecordedAt] = useState(
+    () => record?.recordedAt ?? toLocalDateInputValue(new Date()),
+  )
+  const [expiresAt, setExpiresAt] = useState(record?.expiresAt ?? '')
+  const [note, setNote] = useState(record?.note ?? '')
   const [photoFile, setPhotoFile] = useState<File | null>(null)
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null)
+  const [photoPreview, setPhotoPreview] = useState<string | null>(record?.attachmentUrl ?? null)
+  const [photoRemoved, setPhotoRemoved] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
 
   useBodyScrollLock(true)
@@ -84,15 +97,17 @@ function AddHealthRecordSheetInner({
       setErrorMsg(t('quickAction.photoSizeError'))
       return
     }
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
+    if (photoPreview && photoPreview.startsWith('blob:')) URL.revokeObjectURL(photoPreview)
     setPhotoFile(file)
     setPhotoPreview(URL.createObjectURL(file))
+    setPhotoRemoved(false)
   }
 
   const clearPhoto = () => {
-    if (photoPreview) URL.revokeObjectURL(photoPreview)
+    if (photoPreview && photoPreview.startsWith('blob:')) URL.revokeObjectURL(photoPreview)
     setPhotoFile(null)
     setPhotoPreview(null)
+    setPhotoRemoved(true)
   }
 
   const saveMutation = useMutation({
@@ -101,11 +116,27 @@ function AddHealthRecordSheetInner({
       if (!cleanTitle) {
         throw new Error(t('vault.recordTitleRequired'))
       }
-      let attachment: { objectKey: string; url: string } | null = null
+      let attachment: { objectKey: string; url: string } | null | undefined = undefined
       if (photoFile) {
         const uploaded = await uploadPhotoFile(photoFile, 'vault')
         attachment = { objectKey: uploaded.objectKey, url: uploaded.url }
+      } else if (photoRemoved) {
+        attachment = null
       }
+
+      if (record) {
+        return api.updatePetHealthRecord(pet.id, record.id, {
+          recordType,
+          title: cleanTitle,
+          providerName: providerName.trim() || null,
+          referenceNo: referenceNo.trim() || null,
+          recordedAt,
+          expiresAt: expiresAt.trim() || null,
+          note: note.trim() || null,
+          ...(attachment !== undefined ? { attachment } : {}),
+        })
+      }
+
       return api.createPetHealthRecord(pet.id, {
         recordType,
         title: cleanTitle,
@@ -114,12 +145,15 @@ function AddHealthRecordSheetInner({
         recordedAt,
         expiresAt: expiresAt.trim() || null,
         note: note.trim() || null,
-        attachment,
+        attachment: attachment ?? null,
       })
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['vault-records', pet.id] })
-      showToast({ message: t('vault.recordSaved'), tone: 'success' })
+      showToast({
+        message: isEditing ? t('vault.recordUpdated') : t('vault.recordSaved'),
+        tone: 'success',
+      })
       requestClose()
     },
     onError: (err) => {
@@ -138,7 +172,7 @@ function AddHealthRecordSheetInner({
       ref={backdropRef}
       role="dialog"
       aria-modal="true"
-      aria-label={t('vault.addRecordTitle')}
+      aria-label={isEditing ? t('vault.editRecordTitle') : t('vault.addRecordTitle')}
       onClick={(e) => {
         if (e.target === e.currentTarget) requestClose()
       }}
@@ -164,7 +198,7 @@ function AddHealthRecordSheetInner({
           <div className="flex items-center justify-between gap-2">
             <div>
               <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                {t('vault.addRecordTitle')}
+                {isEditing ? t('vault.editRecordTitle') : t('vault.addRecordTitle')}
               </h2>
               <p className="text-xs text-[var(--color-text-muted)]">{pet.name}</p>
             </div>
@@ -348,7 +382,7 @@ function AddHealthRecordSheetInner({
             className="motion-press petdesk-pill flex w-full items-center justify-center gap-2 bg-[var(--color-primary)] py-2.5 text-sm font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] disabled:opacity-60 cursor-pointer"
           >
             {saveMutation.isPending && <Loader2 className="h-4 w-4 animate-spin" />}
-            {t('vault.saveRecord')}
+            {isEditing ? t('vault.updateRecord') : t('vault.saveRecord')}
           </button>
         </div>
       </div>
@@ -357,7 +391,14 @@ function AddHealthRecordSheetInner({
   )
 }
 
-export function AddHealthRecordSheet({ open, pet, onClose }: AddHealthRecordSheetProps) {
+export function AddHealthRecordSheet({ open, pet, record, onClose }: AddHealthRecordSheetProps) {
   if (!open || !pet) return null
-  return <AddHealthRecordSheetInner key={pet.id} pet={pet} onClose={onClose} />
+  return (
+    <AddHealthRecordSheetInner
+      key={`${pet.id}-${record?.id ?? 'new'}`}
+      pet={pet}
+      record={record}
+      onClose={onClose}
+    />
+  )
 }
