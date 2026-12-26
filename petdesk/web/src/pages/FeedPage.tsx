@@ -30,6 +30,17 @@ export function FeedPage() {
   const [searchInput, setSearchInput] = useState('')
   const [submittedQuery, setSubmittedQuery] = useState('')
   const [composeOpen, setComposeOpen] = useState(false)
+  const composeFromUrl = searchParams.get('compose') === '1'
+  const isComposeOpen = composeOpen || composeFromUrl
+
+  const handleCloseCompose = () => {
+    setComposeOpen(false)
+    if (composeFromUrl) {
+      const next = new URLSearchParams(searchParams)
+      next.delete('compose')
+      setSearchParams(next, { replace: true })
+    }
+  }
 
   const setTab = (nextTab: 'all' | 'following') => {
     if (nextTab === 'following') {
@@ -258,7 +269,7 @@ export function FeedPage() {
         </div>
       )}
 
-      <CreatePostModal open={composeOpen} onClose={() => setComposeOpen(false)} />
+      <CreatePostModal open={isComposeOpen} onClose={handleCloseCompose} />
     </AppShell>
   )
 }

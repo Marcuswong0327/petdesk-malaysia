@@ -57,7 +57,7 @@ function getStarterActionLink(
     case 'CREATE_PET':
       return { to: '/calendar', labelKey: 'rewards.actionAddPet' }
     case 'FIRST_PHOTO_POST':
-      return { to: '/feed', labelKey: 'rewards.actionSharePhoto' }
+      return { to: '/feed?compose=1', labelKey: 'rewards.actionSharePhoto' }
     case 'FIRST_LIKE':
       return { to: '/feed', labelKey: 'rewards.actionBrowseFeed' }
   }
