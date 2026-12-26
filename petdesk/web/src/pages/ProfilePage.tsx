@@ -33,7 +33,6 @@ import { NotificationSettingsCard } from '../components/Notifications/Notificati
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
 import { LanguageSettingsCard } from '../components/Profile/LanguageSettingsCard'
 import { MyPetsCard } from '../components/Profile/MyPetsCard'
-import { ReferralSettingsCard } from '../components/Profile/ReferralSettingsCard'
 import { RewardsEntryCard } from '../components/Profile/RewardsEntryCard'
 
 export function ProfilePage() {
@@ -188,42 +187,34 @@ export function ProfilePage() {
             </div>
           </div>
 
-          <div className="mt-5 grid grid-cols-4 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
-            <div>
-              <p className="font-heading text-base font-bold text-[var(--color-primary)]">
-                {user.postsCount}
-              </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
-                {t('profile.stats.posts')}
-              </p>
-            </div>
-            <div>
-              <p className="font-heading text-base font-bold text-[var(--color-accent-dark)]">
-                {user.savedCount ?? 0}
-              </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
-                {t('profile.stats.saved')}
-              </p>
-            </div>
-            <div>
-              <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
-                {user.followersCount}
-              </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
-                {t('profile.stats.followers')}
-              </p>
-            </div>
+          <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
             <Link
               to="/feed?tab=following"
-              className="rounded-xl py-0.5 transition hover:bg-white/75"
+              className="motion-press rounded-xl py-0.5 transition hover:bg-[var(--color-surface)]"
             >
               <p className="font-heading text-base font-bold text-[var(--color-text)]">
                 {user.followingCount}
               </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+              <p className="text-[11px] font-semibold leading-tight text-[var(--color-text-soft)]">
                 {t('profile.stats.following')}
               </p>
             </Link>
+            <div className="py-0.5">
+              <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
+                {user.followersCount}
+              </p>
+              <p className="text-[11px] font-semibold leading-tight text-[var(--color-text-soft)]">
+                {t('profile.stats.followers')}
+              </p>
+            </div>
+            <div className="py-0.5">
+              <p className="font-heading text-base font-bold text-[var(--color-primary)]">
+                {user.likesAndCollectionsCount ?? 0}
+              </p>
+              <p className="text-[11px] font-semibold leading-tight text-[var(--color-text-soft)]">
+                {t('profile.stats.likesAndCollections')}
+              </p>
+            </div>
           </div>
 
           {editing && (
@@ -280,18 +271,6 @@ export function ProfilePage() {
 
       {/* Rewards Hub, Streak & Gift Shop Entry Card */}
       {user && <RewardsEntryCard user={user} />}
-
-      {/* Referral Code & Invite Link */}
-      {user && <ReferralSettingsCard />}
-
-      {/* Appearance (Light / Dark / System) */}
-      {user && <AppearanceSettingsCard />}
-
-      {/* Language (English / 中文 / Bahasa Melayu) */}
-      {user && <LanguageSettingsCard />}
-
-      {/* Notification Preferences & Home Screen Setup */}
-      {user && <NotificationSettingsCard />}
 
       {/* Compact App Feedback Entry */}
       {user && (
@@ -377,6 +356,15 @@ export function ProfilePage() {
           ))}
         </div>
       )}
+
+      {/* Appearance (Light / Dark / System) */}
+      {user && <AppearanceSettingsCard />}
+
+      {/* Language (English / 中文 / Bahasa Melayu) */}
+      {user && <LanguageSettingsCard />}
+
+      {/* Notification Preferences & Home Screen Setup */}
+      {user && <NotificationSettingsCard />}
     </AppShell>
   )
 }

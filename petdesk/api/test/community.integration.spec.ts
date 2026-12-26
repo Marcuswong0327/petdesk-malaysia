@@ -149,6 +149,7 @@ describe('Community API Integration (Postgres 16)', () => {
     expect(publicProfile.body.user.id).toBe(userAId)
     expect(publicProfile.body.user.isFollowing).toBe(true)
     expect(publicProfile.body.user.isMe).toBe(false)
+    expect(publicProfile.body.user.likesAndCollectionsCount).toBe(2)
     expect(publicProfile.body.user.email).toBeUndefined()
     expect(publicProfile.body.user.firebaseUid).toBeUndefined()
 
@@ -221,6 +222,7 @@ describe('Community API Integration (Postgres 16)', () => {
       .set(devAuthHeaders(USER_A))
       .expect(200)
     expect(meA.body.user.postsCount).toBe(1)
+    expect(meA.body.user.likesAndCollectionsCount).toBe(2)
   })
 
   it('seeds new user locale/theme on first sync, preserves them on subsequent device syncs, and persists PATCH /users/me updates', async () => {

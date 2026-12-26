@@ -89,10 +89,9 @@ export const en = {
   // Profile & Settings
   'profile.edit': 'Edit',
   'profile.signOut': 'Sign Out',
-  'profile.stats.posts': 'Posts',
-  'profile.stats.saved': 'Saved',
-  'profile.stats.followers': 'Followers',
   'profile.stats.following': 'Following',
+  'profile.stats.followers': 'Followers',
+  'profile.stats.likesAndCollections': 'Likes & Collections',
   'profile.displayName': 'Display Name',
   'profile.bio': 'Bio',
   'profile.bioPlaceholder': 'Tell fellow pet parents about your furry companions...',
@@ -708,9 +707,9 @@ export const en = {
   'rewardsGuide.step3Title': '3. Refer Pet Parent Friends (Fastest!)',
   'rewardsGuide.step3Badge': '+1,450 pts at 10 friends',
   'rewardsGuide.step3Steps':
-    'Go to Profile > Generate Referral Code > Copy Code & Link > Share link to friends > Friends finish all 5 Starter Kit steps.',
+    'Go to Rewards > Referrals > Generate Referral Code > Copy Code & Link > Share link to friends > Friends finish all 5 Starter Kit steps.',
   'rewardsGuide.step3Tip':
-    'Make sure your friend inputs your referral code under Profile so it counts!',
+    'Make sure your friend inputs your referral code under Rewards > Referrals so it counts!',
   'rewardsGuide.step3Summary':
     'Every qualified friend earns +{{friendPoints}} pts and earns you +100 pts, plus milestone bonuses at 3 (+50), 5 (+100), and 10 (+300) friends!',
   'rewardsGuide.ctaDone': "Got it — Let's Earn Points!",
@@ -746,7 +745,7 @@ export const en = {
   'loading.tip5': 'Tap the star on any community post to bookmark helpful care tips and vet recs.',
   'loading.tip6': 'Log daily pet habits and complete reminders to earn Paw Points for real rewards.',
   'loading.tip7': 'Pull down on the community feed anytime to refresh the latest pet updates.',
-  'loading.tip8': 'Invite fellow pet parents from Profile to earn bonus Paw Points together.',
+  'loading.tip8': 'Invite fellow pet parents from Rewards to earn bonus Paw Points together.',
 
   // App Feedback
   'feedback.title': 'Feedback',

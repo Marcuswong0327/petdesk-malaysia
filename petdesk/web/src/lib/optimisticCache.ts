@@ -227,6 +227,34 @@ export function patchAuthorFollowAcrossCaches(
   }
 }
 
+export function patchAuthorLikesAndCollectionsAcrossCaches(
+  queryClient: QueryClient,
+  authorId: string,
+  delta: number,
+): void {
+  if (delta === 0) return
+
+  queryClient.setQueryData<{ user: PublicUserProfile }>(['user-profile', authorId], (old) => {
+    if (!old) return old
+    return {
+      ...old,
+      user: {
+        ...old.user,
+        likesAndCollectionsCount: Math.max(0, (old.user.likesAndCollectionsCount ?? 0) + delta),
+      },
+    }
+  })
+
+  patchAuthMe(queryClient, (me) =>
+    me.id === authorId
+      ? {
+          ...me,
+          likesAndCollectionsCount: Math.max(0, (me.likesAndCollectionsCount ?? 0) + delta),
+        }
+      : me,
+  )
+}
+
 export function patchCommentAcrossCaches(
   queryClient: QueryClient,
   postId: string,

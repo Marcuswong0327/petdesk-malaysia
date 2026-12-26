@@ -17,6 +17,7 @@ const {
   mockPrisma: {
     user: { findUnique: vi.fn() },
     postStar: { count: vi.fn() },
+    post: { aggregate: vi.fn() },
   },
 }))
 
@@ -102,6 +103,7 @@ describe('POST /api/auth/sync pending referral attribution', () => {
     mockRecordUserClientStatus.mockResolvedValue({})
     mockSyncUserStarterAndReferralRewards.mockResolvedValue({ starterPointsAwarded: 0 })
     mockPrisma.postStar.count.mockResolvedValue(0)
+    mockPrisma.post.aggregate.mockResolvedValue({ _sum: { likeCount: 2, starCount: 1 } })
   })
 
   it('does NOT auto-apply pendingReferralCode when an existing account logs in again (isNewUser=false)', async () => {
@@ -117,6 +119,7 @@ describe('POST /api/auth/sync pending referral attribution', () => {
     expect(mockTryAutoApplyPendingReferral).not.toHaveBeenCalled()
     expect(body.isNewUser).toBe(false)
     expect(body.referralApplied).toBe(false)
+    expect((body.user as { likesAndCollectionsCount: number }).likesAndCollectionsCount).toBe(3)
   })
 
   it('auto-applies pendingReferralCode when a brand-new account signs in for the first time (isNewUser=true)', async () => {

@@ -113,28 +113,28 @@ export function UserProfilePage() {
             </div>
 
             <div className="mt-5 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
-              <div>
-                <p className="font-heading text-base font-bold text-[var(--color-primary)]">
-                  {profile.postsCount}
-                </p>
-                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
-                  {t('profile.stats.posts')}
-                </p>
-              </div>
-              <div>
-                <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
-                  {profile.followersCount}
-                </p>
-                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
-                  {t('profile.stats.followers')}
-                </p>
-              </div>
-              <div>
+              <div className="py-0.5">
                 <p className="font-heading text-base font-bold text-[var(--color-text)]">
                   {profile.followingCount}
                 </p>
-                <p className="text-[11px] font-semibold text-[var(--color-text-soft)]">
+                <p className="text-[11px] font-semibold leading-tight text-[var(--color-text-soft)]">
                   {t('profile.stats.following')}
+                </p>
+              </div>
+              <div className="py-0.5">
+                <p className="font-heading text-base font-bold text-[var(--color-secondary-hover)]">
+                  {profile.followersCount}
+                </p>
+                <p className="text-[11px] font-semibold leading-tight text-[var(--color-text-soft)]">
+                  {t('profile.stats.followers')}
+                </p>
+              </div>
+              <div className="py-0.5">
+                <p className="font-heading text-base font-bold text-[var(--color-primary)]">
+                  {profile.likesAndCollectionsCount ?? 0}
+                </p>
+                <p className="text-[11px] font-semibold leading-tight text-[var(--color-text-soft)]">
+                  {t('profile.stats.likesAndCollections')}
                 </p>
               </div>
             </div>

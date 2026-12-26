@@ -47,17 +47,28 @@ const PUBLIC_PROFILE_SELECT = {
   createdAt: true,
 } as const
 
+async function getUserLikesAndCollectionsCount(userId: string): Promise<number> {
+  const agg = await prisma.post.aggregate({
+    where: { authorId: userId, deletedAt: null },
+    _sum: { likeCount: true, starCount: true },
+  })
+  return (agg._sum.likeCount ?? 0) + (agg._sum.starCount ?? 0)
+}
+
 export const usersRouter = Router()
 
 usersRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
   try {
     const userId = req.user!.id
-    const [user, savedCount] = await Promise.all([
+    const [user, savedCount, likesAndCollectionsCount] = await Promise.all([
       prisma.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
       prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
+      getUserLikesAndCollectionsCount(userId),
     ])
     if (!user) throw new HttpError(404, 'User not found', 'NOT_FOUND')
-    res.json({ user: { ...user, isAdmin: req.user!.isAdmin, savedCount } })
+    res.json({
+      user: { ...user, isAdmin: req.user!.isAdmin, savedCount, likesAndCollectionsCount },
+    })
   } catch (err) {
     next(err)
   }
@@ -71,7 +82,7 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     }
 
     const userId = req.user!.id
-    const [updated, savedCount] = await Promise.all([
+    const [updated, savedCount, likesAndCollectionsCount] = await Promise.all([
       prisma.user.update({
         where: { id: userId },
         data: {
@@ -84,9 +95,12 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
         select: USER_SELECT,
       }),
       prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
+      getUserLikesAndCollectionsCount(userId),
     ])
 
-    res.json({ user: { ...updated, isAdmin: req.user!.isAdmin, savedCount } })
+    res.json({
+      user: { ...updated, isAdmin: req.user!.isAdmin, savedCount, likesAndCollectionsCount },
+    })
   } catch (err) {
     next(err)
   }
@@ -213,7 +227,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
     const targetUserId = String(req.params.userId)
     const viewerId = req.user!.id
 
-    const [profile, followRow] = await Promise.all([
+    const [profile, followRow, likesAndCollectionsCount] = await Promise.all([
       prisma.user.findUnique({
         where: { id: targetUserId },
         select: PUBLIC_PROFILE_SELECT,
@@ -229,6 +243,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
             select: { followingId: true },
           })
         : Promise.resolve(null),
+      getUserLikesAndCollectionsCount(targetUserId),
     ])
 
     if (!profile) {
@@ -238,6 +253,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
     res.json({
       user: {
         ...profile,
+        likesAndCollectionsCount,
         createdAt: profile.createdAt.toISOString(),
         isMe: targetUserId === viewerId,
         isFollowing: Boolean(followRow),

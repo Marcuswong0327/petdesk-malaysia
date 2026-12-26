@@ -90,10 +90,9 @@ export const zh: Record<TranslationKey, string> = {
   // Profile & Settings
   'profile.edit': '编辑',
   'profile.signOut': '退出登录',
-  'profile.stats.posts': '动态',
-  'profile.stats.saved': '收藏',
-  'profile.stats.followers': '粉丝',
   'profile.stats.following': '关注',
+  'profile.stats.followers': '粉丝',
+  'profile.stats.likesAndCollections': '获赞与收藏',
   'profile.displayName': '昵称',
   'profile.bio': '个人简介',
   'profile.bioPlaceholder': '向其他宠物家长介绍一下你的毛孩子吧...',
@@ -682,8 +681,8 @@ export const zh: Record<TranslationKey, string> = {
   'rewardsGuide.step2Item2': '添加或完成 1 条护理提醒（+5 积分）',
   'rewardsGuide.step3Title': '3. 邀请宠物家长好友（最快！）',
   'rewardsGuide.step3Badge': '满 10 人可得 +1,450 积分',
-  'rewardsGuide.step3Steps': '前往“我的” > 生成邀请码 > 复制邀请码和链接 > 分享给好友 > 好友完成全部 5 步新手任务。',
-  'rewardsGuide.step3Tip': '请务必让好友在个人主页输入你的邀请码，才会计入有效邀请！',
+  'rewardsGuide.step3Steps': '前往“奖励” > 邀请 > 生成邀请码 > 复制邀请码和链接 > 分享给好友 > 好友完成全部 5 步新手任务。',
+  'rewardsGuide.step3Tip': '请务必让好友在“奖励 > 邀请”中输入你的邀请码，才会计入有效邀请！',
   'rewardsGuide.step3Summary':
     '每位有效好友可赚 +{{friendPoints}} 积分，你可赚 +100 积分，满 3 人 (+50)、5 人 (+100)、10 人 (+300) 还有额外里程碑大奖！',
   'rewardsGuide.ctaDone': '明白了，马上去赚积分！',
@@ -719,7 +718,7 @@ export const zh: Record<TranslationKey, string> = {
   'loading.tip5': '点击社区帖子的星星图标，随时收藏实用养宠经验与兽医推荐。',
   'loading.tip6': '坚持记录日常护理和完成提醒，轻松赚取积分兑换真实宠物好礼。',
   'loading.tip7': '在社区首页向下拉动，随时刷新最新的宠物家长动态。',
-  'loading.tip8': '从“我的”分享专属邀请码给宠友，双方都能赢取额外积分奖励。',
+  'loading.tip8': '在“奖励”中分享专属邀请码给宠友，双方都能赢取额外积分奖励。',
 
   // App Feedback
   'feedback.title': '反馈',

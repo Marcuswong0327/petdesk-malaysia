@@ -49,18 +49,25 @@ authRouter.post('/sync', async (req, res, next) => {
 
     const syncResult = await syncUserStarterAndReferralRewards(user.id)
 
-    const [freshUser, savedCount] = await Promise.all([
+    const [freshUser, savedCount, postEngagement] = await Promise.all([
       referralApplied || syncResult.starterPointsAwarded > 0
         ? prisma.user.findUnique({ where: { id: user.id }, select: USER_SELECT })
         : Promise.resolve(null),
       prisma.postStar.count({
         where: { userId: user.id, post: { deletedAt: null } },
       }),
+      prisma.post.aggregate({
+        where: { authorId: user.id, deletedAt: null },
+        _sum: { likeCount: true, starCount: true },
+      }),
     ])
+
+    const likesAndCollectionsCount =
+      (postEngagement._sum.likeCount ?? 0) + (postEngagement._sum.starCount ?? 0)
 
     const finalUser = freshUser ? { ...freshUser, isAdmin: user.isAdmin } : user
     res.json({
-      user: { ...finalUser, savedCount },
+      user: { ...finalUser, savedCount, likesAndCollectionsCount },
       isNewUser,
       referralApplied,
       starterPointsAwarded: syncResult.starterPointsAwarded,

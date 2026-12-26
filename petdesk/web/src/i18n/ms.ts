@@ -91,10 +91,9 @@ export const ms: Record<TranslationKey, string> = {
   // Profile & Settings
   'profile.edit': 'Sunting',
   'profile.signOut': 'Log Keluar',
-  'profile.stats.posts': 'Kiriman',
-  'profile.stats.saved': 'Disimpan',
-  'profile.stats.followers': 'Pengikut',
   'profile.stats.following': 'Mengikuti',
+  'profile.stats.followers': 'Pengikut',
+  'profile.stats.likesAndCollections': 'Suka & Koleksi',
   'profile.displayName': 'Nama Paparan',
   'profile.bio': 'Bio',
   'profile.bioPlaceholder': 'Ceritakan kepada pemilik haiwan lain tentang haiwan kesayangan anda...',
@@ -713,9 +712,9 @@ export const ms: Record<TranslationKey, string> = {
   'rewardsGuide.step3Title': '3. Rujuk Rakan Pemilik Haiwan (Terpantas!)',
   'rewardsGuide.step3Badge': '+1,450 mata pada 10 rakan',
   'rewardsGuide.step3Steps':
-    'Pergi ke Profil > Jana Kod Rujukan > Salin Kod & Pautan > Kongsi pautan kepada rakan > Rakan selesaikan semua 5 langkah Kit Permulaan.',
+    'Pergi ke Ganjaran > Rujukan > Jana Kod Rujukan > Salin Kod & Pautan > Kongsi pautan kepada rakan > Rakan selesaikan semua 5 langkah Kit Permulaan.',
   'rewardsGuide.step3Tip':
-    'Pastikan rakan anda memasukkan kod rujukan anda di Profil supaya ia dikira!',
+    'Pastikan rakan anda memasukkan kod rujukan anda di Ganjaran > Rujukan supaya ia dikira!',
   'rewardsGuide.step3Summary':
     'Setiap rakan layak menerima +{{friendPoints}} mata dan anda menerima +100 mata, serta bonus pencapaian pada 3 (+50), 5 (+100), dan 10 (+300) rakan!',
   'rewardsGuide.ctaDone': 'Faham — Jom Kumpul Mata!',
@@ -751,7 +750,7 @@ export const ms: Record<TranslationKey, string> = {
   'loading.tip5': 'Ketik bintang pada kiriman komuniti untuk simpan tip penjagaan dan cadangan vet.',
   'loading.tip6': 'Rekod tabiat harian dan selesaikan peringatan untuk kumpul Mata bagi ganjaran sebenar.',
   'loading.tip7': 'Tarik ke bawah di suapan komuniti bila-bila masa untuk muat semula kiriman terkini.',
-  'loading.tip8': 'Ajak rakan pemilik haiwan dari Profil untuk raih bonus Mata bersama-sama.',
+  'loading.tip8': 'Ajak rakan pemilik haiwan dari Ganjaran untuk raih bonus Mata bersama-sama.',
 
   // App Feedback
   'feedback.title': 'Maklum Balas',

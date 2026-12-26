@@ -23,6 +23,7 @@ export interface UserProfile {
   lastStreakDate?: string | null
   isAdmin?: boolean
   savedCount?: number
+  likesAndCollectionsCount?: number
 }
 
 export type FraudFlagCode = 'SHARED_PUSH_DEVICE' | 'DISPOSABLE_EMAIL'
@@ -792,6 +793,7 @@ export interface PublicUserProfile {
   postsCount: number
   followersCount: number
   followingCount: number
+  likesAndCollectionsCount?: number
   createdAt: string
   isMe: boolean
   isFollowing: boolean
