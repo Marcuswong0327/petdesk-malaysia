@@ -6,9 +6,9 @@ import {
   CalendarDays,
   ChevronRight,
   Gift,
-  Images,
   Inbox,
   Megaphone,
+  MessageCircle,
   MessageSquareHeart,
   MessageSquarePlus,
   PawPrint,
@@ -20,7 +20,8 @@ import {
   MegaphoneColorIcon,
   NavCalendarActiveIcon,
   NavCommunityActiveIcon,
-  NavGalleryActiveIcon,
+  NavMessagesActiveIcon,
+  NavMyPetsActiveIcon,
   NavProfileActiveIcon,
 } from '../Icons/PetColorIcons'
 import { useAuth } from '../../contexts/AuthContext'
@@ -29,6 +30,7 @@ import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useFeedback } from '../../contexts/FeedbackContext'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useAdminFeedbackUnreadCount } from '../../hooks/useAdminFeedbackUnreadCount'
+import { useDmUnreadCount } from '../../hooks/useDmStream'
 import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
 import { appUpdater, MANUAL_RELOAD_COOLDOWN_MS } from '../../lib/appUpdate'
 import { QuickActionSheet } from '../ActionSheet/QuickActionSheet'
@@ -53,6 +55,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { unreadCount, openDrawer, closeDrawer, foregroundToast, dismissForegroundToast } =
     useNotifications()
   const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
+  const { totalBadgeCount: dmBadgeCount } = useDmUnreadCount()
   const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
@@ -162,8 +165,8 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             </NavLink>
 
             <NavLink
-              to="/gallery"
-              onClick={(e) => handleNavClick(e, '/gallery')}
+              to="/messages"
+              onClick={(e) => handleNavClick(e, '/messages')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -175,11 +178,39 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               {({ isActive }) => (
                 <>
                   {isActive ? (
-                    <NavGalleryActiveIcon key="gal-active" className="motion-pop h-5 w-5 shrink-0" />
+                    <NavMessagesActiveIcon key="msg-active" className="motion-pop h-5 w-5 shrink-0" />
                   ) : (
-                    <Images className="h-5 w-5 shrink-0" />
+                    <MessageCircle className="h-5 w-5 shrink-0" />
                   )}
-                  {t('nav.growthGallery')}
+                  <span className="flex-1">{t('nav.messages')}</span>
+                  {dmBadgeCount > 0 && (
+                    <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[10px] font-extrabold text-white">
+                      {dmBadgeCount > 99 ? '99+' : dmBadgeCount}
+                    </span>
+                  )}
+                </>
+              )}
+            </NavLink>
+
+            <NavLink
+              to="/my-pets"
+              onClick={(e) => handleNavClick(e, '/my-pets')}
+              className={({ isActive }) =>
+                `${NAV_LINK_BASE} ${
+                  isActive
+                    ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                    : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavMyPetsActiveIcon key="pets-active" className="motion-pop h-5 w-5 shrink-0" />
+                  ) : (
+                    <PawPrint className="h-5 w-5 shrink-0" />
+                  )}
+                  {t('nav.myPets')}
                 </>
               )}
             </NavLink>
@@ -429,8 +460,8 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             </div>
 
             <NavLink
-              to="/gallery"
-              onClick={(e) => handleNavClick(e, '/gallery')}
+              to="/messages"
+              onClick={(e) => handleNavClick(e, '/messages')}
               className={({ isActive }) =>
                 `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
@@ -439,12 +470,19 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             >
               {({ isActive }) => (
                 <>
-                  {isActive ? (
-                    <NavGalleryActiveIcon key="m-gal-active" className="motion-pop h-6 w-6" />
-                  ) : (
-                    <Images className="h-5 w-5" />
-                  )}
-                  <span className="truncate">{t('nav.galleryShort')}</span>
+                  <span className="relative inline-flex">
+                    {isActive ? (
+                      <NavMessagesActiveIcon key="m-msg-active" className="motion-pop h-6 w-6" />
+                    ) : (
+                      <MessageCircle className="h-5 w-5" />
+                    )}
+                    {dmBadgeCount > 0 && (
+                      <span className="absolute -right-2 -top-1 flex min-w-[16px] items-center justify-center rounded-full bg-[var(--color-primary)] px-1 text-[9px] font-extrabold leading-4 text-white ring-2 ring-[var(--color-surface)]">
+                        {dmBadgeCount > 99 ? '99+' : dmBadgeCount}
+                      </span>
+                    )}
+                  </span>
+                  <span className="truncate">{t('nav.messagesShort')}</span>
                 </>
               )}
             </NavLink>

@@ -3,12 +3,14 @@ import { Link, useSearchParams } from 'react-router-dom'
 import {
   ChevronRight,
   Edit3,
+  Flame,
   Gift,
   Inbox,
   Loader2,
   LogOut,
   Megaphone,
   MessageSquarePlus,
+  PawPrint,
 } from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
@@ -16,6 +18,7 @@ import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-q
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useFeedback } from '../contexts/FeedbackContext'
+import { useQuickAction } from '../contexts/QuickActionContext'
 import { useToast } from '../contexts/ToastContext'
 import { useAdminFeedbackUnreadCount } from '../hooks/useAdminFeedbackUnreadCount'
 import { api } from '../lib/api'
@@ -32,13 +35,12 @@ import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
 import { LanguageSettingsCard } from '../components/Profile/LanguageSettingsCard'
-import { MyPetsCard } from '../components/Profile/MyPetsCard'
-import { RewardsEntryCard } from '../components/Profile/RewardsEntryCard'
 
 export function ProfilePage() {
   const { user, signOut } = useAuth()
-  const { t } = useLanguage()
+  const { intlLocale, t } = useLanguage()
   const { openFeedback } = useFeedback()
+  const { pets } = useQuickAction()
   const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
   const queryClient = useQueryClient()
   const { showToast } = useToast()
@@ -266,34 +268,67 @@ export function ProfilePage() {
         </section>
       )}
 
-      {/* My Pets & Mochi Avatar Studio */}
-      {user && <MyPetsCard />}
-
-      {/* Rewards Hub, Streak & Gift Shop Entry Card */}
-      {user && <RewardsEntryCard user={user} />}
-
-      {/* Compact App Feedback Entry */}
+      {/* Quick Navigation: My Pets & Rewards */}
       {user && (
-        <button
-          type="button"
-          onClick={openFeedback}
-          className="petdesk-card motion-press mt-4 flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-              <MessageSquarePlus className="h-4.5 w-4.5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
-                {t('feedback.title')}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <Link
+            to="/my-pets"
+            className="petdesk-card motion-press group flex flex-col justify-between gap-3 p-4 text-left transition hover:border-[var(--color-secondary)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#66C5BD] to-[#2AA89E] text-white shadow-xs">
+                <PawPrint className="h-5 w-5" />
               </span>
-              <span className="block truncate text-xs text-[var(--color-text-muted)]">
-                {t('feedback.profileCta')}
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-cream-soft)] text-[var(--color-text-muted)] transition group-hover:text-[var(--color-secondary-hover)]">
+                <ChevronRight className="h-4 w-4" />
               </span>
-            </span>
-          </span>
-          <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />
-        </button>
+            </div>
+            <div className="min-w-0">
+              <p className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                {t('nav.myPets')}
+              </p>
+              <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
+                {pets.length > 0
+                  ? t('profile.quickNav.myPetsCount', { count: pets.length })
+                  : t('profile.quickNav.myPetsSubtitle')}
+              </p>
+            </div>
+          </Link>
+
+          <Link
+            to="/rewards"
+            className="petdesk-card motion-press group flex flex-col justify-between gap-3 p-4 text-left transition hover:border-[var(--color-primary)]"
+          >
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-xs">
+                <Gift className="h-5 w-5" />
+              </span>
+              <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--color-cream-soft)] text-[var(--color-text-muted)] transition group-hover:text-[var(--color-primary)]">
+                <ChevronRight className="h-4 w-4" />
+              </span>
+            </div>
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-1.5">
+                <p className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                  {t('nav.rewards')}
+                </p>
+                {(user.currentStreak ?? 0) > 0 && (
+                  <span className="inline-flex items-center gap-0.5 rounded-full bg-amber-100 px-1.5 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                    <Flame className="h-2.5 w-2.5 text-amber-600 dark:text-amber-400" />
+                    {user.currentStreak}d
+                  </span>
+                )}
+              </div>
+              <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
+                {(user.pointsBalance ?? 0) > 0
+                  ? t('common.ptsValue', {
+                      count: (user.pointsBalance ?? 0).toLocaleString(intlLocale),
+                    })
+                  : t('profile.quickNav.rewardsSubtitle')}
+              </p>
+            </div>
+          </Link>
+        </div>
       )}
 
       {/* My Posts / Saved Collections Tabs */}
@@ -355,6 +390,30 @@ export function ProfilePage() {
             />
           ))}
         </div>
+      )}
+
+      {/* Compact App Feedback Entry */}
+      {user && (
+        <button
+          type="button"
+          onClick={openFeedback}
+          className="petdesk-card motion-press mt-4 flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
+        >
+          <span className="flex min-w-0 items-center gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+              <MessageSquarePlus className="h-4.5 w-4.5" />
+            </span>
+            <span className="min-w-0">
+              <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
+                {t('feedback.title')}
+              </span>
+              <span className="block truncate text-xs text-[var(--color-text-muted)]">
+                {t('feedback.profileCta')}
+              </span>
+            </span>
+          </span>
+          <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />
+        </button>
       )}
 
       {/* Appearance (Light / Dark / System) */}

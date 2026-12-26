@@ -1396,9 +1396,6 @@ function QuickActionSheetInner({
                   onChange={(e) => setPetBirthdate(e.target.value)}
                   className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] px-4 py-2.5 text-sm focus:border-[var(--color-primary)] focus:outline-none"
                 />
-                <p className="mt-1 text-[11px] text-[var(--color-text-muted)]">
-                  {t('pets.birthdateHint')}
-                </p>
               </div>
             </form>
           )}

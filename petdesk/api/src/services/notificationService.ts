@@ -35,6 +35,7 @@ interface RecipientPreferenceRow {
   notifyReplies: boolean
   notifyFollows: boolean
   notifyReminders: boolean
+  notifyMessages: boolean
   notifyPromotions: boolean
 }
 
@@ -53,6 +54,8 @@ function isTypeAllowedByPreference(type: NotificationType, prefs: RecipientPrefe
       return prefs.notifyFollows
     case 'REMINDER_DUE':
       return prefs.notifyReminders
+    case 'DIRECT_MESSAGE':
+      return prefs.notifyMessages
     case 'PROMO':
     case 'GIFT':
     case 'DEAL':
@@ -90,6 +93,7 @@ export async function createAndPushNotifications(
       notifyReplies: true,
       notifyFollows: true,
       notifyReminders: true,
+      notifyMessages: true,
       notifyPromotions: true,
     },
   })
@@ -725,4 +729,44 @@ export function startReminderScheduler(intervalMs: number): () => void {
   return () => {
     clearInterval(timer)
   }
+}
+
+export interface PushDirectMessageInput {
+  recipientId: string
+  senderName: string
+  conversationId: string
+  messageId: string
+  preview: string
+  isRequest?: boolean
+}
+
+export async function pushDirectMessageNotification(
+  input: PushDirectMessageInput,
+): Promise<void> {
+  const recipient = await prisma.user.findUnique({
+    where: { id: input.recipientId },
+    select: { id: true, notifyMessages: true },
+  })
+  if (!recipient || !recipient.notifyMessages) return
+
+  const devices = await prisma.pushDevice.findMany({
+    where: { userId: input.recipientId },
+    select: { token: true },
+  })
+  if (devices.length === 0) return
+
+  const title = input.isRequest
+    ? `New message request from ${input.senderName}`
+    : input.senderName
+  const pushRes = await sendMulticastPush(
+    devices.map((d) => d.token),
+    {
+      title,
+      body: input.preview,
+      targetUrl: `/messages/${input.conversationId}`,
+      type: 'DIRECT_MESSAGE',
+      notificationId: input.messageId,
+    },
+  )
+  await pruneInvalidPushTokens(pushRes.invalidTokens)
 }

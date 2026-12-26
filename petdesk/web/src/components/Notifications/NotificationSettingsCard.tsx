@@ -45,6 +45,11 @@ const PREF_TOGGLES: ToggleConfig[] = [
     descriptionKey: 'notifSettings.remindersDesc',
   },
   {
+    key: 'notifyMessages',
+    labelKey: 'notifSettings.messagesLabel',
+    descriptionKey: 'notifSettings.messagesDesc',
+  },
+  {
     key: 'notifyPromotions',
     labelKey: 'notifSettings.promotionsLabel',
     descriptionKey: 'notifSettings.promotionsDesc',

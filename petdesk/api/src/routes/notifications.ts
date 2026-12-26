@@ -18,6 +18,7 @@ const patchPreferencesSchema = z.object({
   notifyReplies: z.boolean().optional(),
   notifyFollows: z.boolean().optional(),
   notifyReminders: z.boolean().optional(),
+  notifyMessages: z.boolean().optional(),
   notifyPromotions: z.boolean().optional(),
 })
 
@@ -171,6 +172,7 @@ notificationsRouter.get('/preferences', requireAuth, async (req: AuthedRequest, 
           notifyReplies: true,
           notifyFollows: true,
           notifyReminders: true,
+          notifyMessages: true,
           notifyPromotions: true,
         },
       }),
@@ -206,6 +208,9 @@ notificationsRouter.patch('/preferences', requireAuth, async (req: AuthedRequest
           ...(parsed.data.notifyReminders !== undefined
             ? { notifyReminders: parsed.data.notifyReminders }
             : {}),
+          ...(parsed.data.notifyMessages !== undefined
+            ? { notifyMessages: parsed.data.notifyMessages }
+            : {}),
           ...(parsed.data.notifyPromotions !== undefined
             ? { notifyPromotions: parsed.data.notifyPromotions }
             : {}),
@@ -215,6 +220,7 @@ notificationsRouter.patch('/preferences', requireAuth, async (req: AuthedRequest
           notifyReplies: true,
           notifyFollows: true,
           notifyReminders: true,
+          notifyMessages: true,
           notifyPromotions: true,
         },
       }),

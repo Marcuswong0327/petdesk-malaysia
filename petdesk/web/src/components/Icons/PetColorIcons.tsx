@@ -904,6 +904,49 @@ export function NavGalleryActiveIcon({
   )
 }
 
+/** Active Messages Tab — Filled rounded speech bubble with 3 soft message dots */
+export function NavMessagesActiveIcon({
+  className = 'h-5 w-5',
+  accentColor,
+  'aria-hidden': ariaHidden = true,
+}: PetColorIconProps) {
+  const id = useId()
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden={ariaHidden}>
+      <CandyGradientDef id={id} accentColor={accentColor} fallback={ACTIVE_NAV_GRADIENT} />
+      <path
+        d="M16 4C9.2 4 3.8 8.8 3.8 14.8C3.8 17.7 5.1 20.3 7.2 22.2L6.1 26.8C5.9 27.6 6.7 28.2 7.5 27.8L12.2 25.1C13.4 25.4 14.7 25.6 16 25.6C22.8 25.6 28.2 20.8 28.2 14.8C28.2 8.8 22.8 4 16 4Z"
+        fill={`url(#${id})`}
+      />
+      <circle cx="11" cy="14.8" r="1.75" fill="#FFFDFB" />
+      <circle cx="16" cy="14.8" r="1.75" fill="#FFFDFB" />
+      <circle cx="21" cy="14.8" r="1.75" fill="#FFFDFB" />
+    </svg>
+  )
+}
+
+/** Active My Pets Tab — Filled rounded warm paw badge */
+export function NavMyPetsActiveIcon({
+  className = 'h-5 w-5',
+  accentColor,
+  'aria-hidden': ariaHidden = true,
+}: PetColorIconProps) {
+  const id = useId()
+  return (
+    <svg viewBox="0 0 32 32" fill="none" className={className} aria-hidden={ariaHidden}>
+      <CandyGradientDef id={id} accentColor={accentColor} fallback={ACTIVE_NAV_GRADIENT} />
+      <rect x="3.5" y="3.5" width="25" height="25" rx="8" fill={`url(#${id})`} />
+      <circle cx="11.4" cy="12.6" r="2.1" fill="#FFFDFB" />
+      <circle cx="16" cy="10.4" r="2.2" fill="#FFFDFB" />
+      <circle cx="20.6" cy="12.6" r="2.1" fill="#FFFDFB" />
+      <path
+        d="M16 14.8C13.1 14.8 10.6 17.2 10.6 19.8C10.6 21.5 12 22.6 13.7 22.6C14.7 22.6 15.3 22.1 16 22.1C16.7 22.1 17.3 22.6 18.3 22.6C20 22.6 21.4 21.5 21.4 19.8C21.4 17.2 18.9 14.8 16 14.8Z"
+        fill="#FFFDFB"
+      />
+    </svg>
+  )
+}
+
 /** Active Profile Tab — Filled rounded cute pet-ear profile badge */
 export function NavProfileActiveIcon({
   className = 'h-5 w-5',
