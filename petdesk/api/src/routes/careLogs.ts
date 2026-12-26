@@ -39,6 +39,7 @@ const createCareLogSchema = z.object({
 
 export const CARE_LOG_SELECT = {
   id: true,
+  userId: true,
   petId: true,
   categoryKey: true,
   categoryLabel: true,
@@ -46,6 +47,13 @@ export const CARE_LOG_SELECT = {
   loggedAt: true,
   note: true,
   createdAt: true,
+  user: {
+    select: {
+      id: true,
+      displayName: true,
+      avatarUrl: true,
+    },
+  },
   pet: {
     select: {
       id: true,
@@ -64,6 +72,35 @@ export const CARE_LOG_SELECT = {
     orderBy: { sortOrder: 'asc' as const },
   },
 } as const
+
+export function serializeCareLog(row: {
+  id: string
+  userId?: string
+  petId: string | null
+  categoryKey: string
+  categoryLabel: string
+  customTypeId: string | null
+  loggedAt: Date
+  note: string | null
+  createdAt: Date
+  user?: { id: string; displayName: string; avatarUrl: string | null } | null
+  pet: { id: string; name: string; species: string; avatarUrl: string | null } | null
+  images: Array<{ id: string; objectKey: string; url: string; sortOrder: number }>
+}) {
+  return {
+    id: row.id,
+    petId: row.petId,
+    categoryKey: row.categoryKey,
+    categoryLabel: row.categoryLabel,
+    customTypeId: row.customTypeId,
+    loggedAt: row.loggedAt.toISOString(),
+    note: row.note,
+    createdAt: row.createdAt.toISOString(),
+    pet: row.pet,
+    images: row.images,
+    createdBy: row.user ?? null,
+  }
+}
 
 export const careLogsRouter = Router()
 
@@ -192,7 +229,10 @@ careLogsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
     }
 
     const pet = await prisma.pet.findFirst({
-      where: { id: petId, userId },
+      where: {
+        id: petId,
+        OR: [{ userId }, { members: { some: { userId } } }],
+      },
       select: { id: true },
     })
     if (!pet) {
@@ -226,11 +266,7 @@ careLogsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
     const rewardEarned = await recordDailyHabitAndStreak(userId, 'CARE_LOG')
 
     res.status(201).json({
-      log: {
-        ...created,
-        loggedAt: created.loggedAt.toISOString(),
-        createdAt: created.createdAt.toISOString(),
-      },
+      log: serializeCareLog(created),
       rewardEarned: rewardEarned.pointsAwarded > 0 ? rewardEarned : null,
     })
   } catch (err) {
@@ -241,8 +277,13 @@ careLogsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
 careLogsRouter.delete('/:id', requireAuth, async (req: AuthedRequest, res, next) => {
   try {
     const id = String(req.params.id)
+    const userId = req.user!.id
     const updated = await prisma.careLog.updateMany({
-      where: { id, userId: req.user!.id, deletedAt: null },
+      where: {
+        id,
+        deletedAt: null,
+        OR: [{ userId }, { pet: { userId } }],
+      },
       data: { deletedAt: new Date() },
     })
     if (updated.count === 0) {

@@ -12,6 +12,11 @@ import {
   PLUS_GALLERY_MONTHLY_LIMIT,
   toGalleryMonthKey,
 } from '../lib/galleryRules.js'
+import { isProPlan } from '../lib/petSharingRules.js'
+
+function resolveEffectiveGalleryPlan(ownerPlan: string | null | undefined, viewerPlan: string | null | undefined): string {
+  return isProPlan(ownerPlan) || isProPlan(viewerPlan) ? 'PRO' : 'FREE'
+}
 
 const createGallerySchema = z.object({
   petId: z.string().trim().min(1, 'Please select a pet'),
@@ -85,14 +90,21 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
     const cursor = decodeCursor(typeof req.query.cursor === 'string' ? req.query.cursor : undefined)
 
     const pet = await prisma.pet.findFirst({
-      where: { id: petId, userId },
+      where: {
+        id: petId,
+        OR: [{ userId }, { members: { some: { userId } } }],
+      },
       select: {
         id: true,
+        userId: true,
         name: true,
         species: true,
         breed: true,
         birthdate: true,
         avatarUrl: true,
+        user: {
+          select: { plan: true },
+        },
       },
     })
     if (!pet) {
@@ -104,7 +116,6 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
     const [rows, monthAgg] = await Promise.all([
       prisma.galleryPhoto.findMany({
         where: {
-          userId,
           petId,
           deletedAt: null,
           ...(cursor && cursorDate
@@ -123,7 +134,6 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
       prisma.galleryPhoto.groupBy({
         by: ['monthKey'],
         where: {
-          userId,
           petId,
           deletedAt: null,
         },
@@ -141,7 +151,7 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
       countsByMonth[bucket.monthKey] = bucket._count.id
     }
 
-    const plan = req.user!.plan
+    const plan = resolveEffectiveGalleryPlan(pet.user.plan, req.user!.plan)
     res.json({
       pet: {
         id: pet.id,
@@ -184,20 +194,38 @@ galleryRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
       const [lockedPet] = await tx.$queryRaw<Array<{ id: string; user_id: string }>>`
         SELECT id, user_id FROM "pets" WHERE id = ${petId} FOR UPDATE
       `
-      if (!lockedPet || lockedPet.user_id !== userId) {
+      if (!lockedPet) {
         throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
       }
 
+      if (lockedPet.user_id !== userId) {
+        const membership = await tx.petMember.findUnique({
+          where: { petId_userId: { petId, userId } },
+          select: { id: true },
+        })
+        if (!membership) {
+          throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
+        }
+      }
+
+      const owner =
+        lockedPet.user_id === userId
+          ? { plan }
+          : await tx.user.findUnique({
+              where: { id: lockedPet.user_id },
+              select: { plan: true },
+            })
+      const effectivePlan = resolveEffectiveGalleryPlan(owner?.plan, plan)
+
       const existingCount = await tx.galleryPhoto.count({
         where: {
-          userId,
           petId,
           monthKey,
           deletedAt: null,
         },
       })
 
-      assertGalleryMonthlyQuota(existingCount, photos.length, plan)
+      assertGalleryMonthlyQuota(existingCount, photos.length, effectivePlan)
 
       const created = await tx.galleryPhoto.createManyAndReturn({
         data: photos.map((p) => ({
@@ -241,13 +269,22 @@ galleryRouter.patch('/:photoId', requireAuth, async (req: AuthedRequest, res, ne
 
     const updated = await prisma.$transaction(async (tx) => {
       const existing = await tx.galleryPhoto.findFirst({
-        where: { id: photoId, userId, deletedAt: null },
+        where: {
+          id: photoId,
+          deletedAt: null,
+          OR: [{ userId }, { pet: { userId } }],
+        },
         select: {
           id: true,
           petId: true,
           monthKey: true,
           takenAt: true,
           caption: true,
+          pet: {
+            select: {
+              user: { select: { plan: true } },
+            },
+          },
         },
       })
       if (!existing) {
@@ -269,13 +306,13 @@ galleryRouter.patch('/:photoId', requireAuth, async (req: AuthedRequest, res, ne
         `
         const destCount = await tx.galleryPhoto.count({
           where: {
-            userId,
             petId: existing.petId,
             monthKey: nextMonthKey,
             deletedAt: null,
           },
         })
-        assertGalleryMonthlyQuota(destCount, 1, plan)
+        const effectivePlan = resolveEffectiveGalleryPlan(existing.pet.user.plan, plan)
+        assertGalleryMonthlyQuota(destCount, 1, effectivePlan)
       }
 
       const nextCaption =
@@ -308,8 +345,8 @@ galleryRouter.delete('/:photoId', requireAuth, async (req: AuthedRequest, res, n
     const existing = await prisma.galleryPhoto.findFirst({
       where: {
         id: photoId,
-        userId: req.user!.id,
         deletedAt: null,
+        OR: [{ userId: req.user!.id }, { pet: { userId: req.user!.id } }],
       },
       select: { id: true },
     })

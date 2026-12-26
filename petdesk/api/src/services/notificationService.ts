@@ -41,6 +41,7 @@ interface RecipientPreferenceRow {
 function isTypeAllowedByPreference(type: NotificationType, prefs: RecipientPreferenceRow): boolean {
   switch (type) {
     case 'WELCOME':
+    case 'PET_FAMILY_JOINED':
       return true
     case 'POST_LIKE':
     case 'COMMENT_LIKE':
@@ -510,10 +511,15 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
     select: {
       id: true,
       userId: true,
+      petId: true,
       title: true,
       note: true,
-      pet: { select: { name: true } },
-      user: { select: { notifyReminders: true } },
+      pet: {
+        select: {
+          name: true,
+          userId: true,
+        },
+      },
     },
     orderBy: { dueAt: 'asc' },
     take: 200,
@@ -522,6 +528,42 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
   if (candidates.length === 0) {
     return { claimedCount: 0, notifiedCount: 0, pushAttemptedCount: 0, pushSentCount: 0 }
   }
+
+  // Batch-load co-parent memberships and notification preferences (max 1-level queries, no N+1)
+  const candidatePetIds = Array.from(
+    new Set(candidates.map((r) => r.petId).filter((id): id is string => Boolean(id))),
+  )
+  const petMembers =
+    candidatePetIds.length > 0
+      ? await prisma.petMember.findMany({
+          where: { petId: { in: candidatePetIds } },
+          select: { petId: true, userId: true },
+        })
+      : []
+
+  const memberIdsByPet = new Map<string, string[]>()
+  for (const m of petMembers) {
+    const list = memberIdsByPet.get(m.petId) ?? []
+    list.push(m.userId)
+    memberIdsByPet.set(m.petId, list)
+  }
+
+  const allPotentialRecipientIds = new Set<string>()
+  for (const r of candidates) {
+    allPotentialRecipientIds.add(r.userId)
+    if (r.pet?.userId) allPotentialRecipientIds.add(r.pet.userId)
+    if (r.petId) {
+      for (const memberId of memberIdsByPet.get(r.petId) ?? []) {
+        allPotentialRecipientIds.add(memberId)
+      }
+    }
+  }
+
+  const recipientRows = await prisma.user.findMany({
+    where: { id: { in: Array.from(allPotentialRecipientIds) } },
+    select: { id: true, notifyReminders: true },
+  })
+  const allowReminderByUser = new Map(recipientRows.map((u) => [u.id, u.notifyReminders]))
 
   const claimedNotifications = await prisma.$transaction(async (tx) => {
     let claimedCount = 0
@@ -547,7 +589,19 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
       if (claim.count !== 1) continue
       claimedCount += 1
 
-      if (!r.user.notifyReminders) continue
+      const recipientSet = new Set<string>([r.userId])
+      if (r.pet?.userId) recipientSet.add(r.pet.userId)
+      if (r.petId) {
+        for (const memberId of memberIdsByPet.get(r.petId) ?? []) {
+          recipientSet.add(memberId)
+        }
+      }
+
+      const eligibleUserIds = Array.from(recipientSet).filter(
+        (recipientId) => allowReminderByUser.get(recipientId) === true,
+      )
+
+      if (eligibleUserIds.length === 0) continue
 
       const copy = buildReminderDueNotification({
         reminderTitle: r.title,
@@ -555,25 +609,27 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
         note: r.note,
       })
 
-      const row = await tx.notification.create({
-        data: {
-          userId: r.userId,
-          actorId: null,
-          type: copy.type,
-          title: copy.title,
-          body: copy.body,
-          targetUrl: copy.targetUrl,
-        },
-        select: {
-          id: true,
-          userId: true,
-          title: true,
-          body: true,
-          targetUrl: true,
-          type: true,
-        },
-      })
-      created.push(row)
+      for (const recipientId of eligibleUserIds) {
+        const row = await tx.notification.create({
+          data: {
+            userId: recipientId,
+            actorId: null,
+            type: copy.type,
+            title: copy.title,
+            body: copy.body,
+            targetUrl: copy.targetUrl,
+          },
+          select: {
+            id: true,
+            userId: true,
+            title: true,
+            body: true,
+            targetUrl: true,
+            type: true,
+          },
+        })
+        created.push(row)
+      }
     }
 
     return { claimedCount, created }

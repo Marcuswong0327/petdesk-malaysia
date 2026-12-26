@@ -182,43 +182,6 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         </div>
       )}
 
-      {/* Compact Personal Stats */}
-      <div className="mt-4 grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
-        <Link
-          to="/profile"
-          className="rounded-xl py-1 transition hover:bg-white/75"
-        >
-          <p className="font-heading text-lg font-bold text-[var(--color-primary)]">
-            {user.postsCount}
-          </p>
-          <p className="text-xs font-semibold text-[var(--color-text-soft)]">
-            {t('profile.stats.posts')}
-          </p>
-        </Link>
-        <Link
-          to="/profile?tab=saved"
-          className="rounded-xl py-1 transition hover:bg-white/75"
-        >
-          <p className="font-heading text-lg font-bold text-[var(--color-accent-dark)]">
-            {user.savedCount ?? 0}
-          </p>
-          <p className="text-xs font-semibold text-[var(--color-text-soft)]">
-            {t('profile.stats.saved')}
-          </p>
-        </Link>
-        <Link
-          to="/feed?tab=following"
-          className="rounded-xl py-1 transition hover:bg-white/75"
-        >
-          <p className="font-heading text-lg font-bold text-[var(--color-secondary-hover)]">
-            {user.followingCount}
-          </p>
-          <p className="text-xs font-semibold text-[var(--color-text-soft)]">
-            {t('profile.stats.following')}
-          </p>
-        </Link>
-      </div>
-
       {/* Quick Actions */}
       <div className="mt-4 flex flex-wrap gap-2.5">
         <button

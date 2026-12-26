@@ -155,3 +155,48 @@ html.dark input::placeholder,
 html.dark textarea::placeholder {
   color: var(--color-text-muted);
 }
+
+/* Clean print / PDF export styles for Vet-Ready Health Summary (always crisp white paper) */
+@media print {
+  @page {
+    size: A4 portrait;
+    margin: 12mm;
+  }
+
+  .print-hidden {
+    display: none !important;
+  }
+
+  html,
+  html.dark,
+  body,
+  #root {
+    --color-bg: #ffffff !important;
+    --color-surface: #ffffff !important;
+    --color-surface-elevated: #ffffff !important;
+    --color-cream-soft: #f9f6f1 !important;
+    --color-text: #1f1a17 !important;
+    --color-text-soft: #4a403a !important;
+    --color-text-muted: #6b5e55 !important;
+    --color-border: #d9cfc4 !important;
+    --color-divider: #e6dfd6 !important;
+    background: #ffffff !important;
+    color: #1f1a17 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .vet-print-doc {
+    max-width: 100% !important;
+    border: none !important;
+    box-shadow: none !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: #ffffff !important;
+  }
+
+  .vet-print-avoid-break {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

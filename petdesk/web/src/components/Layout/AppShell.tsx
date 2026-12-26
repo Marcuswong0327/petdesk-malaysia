@@ -98,7 +98,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   return (
     <div className="min-h-screen bg-[var(--color-bg)]">
       {/* Desktop Left Sidebar (>= 768px) */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between border-r border-[var(--color-divider)] bg-white px-4 py-6 md:flex">
+      <aside className="print-hidden fixed inset-y-0 left-0 z-30 hidden w-64 flex-col justify-between border-r border-[var(--color-divider)] bg-white px-4 py-6 md:flex">
         <div>
           <div className="mb-8 flex items-center gap-2.5 px-3">
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-sm">
@@ -354,10 +354,10 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
 
       {/* Main Content Area with smooth page-change entrance animation & mobile pull-to-refresh */}
       <PullToRefresh onRefresh={handlePullRefresh}>
-        <main className={`md:pl-64 ${hideMobileNav ? '' : 'pb-24 md:pb-8'}`}>
+        <main className={`md:pl-64 print:pl-0 print:pb-0 ${hideMobileNav ? '' : 'pb-24 md:pb-8'}`}>
           <div
             key={location.pathname}
-            className="motion-page-enter mx-auto max-w-3xl px-3 py-4 sm:px-6"
+            className="motion-page-enter mx-auto max-w-3xl px-3 py-4 sm:px-6 print:max-w-none print:p-0"
           >
             {children}
           </div>
@@ -368,7 +368,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
       {!hideMobileNav && (
         <nav
           aria-label={t('nav.primaryNavAria')}
-          className="fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
+          className="print-hidden fixed inset-x-0 bottom-0 z-30 border-t border-[var(--color-divider)] bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden"
         >
           <div className="mx-auto grid max-w-lg grid-cols-5 items-center px-2 py-2">
             <NavLink

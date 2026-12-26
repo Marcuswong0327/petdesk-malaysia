@@ -29,6 +29,7 @@ const createReminderSchema = z
 
 export const REMINDER_SELECT = {
   id: true,
+  userId: true,
   petId: true,
   category: true,
   title: true,
@@ -38,6 +39,13 @@ export const REMINDER_SELECT = {
   dueAt: true,
   completedAt: true,
   createdAt: true,
+  user: {
+    select: {
+      id: true,
+      displayName: true,
+      avatarUrl: true,
+    },
+  },
   pet: {
     select: {
       id: true,
@@ -50,6 +58,7 @@ export const REMINDER_SELECT = {
 
 export function serializeReminder(row: {
   id: string
+  userId?: string
   petId: string | null
   category: string
   title: string
@@ -59,13 +68,22 @@ export function serializeReminder(row: {
   dueAt: Date
   completedAt: Date | null
   createdAt: Date
+  user?: { id: string; displayName: string; avatarUrl: string | null } | null
   pet: { id: string; name: string; species: string; avatarUrl: string | null } | null
 }) {
   return {
-    ...row,
+    id: row.id,
+    petId: row.petId,
+    category: row.category,
+    title: row.title,
+    note: row.note,
+    scheduleType: row.scheduleType,
+    repeatInterval: row.repeatInterval,
     dueAt: row.dueAt.toISOString(),
     completedAt: row.completedAt ? row.completedAt.toISOString() : null,
     createdAt: row.createdAt.toISOString(),
+    pet: row.pet,
+    createdBy: row.user ?? null,
     notificationLabel: formatReminderNotificationLabel(row.title, row.pet?.name),
   }
 }
@@ -91,7 +109,10 @@ remindersRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => 
     }
 
     const pet = await prisma.pet.findFirst({
-      where: { id: petId, userId },
+      where: {
+        id: petId,
+        OR: [{ userId }, { members: { some: { userId } } }],
+      },
       select: { id: true },
     })
     if (!pet) {
@@ -131,7 +152,15 @@ remindersRouter.patch('/:id/toggle', requireAuth, async (req: AuthedRequest, res
 
     const result = await prisma.$transaction(async (tx) => {
       const existing = await tx.reminder.findFirst({
-        where: { id, userId, deletedAt: null },
+        where: {
+          id,
+          deletedAt: null,
+          OR: [
+            { userId },
+            { pet: { userId } },
+            { pet: { members: { some: { userId } } } },
+          ],
+        },
         select: REMINDER_SELECT,
       })
       if (!existing) {
@@ -158,8 +187,7 @@ remindersRouter.patch('/:id/toggle', requireAuth, async (req: AuthedRequest, res
         )
         const alreadyExists = await tx.reminder.findFirst({
           where: {
-            userId,
-            petId: existing.petId,
+            ...(existing.petId ? { petId: existing.petId } : { userId }),
             category: existing.category,
             title: existing.title,
             dueAt: nextDueAt,
@@ -170,7 +198,7 @@ remindersRouter.patch('/:id/toggle', requireAuth, async (req: AuthedRequest, res
         if (!alreadyExists) {
           nextOccurrence = await tx.reminder.create({
             data: {
-              userId,
+              userId: existing.userId ?? userId,
               petId: existing.petId,
               category: existing.category,
               title: existing.title,
@@ -204,8 +232,13 @@ remindersRouter.patch('/:id/toggle', requireAuth, async (req: AuthedRequest, res
 remindersRouter.delete('/:id', requireAuth, async (req: AuthedRequest, res, next) => {
   try {
     const id = String(req.params.id)
+    const userId = req.user!.id
     const updated = await prisma.reminder.updateMany({
-      where: { id, userId: req.user!.id, deletedAt: null },
+      where: {
+        id,
+        deletedAt: null,
+        OR: [{ userId }, { pet: { userId } }],
+      },
       data: { deletedAt: new Date() },
     })
     if (updated.count === 0) {

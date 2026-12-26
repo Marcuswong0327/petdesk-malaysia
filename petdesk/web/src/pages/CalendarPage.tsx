@@ -15,11 +15,13 @@ import {
   Plus,
   Repeat,
   RotateCw,
+  Stethoscope,
   Trash2,
+  Users,
   X,
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, type CareLogItem, type ReminderItem } from '../lib/api'
+import { api, type CareLogItem, type PetItem, type ReminderItem } from '../lib/api'
 import { notifyRewardEarned } from '../lib/rewardToast'
 import { sharedToggleQueue } from '../lib/latestIntentQueue'
 import {
@@ -50,6 +52,9 @@ import {
 } from '../i18n'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { PetAvatar } from '../components/Pets/PetAvatar'
+import { PetFamilySheet } from '../components/Pets/PetFamilySheet'
+import { VetSummarySheet } from '../components/Pets/VetSummarySheet'
+import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useNotifications } from '../contexts/NotificationContext'
@@ -60,6 +65,7 @@ import { AppShell } from '../components/Layout/AppShell'
 
 export function CalendarPage() {
   const queryClient = useQueryClient()
+  const { user } = useAuth()
   const { language, t } = useLanguage()
   const { pets, selectedPetId, setSelectedPetId, openSheet } = useQuickAction()
   const weekdayLabels = getWeekdayShortLabels(language)
@@ -73,6 +79,8 @@ export function CalendarPage() {
   const [petMenuOpen, setPetMenuOpen] = useState(false)
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date())
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
+  const [familySheetPet, setFamilySheetPet] = useState<PetItem | null>(null)
+  const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
   useBodyScrollLock(Boolean(lightboxUrl))
 
   const visibleDays =
@@ -204,6 +212,16 @@ export function CalendarPage() {
   }
 
   const activePetObj = pets.find((p) => p.id === activePetFilter) ?? null
+  const petsById = new Map(pets.map((p) => [p.id, p]))
+  const canDeleteEntry = (
+    petId: string | null,
+    createdById?: string | null,
+  ) => {
+    if (!user) return false
+    if (!createdById || createdById === user.id) return true
+    if (petId && (petsById.get(petId)?.accessRole ?? 'OWNER') === 'OWNER') return true
+    return false
+  }
 
   return (
     <AppShell>
@@ -373,6 +391,9 @@ export function CalendarPage() {
                                 </span>
                                 <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
                                   {getLocalizedSpeciesLabel(language, pet.species)}
+                                  {pet.accessRole === 'CAREGIVER' || (pet.memberCount ?? 0) > 0
+                                    ? ` · ${t('family.sharedBadge')}`
+                                    : ''}
                                 </span>
                               </span>
                             </span>
@@ -383,6 +404,33 @@ export function CalendarPage() {
                     </div>
                   )}
                 </div>
+              )}
+
+              {activePetObj && (
+                <>
+                  <button
+                    type="button"
+                    onClick={() => setFamilySheetPet(activePetObj)}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
+                  >
+                    <Users className="h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                    <span>{t('family.buttonLabel')}</span>
+                    {(activePetObj.memberCount ?? 0) > 0 && (
+                      <span className="rounded-full bg-[var(--color-secondary-soft)] px-1.5 text-[10px] font-extrabold text-[var(--color-secondary-hover)]">
+                        {(activePetObj.memberCount ?? 0) + 1}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setVetSummaryPet(activePetObj)}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
+                  >
+                    <Stethoscope className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
+                    <span>{t('vet.buttonLabel')}</span>
+                  </button>
+                </>
               )}
             </div>
 
@@ -639,6 +687,11 @@ export function CalendarPage() {
                                 {getLocalizedRepeatIntervalLabel(language, rem.repeatInterval)}
                               </span>
                             )}
+                            {rem.createdBy && rem.createdBy.id !== user?.id && (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 font-semibold text-[var(--color-text-muted)]">
+                                {t('family.byMember', { name: rem.createdBy.displayName })}
+                              </span>
+                            )}
                           </div>
                           {rem.note && (
                             <p className="mt-1 text-xs text-[var(--color-text-soft)]">{rem.note}</p>
@@ -646,14 +699,16 @@ export function CalendarPage() {
                         </div>
                       </div>
 
-                      <button
-                        type="button"
-                        onClick={() => deleteReminderMutation.mutate(rem.id)}
-                        aria-label={t('calendar.deleteReminderAria')}
-                        className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
+                      {canDeleteEntry(rem.petId, rem.createdBy?.id) && (
+                        <button
+                          type="button"
+                          onClick={() => deleteReminderMutation.mutate(rem.id)}
+                          aria-label={t('calendar.deleteReminderAria')}
+                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      )}
                     </div>
                   )
                 })}
@@ -707,6 +762,11 @@ export function CalendarPage() {
                             <span className="text-[11px] text-[var(--color-text-muted)]">
                               {formatShortTime(log.loggedAt, language)}
                             </span>
+                            {log.createdBy && log.createdBy.id !== user?.id && (
+                              <span className="inline-flex items-center rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-semibold text-[var(--color-text-muted)]">
+                                {t('family.byMember', { name: log.createdBy.displayName })}
+                              </span>
+                            )}
                             {isUploading && (
                               <span className="inline-flex items-center gap-1 rounded-full bg-[var(--color-primary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-primary)]">
                                 <Loader2 className="h-2.5 w-2.5 animate-spin" />
@@ -765,12 +825,12 @@ export function CalendarPage() {
                         </div>
                       </div>
 
-                      {!opt && (
+                      {!opt && canDeleteEntry(log.petId, log.createdBy?.id) && (
                         <button
                           type="button"
                           onClick={() => deleteLogMutation.mutate(log.id)}
                           aria-label={t('calendar.deleteCareLogAria')}
-                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 cursor-pointer"
+                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
                         >
                           <Trash2 className="h-4 w-4" />
                         </button>
@@ -783,6 +843,24 @@ export function CalendarPage() {
           </div>
         )}
       </section>
+
+      <PetFamilySheet
+        open={Boolean(familySheetPet)}
+        pet={familySheetPet}
+        onClose={() => setFamilySheetPet(null)}
+        onLeftPet={(leftPetId) => {
+          if (selectedPetId === leftPetId) {
+            setPetFilterMode('all')
+            setSelectedPetId(pets.find((p) => p.id !== leftPetId)?.id ?? null)
+          }
+        }}
+      />
+
+      <VetSummarySheet
+        open={Boolean(vetSummaryPet)}
+        pet={vetSummaryPet}
+        onClose={() => setVetSummaryPet(null)}
+      />
 
       {lightboxUrl &&
         createPortal(
