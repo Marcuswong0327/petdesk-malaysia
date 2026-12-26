@@ -96,11 +96,12 @@ describe('Community API Integration (Postgres 16)', () => {
     expect(page2.body.items[0].id).toBe(post1Id)
 
     // 3. Idempotent Like & Star transactions (double POST does not double-count)
+    // Liking alone does not award the Comment & Like starter task until USER_B also comments.
     const like1 = await request(app)
       .post(`/api/posts/${post2Id}/like`)
       .set(devAuthHeaders(USER_B))
       .expect(200)
-    expect(like1.body).toEqual({ likeCount: 1, isLiked: true, starterPointsAwarded: 15 })
+    expect(like1.body).toEqual({ likeCount: 1, isLiked: true, starterPointsAwarded: 0 })
 
     const likeDuplicate = await request(app)
       .post(`/api/posts/${post2Id}/like`)
@@ -163,6 +164,7 @@ describe('Community API Integration (Postgres 16)', () => {
       .set(devAuthHeaders(USER_B))
       .send({ content: 'Cute puppy! What brand of harness is that?' })
       .expect(201)
+    expect(topComment.body.starterPointsAwarded).toBe(20)
     const topCommentId: string = topComment.body.comment.id
 
     const reply = await request(app)
