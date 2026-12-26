@@ -23,8 +23,11 @@ const PostDetailPage = lazy(() =>
 const CalendarPage = lazy(() =>
   import('./pages/CalendarPage').then((m) => ({ default: m.CalendarPage })),
 )
-const GalleryPage = lazy(() =>
-  import('./pages/GalleryPage').then((m) => ({ default: m.GalleryPage })),
+const MyPetsPage = lazy(() =>
+  import('./pages/MyPetsPage').then((m) => ({ default: m.MyPetsPage })),
+)
+const MessagesPage = lazy(() =>
+  import('./pages/MessagesPage').then((m) => ({ default: m.MessagesPage })),
 )
 const ProfilePage = lazy(() =>
   import('./pages/ProfilePage').then((m) => ({ default: m.ProfilePage })),
@@ -175,10 +178,26 @@ export default function App() {
           }
         />
         <Route
+          path="/messages"
+          element={
+            <ProtectedRoute>
+              <MessagesPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/my-pets"
+          element={
+            <ProtectedRoute>
+              <MyPetsPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
           path="/gallery"
           element={
             <ProtectedRoute>
-              <GalleryPage />
+              <Navigate to="/my-pets" replace />
             </ProtectedRoute>
           }
         />

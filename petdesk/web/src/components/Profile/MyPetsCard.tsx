@@ -59,7 +59,11 @@ const SHOWCASE_MOCHIS: ReadonlyArray<{ id: string; config: MochiAvatarConfig }> 
   },
 ]
 
-export function MyPetsCard() {
+interface MyPetsCardProps {
+  className?: string
+}
+
+export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
   const navigate = useNavigate()
   const { language, t } = useLanguage()
   const { pets, petsLoading, petQuota, setSelectedPetId } = useQuickAction()
@@ -105,7 +109,7 @@ export function MyPetsCard() {
   }
 
   return (
-    <section className="petdesk-card mt-4 p-5">
+    <section className={`petdesk-card p-5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
         <div>
           <div className="flex flex-wrap items-center gap-2">

@@ -6,9 +6,9 @@ import {
   CalendarDays,
   ChevronRight,
   Gift,
-  Images,
   Inbox,
   Megaphone,
+  MessageCircle,
   MessageSquareHeart,
   MessageSquarePlus,
   PawPrint,
@@ -20,7 +20,8 @@ import {
   MegaphoneColorIcon,
   NavCalendarActiveIcon,
   NavCommunityActiveIcon,
-  NavGalleryActiveIcon,
+  NavMessagesActiveIcon,
+  NavMyPetsActiveIcon,
   NavProfileActiveIcon,
 } from '../Icons/PetColorIcons'
 import { useAuth } from '../../contexts/AuthContext'
@@ -162,8 +163,8 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             </NavLink>
 
             <NavLink
-              to="/gallery"
-              onClick={(e) => handleNavClick(e, '/gallery')}
+              to="/messages"
+              onClick={(e) => handleNavClick(e, '/messages')}
               className={({ isActive }) =>
                 `${NAV_LINK_BASE} ${
                   isActive
@@ -175,11 +176,34 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               {({ isActive }) => (
                 <>
                   {isActive ? (
-                    <NavGalleryActiveIcon key="gal-active" className="motion-pop h-5 w-5 shrink-0" />
+                    <NavMessagesActiveIcon key="msg-active" className="motion-pop h-5 w-5 shrink-0" />
                   ) : (
-                    <Images className="h-5 w-5 shrink-0" />
+                    <MessageCircle className="h-5 w-5 shrink-0" />
                   )}
-                  {t('nav.growthGallery')}
+                  {t('nav.messages')}
+                </>
+              )}
+            </NavLink>
+
+            <NavLink
+              to="/my-pets"
+              onClick={(e) => handleNavClick(e, '/my-pets')}
+              className={({ isActive }) =>
+                `${NAV_LINK_BASE} ${
+                  isActive
+                    ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                    : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                }`
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  {isActive ? (
+                    <NavMyPetsActiveIcon key="pets-active" className="motion-pop h-5 w-5 shrink-0" />
+                  ) : (
+                    <PawPrint className="h-5 w-5 shrink-0" />
+                  )}
+                  {t('nav.myPets')}
                 </>
               )}
             </NavLink>
@@ -429,8 +453,8 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             </div>
 
             <NavLink
-              to="/gallery"
-              onClick={(e) => handleNavClick(e, '/gallery')}
+              to="/messages"
+              onClick={(e) => handleNavClick(e, '/messages')}
               className={({ isActive }) =>
                 `motion-press flex flex-col items-center gap-0.5 py-1 text-[11px] font-semibold ${
                   isActive ? 'text-[var(--color-primary)]' : 'text-[var(--color-text-muted)]'
@@ -440,11 +464,11 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
               {({ isActive }) => (
                 <>
                   {isActive ? (
-                    <NavGalleryActiveIcon key="m-gal-active" className="motion-pop h-6 w-6" />
+                    <NavMessagesActiveIcon key="m-msg-active" className="motion-pop h-6 w-6" />
                   ) : (
-                    <Images className="h-5 w-5" />
+                    <MessageCircle className="h-5 w-5" />
                   )}
-                  <span className="truncate">{t('nav.galleryShort')}</span>
+                  <span className="truncate">{t('nav.messagesShort')}</span>
                 </>
               )}
             </NavLink>
