@@ -912,10 +912,10 @@ export const ms: Record<TranslationKey, string> = {
   'quickAction.customTypePlusBody':
     'Pelan percuma termasuk sehingga {{free}} kategori log tersuai. Naik taraf ke PetDesk Plus untuk mencipta sehingga {{plus}} kategori tersuai.',
 
-  // Health Records & Expense Vault
+  // Health Records & Spend
   'vault.buttonLabel': 'Rekod & Kos',
-  'vault.openAria': 'Buka peti rekod kesihatan & perbelanjaan untuk {{name}}',
-  'vault.title': 'Peti Kesihatan & Perbelanjaan',
+  'vault.openAria': 'Buka rekod kesihatan & perbelanjaan untuk {{name}}',
+  'vault.title': 'Rekod Kesihatan & Perbelanjaan',
   'vault.subtitle': 'Vaksin, mikrocip, resit vet & jumlah belanja bulanan',
   'vault.tabRecords': 'Rekod Kesihatan',
   'vault.tabExpenses': 'Perbelanjaan',
@@ -990,7 +990,7 @@ export const ms: Record<TranslationKey, string> = {
   'vault.periodMonth': 'Bulan',
   'vault.periodYear': 'Tahun',
   'vault.totalSpend': 'Jumlah Belanja',
-  'vault.noPetsTitle': 'Tambah haiwan untuk mulakan Peti Rekod',
+  'vault.noPetsTitle': 'Tambah haiwan untuk menjejak rekod & kos',
   'vault.noPetsBody': 'Simpan kad vaksin, ID mikrocip dan perbelanjaan bulanan haiwan anda dengan tersusun.',
   'vault.emptyRecordsTitle': 'Tiada rekod kesihatan lagi',
   'vault.emptyRecordsBody': 'Simpan buku vaksin, ID mikrocip, preskripsi dan keputusan makmal supaya mudah dirujuk di klinik.',
@@ -999,7 +999,7 @@ export const ms: Record<TranslationKey, string> = {
   'vault.deleteRecordAria': 'Padam rekod kesihatan',
   'vault.deleteExpenseAria': 'Padam perbelanjaan',
   'vault.attachmentPreviewAria': 'Pratonton dokumen',
-  'vault.plusRecordsTitle': 'PetDesk Plus — Peti Rekod Kesihatan Luas',
+  'vault.plusRecordsTitle': 'PetDesk Plus — Rekod Kesihatan Luas',
   'vault.plusRecordsBody':
     'Pelan percuma termasuk sehingga {{free}} rekod kesihatan bagi setiap haiwan. Naik taraf ke PetDesk Plus untuk simpan hingga {{plus}} rekod.',
   'vault.plusExpensesTitle': 'PetDesk Plus — Penjejakan Perbelanjaan Tanpa Had',

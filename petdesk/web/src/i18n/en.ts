@@ -907,10 +907,10 @@ export const en = {
   'quickAction.customTypePlusBody':
     'Free plan includes up to {{free}} custom log categories. Upgrade to PetDesk Plus to create up to {{plus}} custom categories.',
 
-  // Health Records & Expense Vault
-  'vault.buttonLabel': 'Vault',
-  'vault.openAria': 'Open health records & expense vault for {{name}}',
-  'vault.title': 'Health & Expense Vault',
+  // Health Records & Spend
+  'vault.buttonLabel': 'Records & Spend',
+  'vault.openAria': 'Open health records & spend for {{name}}',
+  'vault.title': 'Health Records & Spend',
   'vault.subtitle': 'Vaccines, microchip IDs, vet receipts & monthly spend',
   'vault.tabRecords': 'Health Records',
   'vault.tabExpenses': 'Expenses',
@@ -985,7 +985,7 @@ export const en = {
   'vault.periodMonth': 'Month',
   'vault.periodYear': 'Year',
   'vault.totalSpend': 'Total Spend',
-  'vault.noPetsTitle': 'Add a pet to start your Vault',
+  'vault.noPetsTitle': 'Add a pet to track records & spend',
   'vault.noPetsBody': 'Keep vaccination cards, microchip IDs, and monthly pet expenses neatly organized in one place.',
   'vault.emptyRecordsTitle': 'No health records yet',
   'vault.emptyRecordsBody': 'Store vaccination booklets, microchip IDs, prescriptions, and lab results so they are always handy at the clinic.',
@@ -994,7 +994,7 @@ export const en = {
   'vault.deleteRecordAria': 'Delete health record',
   'vault.deleteExpenseAria': 'Delete expense',
   'vault.attachmentPreviewAria': 'Document preview',
-  'vault.plusRecordsTitle': 'PetDesk Plus — Unlimited Health Vault',
+  'vault.plusRecordsTitle': 'PetDesk Plus — Unlimited Health Records',
   'vault.plusRecordsBody':
     'Free plan includes up to {{free}} health records per pet. Upgrade to PetDesk Plus to store up to {{plus}} records.',
   'vault.plusExpensesTitle': 'PetDesk Plus — High-Volume Expense Tracking',

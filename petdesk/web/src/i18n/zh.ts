@@ -880,7 +880,7 @@ export const zh: Record<TranslationKey, string> = {
   'quickAction.customTypePlusBody':
     '免费版最多可创建 {{free}} 个自定义护理分类。升级 PetDesk Plus 可创建最多 {{plus}} 个分类。',
 
-  // Health Records & Expense Vault
+  // Health Records & Spend
   'vault.buttonLabel': '档案与账本',
   'vault.openAria': '打开 {{name}} 的健康档案与开支账本',
   'vault.title': '健康档案与开支账本',
