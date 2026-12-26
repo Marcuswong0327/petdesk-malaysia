@@ -285,7 +285,6 @@ export const ms: Record<TranslationKey, string> = {
   // My Pets & Mochi Avatar Studio
   'pets.title': 'Haiwan Saya',
   'pets.subtitle': 'Ketik avatar atau nama haiwan untuk sunting maklumat & gaya Mochi',
-  'pets.tapToEditHint': 'Ketik avatar atau nama untuk sunting',
   'pets.addPet': 'Tambah Haiwan',
   'pets.addNewPet': 'Tambah Haiwan Baharu',
   'pets.newPet': 'Haiwan Baharu',
@@ -435,7 +434,6 @@ export const ms: Record<TranslationKey, string> = {
   'gallery.closeBirthdayAria': 'Tutup penyunting hari lahir',
   'gallery.clear': 'Padam',
   'gallery.birthdayUpdateFailed': 'Tidak dapat mengemas kini hari lahir — dibatalkan.',
-  'gallery.styleMochi': 'Gaya Mochi',
   'gallery.noPetsTitle': 'Tambah haiwan untuk mulakan Galeri Tumbesaran',
   'gallery.noPetsBody':
     'Simpan sehingga 3 foto percuma setiap bulan bagi setiap haiwan, tambah kenangan lalu, dan saksikan tumbesaran mereka setiap bulan.',

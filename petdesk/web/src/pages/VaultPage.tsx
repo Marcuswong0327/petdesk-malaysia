@@ -2,7 +2,6 @@ import { useState } from 'react'
 import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import {
-  Check,
   ChevronDown,
   ChevronLeft,
   ChevronRight,
@@ -25,17 +24,18 @@ import {
   type HealthRecordType,
   type PetExpenseItem,
   type PetHealthRecordItem,
+  type PetItem,
 } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useToast } from '../contexts/ToastContext'
 import { useBodyScrollLock } from '../hooks/useBodyScrollLock'
-import { getLocalizedSpeciesLabel } from '../i18n'
 import { hasCustomPetAvatar } from '../lib/mochiAvatar'
 import { AppShell } from '../components/Layout/AppShell'
 import { PetAvatar } from '../components/Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
+import { PetDropdownItem } from '../components/Pets/PetDropdownItem'
 import { AddHealthRecordSheet } from '../components/Pets/AddHealthRecordSheet'
 import { AddExpenseSheet } from '../components/Pets/AddExpenseSheet'
 
@@ -124,6 +124,7 @@ export function VaultPage() {
   const [addExpenseOpen, setAddExpenseOpen] = useState(false)
   const [editingExpense, setEditingExpense] = useState<PetExpenseItem | null>(null)
   const [addPetOpen, setAddPetOpen] = useState(false)
+  const [editingPet, setEditingPet] = useState<PetItem | null>(null)
   const [plusNote, setPlusNote] = useState<'records' | 'expenses' | 'yearly' | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   useBodyScrollLock(Boolean(lightboxUrl))
@@ -269,44 +270,25 @@ export function VaultPage() {
                 </button>
 
                 {petMenuOpen && (
-                  <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-60 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
-                    {pets.map((pet) => {
-                      const active = pet.id === selectedPetId
-                      return (
-                        <button
-                          key={pet.id}
-                          type="button"
-                          onClick={() => {
-                            setSelectedPetId(pet.id)
-                            setPetMenuOpen(false)
-                            setPlusNote(null)
-                            setExpensePeriod('month')
-                          }}
-                          className={`flex w-full items-center justify-between gap-2 rounded-xl px-2.5 py-2 text-left text-xs font-bold cursor-pointer ${
-                            active
-                              ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                              : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
-                          }`}
-                        >
-                          <span className="flex min-w-0 items-center gap-2.5">
-                            <PetAvatar
-                              pet={pet}
-                              size="sm"
-                              shape="squircle"
-                              fallback="emoji"
-                              ring={hasCustomPetAvatar(pet.avatarUrl)}
-                            />
-                            <span className="min-w-0">
-                              <span className="block truncate font-extrabold">{pet.name}</span>
-                              <span className="block text-[10px] font-medium text-[var(--color-text-muted)]">
-                                {getLocalizedSpeciesLabel(language, pet.species)}
-                              </span>
-                            </span>
-                          </span>
-                          {active && <Check className="h-4 w-4 shrink-0" />}
-                        </button>
-                      )
-                    })}
+                  <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-64 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
+                    {pets.map((pet) => (
+                      <PetDropdownItem
+                        key={pet.id}
+                        pet={pet}
+                        active={pet.id === selectedPetId}
+                        avatarSize="sm"
+                        onSelect={() => {
+                          setSelectedPetId(pet.id)
+                          setPetMenuOpen(false)
+                          setPlusNote(null)
+                          setExpensePeriod('month')
+                        }}
+                        onEdit={() => {
+                          setPetMenuOpen(false)
+                          setEditingPet(pet)
+                        }}
+                      />
+                    ))}
                   </div>
                 )}
               </div>
@@ -816,6 +798,13 @@ export function VaultPage() {
         initialSection="details"
         onClose={() => setAddPetOpen(false)}
         onSaved={(newPet) => setSelectedPetId(newPet.id)}
+      />
+
+      <PetAvatarEditorSheet
+        open={Boolean(editingPet)}
+        pet={editingPet}
+        initialSection="avatar"
+        onClose={() => setEditingPet(null)}
       />
 
       {lightboxUrl &&

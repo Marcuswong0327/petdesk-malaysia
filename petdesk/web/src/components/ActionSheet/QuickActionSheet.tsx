@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
 import {
   ArrowLeft,
-  Check,
   ChevronDown,
   ChevronRight,
   ImagePlus,
@@ -20,6 +19,8 @@ import {
 import { BellColorIcon, GroomingSparkleIcon } from '../Icons/PetColorIcons'
 import { PetEmptyStateEmoji, PetSpeciesEmoji } from '../Icons/PetEmoji'
 import { PetAvatar } from '../Pets/PetAvatar'
+import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
+import { PetDropdownItem } from '../Pets/PetDropdownItem'
 import { MochiAvatarBuilder } from '../Pets/MochiAvatarBuilder'
 import {
   defaultEarsForSpecies,
@@ -113,6 +114,7 @@ function QuickActionSheetInner({
   const [stepDir, setStepDir] = useState<'forward' | 'back'>('forward')
   const [returnStepAfterPet, setReturnStepAfterPet] = useState<InternalStep>(initialView)
   const [petMenuOpen, setPetMenuOpen] = useState(false)
+  const [editingPet, setEditingPet] = useState<PetItem | null>(null)
   const [searchText, setSearchText] = useState('')
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const [upgradePromptOpen, setUpgradePromptOpen] = useState(false)
@@ -128,7 +130,7 @@ function QuickActionSheetInner({
   const { backdropRef, sheetRef } = useSheetSwipeToDismiss({
     open: true,
     onDismiss: onClose,
-    disabled: closing,
+    disabled: closing || Boolean(editingPet),
   })
 
   const goForward = (nextStep: InternalStep) => {
@@ -182,11 +184,11 @@ function QuickActionSheetInner({
   // Escape key close listener (external system sync — AGENTS.md Section 4.6)
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') requestClose()
+      if (e.key === 'Escape' && !editingPet) requestClose()
     }
     window.addEventListener('keydown', onKeyDown)
     return () => window.removeEventListener('keydown', onKeyDown)
-  }, [requestClose])
+  }, [requestClose, editingPet])
 
   const createPetMutation = useMutation({
     mutationFn: () =>
@@ -465,7 +467,9 @@ function QuickActionSheetInner({
 
   useBodyScrollLock(true)
 
-  return createPortal(
+  return (
+    <>
+      {createPortal(
     <div
       ref={backdropRef}
       role="dialog"
@@ -560,48 +564,25 @@ function QuickActionSheetInner({
                   </button>
 
                   {petMenuOpen && (
-                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-64 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-white p-2 shadow-xl">
+                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
                       <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                         {t('pets.switchPet')}
                       </p>
-                      {pets.map((pet) => {
-                        const active = pet.id === selectedPetId
-                        const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
-                        return (
-                          <button
-                            key={pet.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPetId(pet.id)
-                              setPetMenuOpen(false)
-                            }}
-                            className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-semibold transition cursor-pointer ${
-                              active
-                                ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                                : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
-                            }`}
-                          >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <PetAvatar
-                                pet={pet}
-                                size="md"
-                                shape="squircle"
-                                fallback="emoji"
-                                ring={hasCustom}
-                              />
-                              <span className="min-w-0">
-                                <span className="block truncate text-[13px] font-extrabold">
-                                  {pet.name}
-                                </span>
-                                <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
-                                  {getLocalizedSpeciesLabel(language, pet.species)}
-                                </span>
-                              </span>
-                            </span>
-                            {active && <Check className="h-4 w-4 shrink-0" />}
-                          </button>
-                        )
-                      })}
+                      {pets.map((pet) => (
+                        <PetDropdownItem
+                          key={pet.id}
+                          pet={pet}
+                          active={pet.id === selectedPetId}
+                          onSelect={() => {
+                            setSelectedPetId(pet.id)
+                            setPetMenuOpen(false)
+                          }}
+                          onEdit={() => {
+                            setPetMenuOpen(false)
+                            setEditingPet(pet)
+                          }}
+                        />
+                      ))}
                       <div className="my-1 border-t border-[var(--color-divider)]" />
                       <button
                         type="button"
@@ -1466,6 +1447,14 @@ function QuickActionSheetInner({
       </div>
     </div>,
     document.body
+      )}
+      <PetAvatarEditorSheet
+        open={Boolean(editingPet)}
+        pet={editingPet}
+        initialSection="avatar"
+        onClose={() => setEditingPet(null)}
+      />
+    </>
   )
 }
 

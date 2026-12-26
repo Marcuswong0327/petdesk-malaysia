@@ -282,7 +282,6 @@ export const en = {
   // My Pets & Mochi Avatar Studio
   'pets.title': 'My Pets',
   'pets.subtitle': 'Tap a pet avatar or name to edit details & Mochi style',
-  'pets.tapToEditHint': 'Tap avatar or name to edit',
   'pets.addPet': 'Add Pet',
   'pets.addNewPet': 'Add New Pet',
   'pets.newPet': 'New Pet',
@@ -430,7 +429,6 @@ export const en = {
   'gallery.closeBirthdayAria': 'Close birthday editor',
   'gallery.clear': 'Clear',
   'gallery.birthdayUpdateFailed': 'Could not update birthday — reverted.',
-  'gallery.styleMochi': 'Style Mochi',
   'gallery.noPetsTitle': 'Add your pet to start their Growth Gallery',
   'gallery.noPetsBody':
     'Save up to 3 free photos per month for each pet, backfill past memories, and watch them grow month by month.',

@@ -279,7 +279,6 @@ export const zh: Record<TranslationKey, string> = {
   // My Pets & Mochi Avatar Studio
   'pets.title': '我的宠物',
   'pets.subtitle': '点击宠物头像或名字即可编辑档案与麻薯形象',
-  'pets.tapToEditHint': '点击头像或名字编辑',
   'pets.addPet': '添加宠物',
   'pets.addNewPet': '添加新宠物',
   'pets.newPet': '新宠物',
@@ -425,7 +424,6 @@ export const zh: Record<TranslationKey, string> = {
   'gallery.closeBirthdayAria': '关闭生日编辑',
   'gallery.clear': '清除',
   'gallery.birthdayUpdateFailed': '无法更新生日，已恢复。',
-  'gallery.styleMochi': '装扮麻薯',
   'gallery.noPetsTitle': '添加宠物以开启成长相册',
   'gallery.noPetsBody': '每只宠物每月可免费保存 3 张照片，支持补录过往回忆，按月记录它们的成长点滴。',
   'gallery.addFirstPet': '添加第一只宠物',

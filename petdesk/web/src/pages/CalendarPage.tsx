@@ -50,10 +50,11 @@ import {
   getLocalizedCareCategoryLabel,
   getLocalizedReminderCategoryLabel,
   getLocalizedRepeatIntervalLabel,
-  getLocalizedSpeciesLabel,
 } from '../i18n'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
 import { PetAvatar } from '../components/Pets/PetAvatar'
+import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
+import { PetDropdownItem } from '../components/Pets/PetDropdownItem'
 import { PetFamilySheet } from '../components/Pets/PetFamilySheet'
 import { VetSummarySheet } from '../components/Pets/VetSummarySheet'
 import { useAuth } from '../contexts/AuthContext'
@@ -83,6 +84,7 @@ export function CalendarPage() {
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   const [familySheetPet, setFamilySheetPet] = useState<PetItem | null>(null)
   const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
+  const [editingPet, setEditingPet] = useState<PetItem | null>(null)
   useBodyScrollLock(Boolean(lightboxUrl))
 
   const visibleDays =
@@ -339,14 +341,14 @@ export function CalendarPage() {
                   </button>
 
                   {petMenuOpen && (
-                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-60 space-y-1 rounded-2xl border border-[var(--color-divider)] bg-white p-2 shadow-xl">
+                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
                       <button
                         type="button"
                         onClick={() => {
                           setPetFilterMode('all')
                           setPetMenuOpen(false)
                         }}
-                        className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer ${
+                        className={`motion-press flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-xs font-bold cursor-pointer ${
                           petFilterMode === 'all'
                             ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                             : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
@@ -361,48 +363,23 @@ export function CalendarPage() {
                         {petFilterMode === 'all' && <Check className="h-4 w-4 shrink-0" />}
                       </button>
 
-                      {pets.map((pet) => {
-                        const active = petFilterMode === 'selected' && pet.id === selectedPetId
-                        const hasCustom = hasCustomPetAvatar(pet.avatarUrl)
-                        return (
-                          <button
-                            key={pet.id}
-                            type="button"
-                            onClick={() => {
-                              setSelectedPetId(pet.id)
-                              setPetFilterMode('selected')
-                              setPetMenuOpen(false)
-                            }}
-                            className={`flex w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-left text-xs font-bold cursor-pointer ${
-                              active
-                                ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
-                                : 'text-[var(--color-text)] hover:bg-[var(--color-cream-soft)]'
-                            }`}
-                          >
-                            <span className="flex min-w-0 items-center gap-3">
-                              <PetAvatar
-                                pet={pet}
-                                size="md"
-                                shape="squircle"
-                                fallback="emoji"
-                                ring={hasCustom}
-                              />
-                              <span className="min-w-0">
-                                <span className="block truncate text-[13px] font-extrabold">
-                                  {pet.name}
-                                </span>
-                                <span className="block text-[11px] font-medium text-[var(--color-text-muted)]">
-                                  {getLocalizedSpeciesLabel(language, pet.species)}
-                                  {pet.accessRole === 'CAREGIVER' || (pet.memberCount ?? 0) > 0
-                                    ? ` · ${t('family.sharedBadge')}`
-                                    : ''}
-                                </span>
-                              </span>
-                            </span>
-                            {active && <Check className="h-4 w-4 shrink-0" />}
-                          </button>
-                        )
-                      })}
+                      {pets.map((pet) => (
+                        <PetDropdownItem
+                          key={pet.id}
+                          pet={pet}
+                          active={petFilterMode === 'selected' && pet.id === selectedPetId}
+                          showSharedBadge
+                          onSelect={() => {
+                            setSelectedPetId(pet.id)
+                            setPetFilterMode('selected')
+                            setPetMenuOpen(false)
+                          }}
+                          onEdit={() => {
+                            setPetMenuOpen(false)
+                            setEditingPet(pet)
+                          }}
+                        />
+                      ))}
                     </div>
                   )}
                 </div>
@@ -870,6 +847,13 @@ export function CalendarPage() {
         open={Boolean(vetSummaryPet)}
         pet={vetSummaryPet}
         onClose={() => setVetSummaryPet(null)}
+      />
+
+      <PetAvatarEditorSheet
+        open={Boolean(editingPet)}
+        pet={editingPet}
+        initialSection="avatar"
+        onClose={() => setEditingPet(null)}
       />
 
       {lightboxUrl &&
