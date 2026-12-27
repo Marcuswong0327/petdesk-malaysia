@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { FolderHeart, KeyRound, Lock, Pencil, Plus, Sparkles, Stethoscope, Users, X } from 'lucide-react'
+import { KeyRound, Lock, Pencil, Plus, Sparkles, Stethoscope, Users, Wallet, X } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -317,7 +317,7 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
                     aria-label={t('vault.openAria', { name: pet.name })}
                     className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-amber-500 hover:text-amber-700 dark:hover:text-amber-300 cursor-pointer"
                   >
-                    <FolderHeart className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <Wallet className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                     <span>{t('vault.buttonLabel')}</span>
                   </button>
 

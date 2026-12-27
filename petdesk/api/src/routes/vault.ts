@@ -6,43 +6,19 @@ import { HttpError } from '../lib/errors.js'
 import { parseCalendarDateInput } from '../lib/galleryRules.js'
 import { isProPlan } from '../lib/petSharingRules.js'
 import {
-  assertHealthRecordLimit,
   assertMonthlyExpenseLimit,
   assertYearlyExpenseInsightsAllowed,
   buildExpenseBreakdown,
   EXPENSE_CATEGORIES,
-  FREE_HEALTH_RECORD_LIMIT,
   FREE_MONTHLY_EXPENSE_LIMIT,
-  getHealthRecordLimit,
   getMonthlyExpenseLimit,
   getUtcMonthBounds,
   getUtcYearBounds,
-  HEALTH_RECORD_TYPES,
   MAX_EXPENSE_AMOUNT_CENTS,
   parseMonthKeyOrCurrent,
-  PRO_HEALTH_RECORD_LIMIT,
   PRO_MONTHLY_EXPENSE_LIMIT,
   toUtcMonthKey,
 } from '../lib/vaultRules.js'
-
-const createHealthRecordSchema = z.object({
-  recordType: z.enum(HEALTH_RECORD_TYPES),
-  title: z.string().trim().min(1, 'Record title is required').max(100),
-  providerName: z.string().trim().max(80).nullable().optional(),
-  referenceNo: z.string().trim().max(80).nullable().optional(),
-  recordedAt: z.string().trim().min(1, 'Record date is required').max(40),
-  expiresAt: z.string().trim().max(40).nullable().optional(),
-  note: z.string().trim().max(1000).nullable().optional(),
-  attachment: z
-    .object({
-      objectKey: z.string().min(1).max(500),
-      url: z.string().url().max(1000),
-    })
-    .nullable()
-    .optional(),
-})
-
-const updateHealthRecordSchema = createHealthRecordSchema.partial()
 
 const createExpenseSchema = z.object({
   category: z.enum(EXPENSE_CATEGORIES),
@@ -61,25 +37,6 @@ const createExpenseSchema = z.object({
 })
 
 const updateExpenseSchema = createExpenseSchema.partial()
-
-const HEALTH_RECORD_SELECT = {
-  id: true,
-  petId: true,
-  userId: true,
-  recordType: true,
-  title: true,
-  providerName: true,
-  referenceNo: true,
-  recordedAt: true,
-  expiresAt: true,
-  note: true,
-  attachmentObjectKey: true,
-  attachmentUrl: true,
-  createdAt: true,
-  user: {
-    select: { id: true, displayName: true },
-  },
-} as const
 
 const EXPENSE_SELECT = {
   id: true,
@@ -105,38 +62,6 @@ function resolveEffectivePlan(
   viewerPlan: string | null | undefined,
 ): string {
   return isProPlan(ownerPlan) || isProPlan(viewerPlan) ? 'PRO' : 'FREE'
-}
-
-function serializeRecord(r: {
-  id: string
-  petId: string
-  recordType: string
-  title: string
-  providerName: string | null
-  referenceNo: string | null
-  recordedAt: Date
-  expiresAt: Date | null
-  note: string | null
-  attachmentObjectKey: string | null
-  attachmentUrl: string | null
-  createdAt: Date
-  user: { id: string; displayName: string }
-}) {
-  return {
-    id: r.id,
-    petId: r.petId,
-    recordType: r.recordType,
-    title: r.title,
-    providerName: r.providerName,
-    referenceNo: r.referenceNo,
-    recordedAt: r.recordedAt.toISOString().slice(0, 10),
-    expiresAt: r.expiresAt ? r.expiresAt.toISOString().slice(0, 10) : null,
-    note: r.note,
-    attachmentObjectKey: r.attachmentObjectKey,
-    attachmentUrl: r.attachmentUrl,
-    createdAt: r.createdAt.toISOString(),
-    createdBy: r.user,
-  }
 }
 
 function serializeExpense(e: {
@@ -172,239 +97,6 @@ function serializeExpense(e: {
 }
 
 export const vaultRouter = Router()
-
-// --- HEALTH RECORDS ---
-
-vaultRouter.get('/pets/:petId/records', requireAuth, async (req: AuthedRequest, res, next) => {
-  try {
-    const userId = req.user!.id
-    const petId = String(req.params.petId)
-
-    const pet = await prisma.pet.findFirst({
-      where: {
-        id: petId,
-        OR: [{ userId }, { members: { some: { userId } } }],
-      },
-      select: {
-        id: true,
-        user: { select: { plan: true } },
-      },
-    })
-    if (!pet) {
-      throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
-    }
-
-    const effectivePlan = resolveEffectivePlan(pet.user.plan, req.user!.plan)
-    const rows = await prisma.petHealthRecord.findMany({
-      where: { petId, deletedAt: null },
-      select: HEALTH_RECORD_SELECT,
-      orderBy: [{ recordedAt: 'desc' }, { id: 'desc' }],
-      take: PRO_HEALTH_RECORD_LIMIT,
-    })
-
-    const effectiveLimit = getHealthRecordLimit(effectivePlan)
-
-    res.json({
-      items: rows.map(serializeRecord),
-      quota: {
-        currentCount: rows.length,
-        freeLimit: FREE_HEALTH_RECORD_LIMIT,
-        plusLimit: PRO_HEALTH_RECORD_LIMIT,
-        effectiveLimit,
-        plan: effectivePlan,
-        canAddMore: rows.length < effectiveLimit,
-      },
-    })
-  } catch (err) {
-    next(err)
-  }
-})
-
-vaultRouter.post('/pets/:petId/records', requireAuth, async (req: AuthedRequest, res, next) => {
-  try {
-    const parsed = createHealthRecordSchema.safeParse(req.body)
-    if (!parsed.success) {
-      throw new HttpError(
-        400,
-        parsed.error.issues[0]?.message || 'Invalid health record',
-        'VALIDATION_ERROR',
-      )
-    }
-
-    const userId = req.user!.id
-    const viewerPlan = req.user!.plan
-    const petId = String(req.params.petId)
-    const recordedAt = parseCalendarDateInput(parsed.data.recordedAt, 'recordedAt')
-    const expiresAt =
-      parsed.data.expiresAt && parsed.data.expiresAt.length > 0
-        ? parseCalendarDateInput(parsed.data.expiresAt, 'expiresAt')
-        : null
-
-    const created = await prisma.$transaction(async (tx) => {
-      const [lockedPet] = await tx.$queryRaw<Array<{ id: string; user_id: string }>>`
-        SELECT id, user_id FROM "pets" WHERE id = ${petId} FOR UPDATE
-      `
-      if (!lockedPet) {
-        throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
-      }
-
-      if (lockedPet.user_id !== userId) {
-        const membership = await tx.petMember.findUnique({
-          where: { petId_userId: { petId, userId } },
-          select: { id: true },
-        })
-        if (!membership) {
-          throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
-        }
-      }
-
-      const [owner, existingCount] = await Promise.all([
-        lockedPet.user_id === userId
-          ? Promise.resolve({ plan: viewerPlan })
-          : tx.user.findUnique({
-              where: { id: lockedPet.user_id },
-              select: { plan: true },
-            }),
-        tx.petHealthRecord.count({
-          where: { petId, deletedAt: null },
-        }),
-      ])
-
-      const effectivePlan = resolveEffectivePlan(owner?.plan, viewerPlan)
-      assertHealthRecordLimit(existingCount, effectivePlan)
-
-      return tx.petHealthRecord.create({
-        data: {
-          petId,
-          userId,
-          recordType: parsed.data.recordType,
-          title: parsed.data.title,
-          providerName: parsed.data.providerName || null,
-          referenceNo: parsed.data.referenceNo || null,
-          recordedAt,
-          expiresAt,
-          note: parsed.data.note || null,
-          attachmentObjectKey: parsed.data.attachment?.objectKey ?? null,
-          attachmentUrl: parsed.data.attachment?.url ?? null,
-        },
-        select: HEALTH_RECORD_SELECT,
-      })
-    })
-
-    res.status(201).json({ record: serializeRecord(created) })
-  } catch (err) {
-    next(err)
-  }
-})
-
-vaultRouter.patch(
-  '/pets/:petId/records/:recordId',
-  requireAuth,
-  async (req: AuthedRequest, res, next) => {
-    try {
-      const parsed = updateHealthRecordSchema.safeParse(req.body)
-      if (!parsed.success) {
-        throw new HttpError(
-          400,
-          parsed.error.issues[0]?.message || 'Invalid health record update',
-          'VALIDATION_ERROR',
-        )
-      }
-
-      const userId = req.user!.id
-      const petId = String(req.params.petId)
-      const recordId = String(req.params.recordId)
-
-      const existing = await prisma.petHealthRecord.findFirst({
-        where: {
-          id: recordId,
-          petId,
-          deletedAt: null,
-          OR: [{ userId }, { pet: { userId } }],
-        },
-        select: { id: true },
-      })
-      if (!existing) {
-        throw new HttpError(404, 'Health record not found', 'NOT_FOUND')
-      }
-
-      const data: {
-        recordType?: string
-        title?: string
-        providerName?: string | null
-        referenceNo?: string | null
-        recordedAt?: Date
-        expiresAt?: Date | null
-        note?: string | null
-        attachmentObjectKey?: string | null
-        attachmentUrl?: string | null
-      } = {}
-
-      if (parsed.data.recordType !== undefined) data.recordType = parsed.data.recordType
-      if (parsed.data.title !== undefined) data.title = parsed.data.title
-      if (parsed.data.providerName !== undefined) {
-        data.providerName = parsed.data.providerName || null
-      }
-      if (parsed.data.referenceNo !== undefined) {
-        data.referenceNo = parsed.data.referenceNo || null
-      }
-      if (parsed.data.recordedAt !== undefined) {
-        data.recordedAt = parseCalendarDateInput(parsed.data.recordedAt, 'recordedAt')
-      }
-      if (parsed.data.expiresAt !== undefined) {
-        data.expiresAt =
-          parsed.data.expiresAt && parsed.data.expiresAt.length > 0
-            ? parseCalendarDateInput(parsed.data.expiresAt, 'expiresAt')
-            : null
-      }
-      if (parsed.data.note !== undefined) data.note = parsed.data.note || null
-      if (parsed.data.attachment !== undefined) {
-        data.attachmentObjectKey = parsed.data.attachment?.objectKey ?? null
-        data.attachmentUrl = parsed.data.attachment?.url ?? null
-      }
-
-      const updated = await prisma.petHealthRecord.update({
-        where: { id: existing.id },
-        data,
-        select: HEALTH_RECORD_SELECT,
-      })
-
-      res.json({ record: serializeRecord(updated) })
-    } catch (err) {
-      next(err)
-    }
-  },
-)
-
-vaultRouter.delete(
-  '/pets/:petId/records/:recordId',
-  requireAuth,
-  async (req: AuthedRequest, res, next) => {
-    try {
-      const userId = req.user!.id
-      const petId = String(req.params.petId)
-      const recordId = String(req.params.recordId)
-
-      const updated = await prisma.petHealthRecord.updateMany({
-        where: {
-          id: recordId,
-          petId,
-          deletedAt: null,
-          OR: [{ userId }, { pet: { userId } }],
-        },
-        data: { deletedAt: new Date() },
-      })
-
-      if (updated.count === 0) {
-        throw new HttpError(404, 'Health record not found', 'NOT_FOUND')
-      }
-
-      res.json({ ok: true })
-    } catch (err) {
-      next(err)
-    }
-  },
-)
 
 // --- EXPENSES ---
 

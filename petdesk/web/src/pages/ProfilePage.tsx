@@ -15,7 +15,7 @@ import {
 } from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useFeedback } from '../contexts/FeedbackContext'
@@ -56,6 +56,19 @@ export function ProfilePage() {
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
   const [bio, setBio] = useState(user?.bio ?? '')
 
+  // Keep own profile stats (Following, Followers, Likes & Collections, Rewards) synced on every visit
+  useQuery({
+    queryKey: ['profile', 'me', user?.id ?? null],
+    queryFn: async () => {
+      const res = await api.getMe()
+      patchAuthMe(queryClient, () => res.user)
+      return res.user
+    },
+    enabled: Boolean(user?.id),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
+
   const myPostsQuery = useInfiniteQuery({
     queryKey: ['my-posts'],
     queryFn: ({ pageParam }) => api.getMyPosts(pageParam ?? undefined),
@@ -80,6 +93,10 @@ export function ProfilePage() {
   >({
     mutationFn: (payload) => api.patchMe(payload),
     onMutate: async (payload) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['auth', 'me'] }),
+        queryClient.cancelQueries({ queryKey: ['profile', 'me'] }),
+      ])
       const snapshot = snapshotQueryCaches(queryClient, [['auth', 'me']])
       patchAuthMe(queryClient, (me) => ({
         ...me,

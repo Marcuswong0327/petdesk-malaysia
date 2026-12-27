@@ -1,34 +1,17 @@
 import { describe, expect, it } from 'vitest'
 import { HttpError } from './errors.js'
 import {
-  assertHealthRecordLimit,
   assertMonthlyExpenseLimit,
   assertYearlyExpenseInsightsAllowed,
   buildExpenseBreakdown,
-  FREE_HEALTH_RECORD_LIMIT,
   FREE_MONTHLY_EXPENSE_LIMIT,
   getUtcMonthBounds,
   getUtcYearBounds,
   parseMonthKeyOrCurrent,
-  PRO_HEALTH_RECORD_LIMIT,
   PRO_MONTHLY_EXPENSE_LIMIT,
 } from './vaultRules.js'
 
 describe('vaultRules', () => {
-  it('enforces FREE (5) vs PRO (100) health record limits', () => {
-    expect(() => assertHealthRecordLimit(FREE_HEALTH_RECORD_LIMIT - 1, 'FREE')).not.toThrow()
-    try {
-      assertHealthRecordLimit(FREE_HEALTH_RECORD_LIMIT, 'FREE')
-      expect.unreachable('should reject 6th record on FREE')
-    } catch (err) {
-      expect(err).toBeInstanceOf(HttpError)
-      expect((err as HttpError).status).toBe(403)
-      expect((err as HttpError).code).toBe('UPGRADE_REQUIRED')
-    }
-    expect(() => assertHealthRecordLimit(FREE_HEALTH_RECORD_LIMIT, 'PRO')).not.toThrow()
-    expect(() => assertHealthRecordLimit(PRO_HEALTH_RECORD_LIMIT, 'PRO')).toThrow(HttpError)
-  })
-
   it('enforces FREE (15/mo) vs PRO (200/mo) expense limits and yearly insights gate', () => {
     expect(() => assertMonthlyExpenseLimit(FREE_MONTHLY_EXPENSE_LIMIT - 1, 'FREE')).not.toThrow()
     try {

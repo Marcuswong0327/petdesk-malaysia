@@ -11,7 +11,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Circle,
-  FolderHeart,
+  Wallet,
   Loader2,
   PawPrint,
   Plus,
@@ -414,7 +414,7 @@ export function CalendarPage() {
                     to="/vault"
                     className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95"
                   >
-                    <FolderHeart className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
+                    <Wallet className="h-3.5 w-3.5 text-amber-600 dark:text-amber-400" />
                     <span>{t('vault.buttonLabel')}</span>
                   </Link>
                 </>
