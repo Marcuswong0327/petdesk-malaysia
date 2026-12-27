@@ -34,6 +34,8 @@ export function UserProfilePage() {
     queryKey: ['user-profile', userId],
     queryFn: () => api.getUserProfile(userId),
     enabled: Boolean(userId) && !isOwnProfile,
+    staleTime: 0,
+    refetchOnMount: 'always',
   })
 
   const postsQuery = useInfiniteQuery({

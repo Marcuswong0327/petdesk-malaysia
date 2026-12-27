@@ -16,6 +16,7 @@ import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRule
 import { SUPPORTED_LOCALES, SUPPORTED_THEMES } from '../lib/userPreferences.js'
 import { recordUserClientStatus } from '../services/referralService.js'
 import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
+import { getUserSocialCounts } from '../services/userSocialStats.js'
 
 const clientStatusSchema = z.object({
   isStandalone: z.boolean().optional(),
@@ -47,27 +48,19 @@ const PUBLIC_PROFILE_SELECT = {
   createdAt: true,
 } as const
 
-async function getUserLikesAndCollectionsCount(userId: string): Promise<number> {
-  const agg = await prisma.post.aggregate({
-    where: { authorId: userId, deletedAt: null },
-    _sum: { likeCount: true, starCount: true },
-  })
-  return (agg._sum.likeCount ?? 0) + (agg._sum.starCount ?? 0)
-}
-
 export const usersRouter = Router()
 
 usersRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
   try {
     const userId = req.user!.id
-    const [user, savedCount, likesAndCollectionsCount] = await Promise.all([
+    const [user, savedCount, socialCounts] = await Promise.all([
       prisma.user.findUnique({ where: { id: userId }, select: USER_SELECT }),
       prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
-      getUserLikesAndCollectionsCount(userId),
+      getUserSocialCounts(userId),
     ])
     if (!user) throw new HttpError(404, 'User not found', 'NOT_FOUND')
     res.json({
-      user: { ...user, isAdmin: req.user!.isAdmin, savedCount, likesAndCollectionsCount },
+      user: { ...user, ...socialCounts, isAdmin: req.user!.isAdmin, savedCount },
     })
   } catch (err) {
     next(err)
@@ -82,7 +75,7 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     }
 
     const userId = req.user!.id
-    const [updated, savedCount, likesAndCollectionsCount] = await Promise.all([
+    const [updated, savedCount, socialCounts] = await Promise.all([
       prisma.user.update({
         where: { id: userId },
         data: {
@@ -95,11 +88,11 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
         select: USER_SELECT,
       }),
       prisma.postStar.count({ where: { userId, post: { deletedAt: null } } }),
-      getUserLikesAndCollectionsCount(userId),
+      getUserSocialCounts(userId),
     ])
 
     res.json({
-      user: { ...updated, isAdmin: req.user!.isAdmin, savedCount, likesAndCollectionsCount },
+      user: { ...updated, ...socialCounts, isAdmin: req.user!.isAdmin, savedCount },
     })
   } catch (err) {
     next(err)
@@ -227,7 +220,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
     const targetUserId = String(req.params.userId)
     const viewerId = req.user!.id
 
-    const [profile, followRow, likesAndCollectionsCount] = await Promise.all([
+    const [profile, followRow, socialCounts] = await Promise.all([
       prisma.user.findUnique({
         where: { id: targetUserId },
         select: PUBLIC_PROFILE_SELECT,
@@ -243,7 +236,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
             select: { followingId: true },
           })
         : Promise.resolve(null),
-      getUserLikesAndCollectionsCount(targetUserId),
+      getUserSocialCounts(targetUserId),
     ])
 
     if (!profile) {
@@ -253,7 +246,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
     res.json({
       user: {
         ...profile,
-        likesAndCollectionsCount,
+        ...socialCounts,
         createdAt: profile.createdAt.toISOString(),
         isMe: targetUserId === viewerId,
         isFollowing: Boolean(followRow),
@@ -327,10 +320,11 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
     const result = await prisma.$transaction(async (tx) => {
       const target = await tx.user.findUnique({
         where: { id: targetUserId },
-        select: { id: true, followersCount: true },
+        select: { id: true },
       })
       if (!target) throw new HttpError(404, 'User not found', 'NOT_FOUND')
 
+      let newlyFollowed = true
       try {
         await tx.follow.create({
           data: { followerId, followingId: targetUserId },
@@ -338,25 +332,33 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
         })
       } catch (err) {
         if (isPrismaErrorCode(err, 'P2002')) {
-          return { isFollowing: true, followersCount: target.followersCount, newlyFollowed: false }
+          newlyFollowed = false
+        } else {
+          throw err
         }
-        throw err
       }
 
-      const [updatedTarget] = await Promise.all([
-        tx.user.update({
-          where: { id: targetUserId },
-          data: { followersCount: { increment: 1 } },
-          select: { followersCount: true },
-        }),
-        tx.user.update({
-          where: { id: followerId },
-          data: { followingCount: { increment: 1 } },
-          select: { id: true },
-        }),
+      if (newlyFollowed) {
+        await Promise.all([
+          tx.user.update({
+            where: { id: targetUserId },
+            data: { followersCount: { increment: 1 } },
+            select: { id: true },
+          }),
+          tx.user.update({
+            where: { id: followerId },
+            data: { followingCount: { increment: 1 } },
+            select: { id: true },
+          }),
+        ])
+      }
+
+      const [followersCount, followingCount] = await Promise.all([
+        tx.follow.count({ where: { followingId: targetUserId } }),
+        tx.follow.count({ where: { followerId } }),
       ])
 
-      return { isFollowing: true, followersCount: updatedTarget.followersCount, newlyFollowed: true }
+      return { isFollowing: true, followersCount, followingCount, newlyFollowed }
     })
 
     if (result.newlyFollowed) {
@@ -375,7 +377,11 @@ usersRouter.post('/:userId/follow', requireAuth, async (req: AuthedRequest, res,
       })
     }
 
-    res.json({ isFollowing: result.isFollowing, followersCount: result.followersCount })
+    res.json({
+      isFollowing: result.isFollowing,
+      followersCount: result.followersCount,
+      followingCount: result.followingCount,
+    })
   } catch (err) {
     next(err)
   }
@@ -389,7 +395,7 @@ usersRouter.delete('/:userId/follow', requireAuth, async (req: AuthedRequest, re
     const result = await prisma.$transaction(async (tx) => {
       const target = await tx.user.findUnique({
         where: { id: targetUserId },
-        select: { id: true, followersCount: true },
+        select: { id: true },
       })
       if (!target) throw new HttpError(404, 'User not found', 'NOT_FOUND')
 
@@ -397,27 +403,25 @@ usersRouter.delete('/:userId/follow', requireAuth, async (req: AuthedRequest, re
         where: { followerId, followingId: targetUserId },
       })
 
-      if (deleted.count === 0) {
-        return { isFollowing: false, followersCount: target.followersCount }
+      if (deleted.count > 0) {
+        await Promise.all([
+          tx.user.updateMany({
+            where: { id: targetUserId, followersCount: { gt: 0 } },
+            data: { followersCount: { decrement: 1 } },
+          }),
+          tx.user.updateMany({
+            where: { id: followerId, followingCount: { gt: 0 } },
+            data: { followingCount: { decrement: 1 } },
+          }),
+        ])
       }
 
-      await Promise.all([
-        tx.user.updateMany({
-          where: { id: targetUserId, followersCount: { gt: 0 } },
-          data: { followersCount: { decrement: 1 } },
-        }),
-        tx.user.updateMany({
-          where: { id: followerId, followingCount: { gt: 0 } },
-          data: { followingCount: { decrement: 1 } },
-        }),
+      const [followersCount, followingCount] = await Promise.all([
+        tx.follow.count({ where: { followingId: targetUserId } }),
+        tx.follow.count({ where: { followerId } }),
       ])
 
-      const refreshed = await tx.user.findUnique({
-        where: { id: targetUserId },
-        select: { followersCount: true },
-      })
-
-      return { isFollowing: false, followersCount: refreshed?.followersCount ?? 0 }
+      return { isFollowing: false, followersCount, followingCount }
     })
 
     res.json(result)

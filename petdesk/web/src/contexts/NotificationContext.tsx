@@ -141,6 +141,13 @@ export function NotificationProvider({ children }: { children: ReactNode }) {
       if (msg.type === 'DIRECT_MESSAGE') {
         void queryClient.invalidateQueries({ queryKey: ['dm'] })
       }
+      if (msg.type === 'NEW_FOLLOWER' || msg.type === 'POST_LIKE') {
+        void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+        void queryClient.invalidateQueries({ queryKey: ['profile', 'me'] })
+        if (msg.type === 'POST_LIKE') {
+          void queryClient.invalidateQueries({ queryKey: ['my-posts'] })
+        }
+      }
     }
 
     void subscribeForegroundPush((msg) => {

@@ -1,17 +1,14 @@
 import { useState } from 'react'
 import { createPortal } from 'react-dom'
-import { useSearchParams } from 'react-router-dom'
 import {
   ChevronDown,
   ChevronLeft,
   ChevronRight,
-  FileHeart,
   Loader2,
   Lock,
   Pencil,
   Plus,
   Receipt,
-  ShieldCheck,
   Sparkles,
   Trash2,
   Wallet,
@@ -21,9 +18,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   api,
   type ExpenseCategory,
-  type HealthRecordType,
   type PetExpenseItem,
-  type PetHealthRecordItem,
   type PetItem,
 } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
@@ -36,18 +31,7 @@ import { AppShell } from '../components/Layout/AppShell'
 import { PetAvatar } from '../components/Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
 import { PetDropdownItem } from '../components/Pets/PetDropdownItem'
-import { AddHealthRecordSheet } from '../components/Pets/AddHealthRecordSheet'
 import { AddExpenseSheet } from '../components/Pets/AddExpenseSheet'
-
-const RECORD_FILTERS: readonly ('ALL' | HealthRecordType)[] = [
-  'ALL',
-  'VACCINE',
-  'VET_VISIT',
-  'LAB_RESULT',
-  'PRESCRIPTION',
-  'MICROCHIP',
-  'INSURANCE',
-]
 
 const EXPENSE_BAR_COLORS: Record<ExpenseCategory, string> = {
   VET: '#F5842B',
@@ -96,45 +80,23 @@ function formatRm(cents: number): string {
   })}`
 }
 
-function getExpiryState(expiresAt: string | null): 'none' | 'expired' | 'soon' | 'ok' {
-  if (!expiresAt) return 'none'
-  const diffDays = Math.ceil(
-    (new Date(`${expiresAt}T00:00:00`).getTime() - Date.now()) / (24 * 60 * 60 * 1000),
-  )
-  if (diffDays < 0) return 'expired'
-  if (diffDays <= 30) return 'soon'
-  return 'ok'
-}
-
 export function VaultPage() {
   const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
   const { user } = useAuth()
   const { language, t } = useLanguage()
   const { pets, petsLoading, selectedPet, selectedPetId, setSelectedPetId } = useQuickAction()
   const { showToast } = useToast()
 
-  const activeTab = searchParams.get('tab') === 'expenses' ? 'expenses' : 'records'
   const [petMenuOpen, setPetMenuOpen] = useState(false)
-  const [recordFilter, setRecordFilter] = useState<'ALL' | HealthRecordType>('ALL')
   const [monthKey, setMonthKey] = useState<string>(() => getCurrentMonthKey())
   const [expensePeriod, setExpensePeriod] = useState<'month' | 'year'>('month')
-  const [addRecordOpen, setAddRecordOpen] = useState(false)
-  const [editingRecord, setEditingRecord] = useState<PetHealthRecordItem | null>(null)
   const [addExpenseOpen, setAddExpenseOpen] = useState(false)
   const [editingExpense, setEditingExpense] = useState<PetExpenseItem | null>(null)
   const [addPetOpen, setAddPetOpen] = useState(false)
   const [editingPet, setEditingPet] = useState<PetItem | null>(null)
-  const [plusNote, setPlusNote] = useState<'records' | 'expenses' | 'yearly' | null>(null)
+  const [plusNote, setPlusNote] = useState<'expenses' | 'yearly' | null>(null)
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   useBodyScrollLock(Boolean(lightboxUrl))
-
-  const recordsQuery = useQuery({
-    queryKey: ['vault-records', selectedPetId],
-    queryFn: () => api.getPetHealthRecords(selectedPetId!),
-    enabled: Boolean(selectedPetId) && activeTab === 'records',
-    staleTime: 15_000,
-  })
 
   const expensesQuery = useQuery({
     queryKey: ['vault-expenses', selectedPetId, monthKey, expensePeriod],
@@ -143,19 +105,8 @@ export function VaultPage() {
         month: monthKey,
         period: expensePeriod,
       }),
-    enabled: Boolean(selectedPetId) && activeTab === 'expenses',
+    enabled: Boolean(selectedPetId),
     staleTime: 15_000,
-  })
-
-  const deleteRecordMutation = useMutation({
-    mutationFn: (recordId: string) => api.deletePetHealthRecord(selectedPetId!, recordId),
-    onSuccess: () => {
-      void queryClient.invalidateQueries({ queryKey: ['vault-records', selectedPetId] })
-      showToast({ message: t('vault.recordDeleted'), tone: 'success' })
-    },
-    onError: (err) => {
-      showToast(err instanceof Error ? err.message : t('vault.deleteFailed'))
-    },
   })
 
   const deleteExpenseMutation = useMutation({
@@ -169,40 +120,18 @@ export function VaultPage() {
     },
   })
 
-  const setTab = (tab: 'records' | 'expenses') => {
-    setPlusNote(null)
-    setSearchParams({ tab }, { replace: true })
-  }
-
-  const allRecords = recordsQuery.data?.items ?? []
-  const filteredRecords =
-    recordFilter === 'ALL'
-      ? allRecords
-      : allRecords.filter((r) => r.recordType === recordFilter)
-  const recordsQuota = recordsQuery.data?.quota
-
   const expensesData = expensesQuery.data
   const expensesQuota = expensesData?.quota
   const isOwnerOfSelected = (selectedPet?.accessRole ?? 'OWNER') === 'OWNER'
 
   const handleOpenAdd = () => {
-    if (activeTab === 'records') {
-      if (recordsQuota && !recordsQuota.canAddMore) {
-        setPlusNote('records')
-        return
-      }
-      setPlusNote(null)
-      setEditingRecord(null)
-      setAddRecordOpen(true)
-    } else {
-      if (expensesQuota && !expensesQuota.canAddMoreThisMonth) {
-        setPlusNote('expenses')
-        return
-      }
-      setPlusNote(null)
-      setEditingExpense(null)
-      setAddExpenseOpen(true)
+    if (expensesQuota && !expensesQuota.canAddMoreThisMonth) {
+      setPlusNote('expenses')
+      return
     }
+    setPlusNote(null)
+    setEditingExpense(null)
+    setAddExpenseOpen(true)
   }
 
   const handleSelectExpensePeriod = (next: 'month' | 'year') => {
@@ -216,7 +145,7 @@ export function VaultPage() {
 
   return (
     <AppShell>
-      {/* Top Warm PetDesk Vault Header */}
+      {/* Top Warm PetDesk Spend Header */}
       <section className="overflow-visible rounded-3xl border border-[var(--color-divider)] bg-[var(--color-surface)] shadow-xs">
         <div className="rounded-3xl bg-[var(--color-accent)] px-4 pb-4 pt-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -236,12 +165,12 @@ export function VaultPage() {
                 className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-3.5 py-2 text-xs font-bold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
               >
                 <Plus className="h-4 w-4" />
-                {activeTab === 'records' ? t('vault.addRecord') : t('vault.addExpense')}
+                {t('vault.addExpense')}
               </button>
             )}
           </div>
 
-          {/* Pet Switcher + Segmented Tab Toggle */}
+          {/* Pet Switcher */}
           {selectedPet && (
             <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
               <div className="relative">
@@ -292,34 +221,6 @@ export function VaultPage() {
                   </div>
                 )}
               </div>
-
-              {/* 2-Tab Segmented Switch */}
-              <div className="inline-flex rounded-full bg-[var(--color-surface)] p-1 shadow-xs">
-                <button
-                  type="button"
-                  onClick={() => setTab('records')}
-                  className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold cursor-pointer ${
-                    activeTab === 'records'
-                      ? 'bg-[var(--color-primary)] text-white shadow-2xs'
-                      : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
-                  }`}
-                >
-                  <FileHeart className="h-3.5 w-3.5" />
-                  {t('vault.tabRecords')}
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setTab('expenses')}
-                  className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3 py-1 text-xs font-bold cursor-pointer ${
-                    activeTab === 'expenses'
-                      ? 'bg-[var(--color-secondary)] text-white shadow-2xs'
-                      : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
-                  }`}
-                >
-                  <Wallet className="h-3.5 w-3.5" />
-                  {t('vault.tabExpenses')}
-                </button>
-              </div>
             </div>
           )}
         </div>
@@ -332,24 +233,17 @@ export function VaultPage() {
             <Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
             <div className="text-xs">
               <p className="font-heading font-extrabold text-amber-900 dark:text-amber-200">
-                {plusNote === 'records'
-                  ? t('vault.plusRecordsTitle')
-                  : plusNote === 'yearly'
-                    ? t('vault.plusYearlyTitle')
-                    : t('vault.plusExpensesTitle')}
+                {plusNote === 'yearly'
+                  ? t('vault.plusYearlyTitle')
+                  : t('vault.plusExpensesTitle')}
               </p>
               <p className="mt-0.5 leading-relaxed text-amber-800 dark:text-amber-200/90">
-                {plusNote === 'records'
-                  ? t('vault.plusRecordsBody', {
-                      free: recordsQuota?.freeLimit ?? 5,
-                      plus: recordsQuota?.plusLimit ?? 100,
-                    })
-                  : plusNote === 'yearly'
-                    ? t('vault.plusYearlyBody')
-                    : t('vault.plusExpensesBody', {
-                        free: expensesQuota?.freeMonthlyLimit ?? 15,
-                        plus: expensesQuota?.plusMonthlyLimit ?? 200,
-                      })}
+                {plusNote === 'yearly'
+                  ? t('vault.plusYearlyBody')
+                  : t('vault.plusExpensesBody', {
+                      free: expensesQuota?.freeMonthlyLimit ?? 15,
+                      plus: expensesQuota?.plusMonthlyLimit ?? 200,
+                    })}
               </p>
             </div>
           </div>
@@ -371,7 +265,7 @@ export function VaultPage() {
         </div>
       ) : !selectedPet ? (
         <div className="petdesk-card mt-4 flex flex-col items-center px-6 py-12 text-center">
-          <ShieldCheck className="h-10 w-10 text-[var(--color-primary)]" />
+          <Wallet className="h-10 w-10 text-[var(--color-primary)]" />
           <p className="mt-3 font-heading text-base font-extrabold text-[var(--color-text)]">
             {t('vault.noPetsTitle')}
           </p>
@@ -387,167 +281,8 @@ export function VaultPage() {
             {t('pets.addPet')}
           </button>
         </div>
-      ) : activeTab === 'records' ? (
-        /* TAB 1: HEALTH RECORDS */
-        <section key="records-tab" className="motion-page-enter mt-4 space-y-3">
-          {/* Filter + Quota Strip */}
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex flex-wrap gap-1.5">
-              {RECORD_FILTERS.map((key) => {
-                const active = recordFilter === key
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    onClick={() => setRecordFilter(key)}
-                    className={`motion-press petdesk-pill px-3 py-1 text-[11px] font-bold cursor-pointer ${
-                      active
-                        ? 'bg-[var(--color-text)] text-[var(--color-surface)]'
-                        : 'border border-[var(--color-divider)] bg-[var(--color-surface)] text-[var(--color-text-soft)] hover:border-[var(--color-primary)]'
-                    }`}
-                  >
-                    {key === 'ALL'
-                      ? t('vault.filterAll')
-                      : t(`vault.recordType.${key}` as const)}
-                  </button>
-                )
-              })}
-            </div>
-
-            {recordsQuota && (
-              <span className="rounded-full bg-[var(--color-cream-soft)] px-2.5 py-1 text-[10px] font-bold text-[var(--color-text-soft)]">
-                {t('vault.recordsQuotaBadge', {
-                  used: recordsQuota.currentCount,
-                  limit: recordsQuota.effectiveLimit,
-                })}
-              </span>
-            )}
-          </div>
-
-          {recordsQuery.isLoading ? (
-            <div className="flex justify-center py-12">
-              <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
-            </div>
-          ) : filteredRecords.length === 0 ? (
-            <div className="petdesk-card flex flex-col items-center px-6 py-12 text-center">
-              <FileHeart className="h-10 w-10 text-[var(--color-primary)]/80" />
-              <p className="mt-3 font-heading text-sm font-extrabold text-[var(--color-text)]">
-                {t('vault.emptyRecordsTitle')}
-              </p>
-              <p className="mt-1 max-w-xs text-xs text-[var(--color-text-muted)]">
-                {t('vault.emptyRecordsBody')}
-              </p>
-              <button
-                type="button"
-                onClick={handleOpenAdd}
-                className="motion-press petdesk-pill mt-4 inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-bold text-white cursor-pointer"
-              >
-                <Plus className="h-3.5 w-3.5" />
-                {t('vault.addRecord')}
-              </button>
-            </div>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredRecords.map((rec) => {
-                const expState = getExpiryState(rec.expiresAt)
-                const canDelete = isOwnerOfSelected || rec.createdBy.id === user?.id
-                return (
-                  <div
-                    key={rec.id}
-                    className="petdesk-card flex items-start justify-between gap-3 p-4"
-                  >
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="rounded-full bg-[var(--color-primary-soft)] px-2.5 py-0.5 text-[10px] font-extrabold text-[var(--color-primary)]">
-                          {t(`vault.recordType.${rec.recordType}` as const)}
-                        </span>
-                        <p className="text-sm font-extrabold text-[var(--color-text)]">
-                          {rec.title}
-                        </p>
-                      </div>
-
-                      <div className="mt-1.5 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-[11px] text-[var(--color-text-muted)]">
-                        <span>{formatShortDate(rec.recordedAt, language)}</span>
-                        {rec.providerName && <span>· {rec.providerName}</span>}
-                        {rec.referenceNo && (
-                          <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 font-mono text-[10px] font-bold text-[var(--color-text-soft)]">
-                            #{rec.referenceNo}
-                          </span>
-                        )}
-                        {rec.expiresAt && (
-                          <span
-                            className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                              expState === 'expired'
-                                ? 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300'
-                                : expState === 'soon'
-                                  ? 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'
-                                  : 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                            }`}
-                          >
-                            {t('vault.dueBadge', {
-                              date: formatShortDate(rec.expiresAt, language),
-                            })}
-                          </span>
-                        )}
-                        {rec.createdBy.id !== user?.id && (
-                          <span>· {t('family.byMember', { name: rec.createdBy.displayName })}</span>
-                        )}
-                      </div>
-
-                      {rec.note && (
-                        <p className="mt-1.5 whitespace-pre-wrap text-xs text-[var(--color-text-soft)]">
-                          {rec.note}
-                        </p>
-                      )}
-
-                      {rec.attachmentUrl && (
-                        <button
-                          type="button"
-                          onClick={() => setLightboxUrl(rec.attachmentUrl)}
-                          className="mt-2.5 h-16 w-16 overflow-hidden rounded-xl border border-[var(--color-divider)] cursor-zoom-in"
-                        >
-                          <img
-                            src={rec.attachmentUrl}
-                            alt={rec.title}
-                            className="h-full w-full object-cover"
-                          />
-                        </button>
-                      )}
-                    </div>
-
-                    {canDelete && (
-                      <div className="flex shrink-0 items-center gap-0.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setEditingRecord(rec)
-                            setAddRecordOpen(true)
-                          }}
-                          aria-label={t('vault.editRecordAria')}
-                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-[var(--color-cream-soft)] hover:text-[var(--color-primary)] cursor-pointer"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          type="button"
-                          disabled={deleteRecordMutation.isPending}
-                          onClick={() => deleteRecordMutation.mutate(rec.id)}
-                          aria-label={t('vault.deleteRecordAria')}
-                          className="rounded-full p-1.5 text-[var(--color-text-muted)] hover:bg-red-50 hover:text-red-500 dark:hover:bg-red-500/15 cursor-pointer"
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </div>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          )}
-        </section>
       ) : (
-        /* TAB 2: EXPENSE VAULT */
-        <section key="expenses-tab" className="motion-page-enter mt-4 space-y-4">
+        <section className="motion-page-enter mt-4 space-y-4">
           {/* Spend Summary Card */}
           <div className="petdesk-card p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2">
@@ -772,16 +507,6 @@ export function VaultPage() {
       )}
 
       {/* Sheets */}
-      <AddHealthRecordSheet
-        open={addRecordOpen}
-        pet={selectedPet}
-        record={editingRecord}
-        onClose={() => {
-          setAddRecordOpen(false)
-          setEditingRecord(null)
-        }}
-      />
-
       <AddExpenseSheet
         open={addExpenseOpen}
         pet={selectedPet}
@@ -826,7 +551,7 @@ export function VaultPage() {
             </button>
             <img
               src={lightboxUrl}
-              alt={t('vault.documentPhotoAlt')}
+              alt={t('vault.receiptPhotoAlt')}
               className="motion-modal-enter max-h-[85dvh] max-w-[92vw] rounded-xl object-contain"
               onClick={(e) => e.stopPropagation()}
             />

@@ -175,7 +175,7 @@ export function patchAuthorFollowAcrossCaches(
   queryClient: QueryClient,
   authorId: string,
   isFollowing: boolean,
-  options?: { followersCount?: number; followingDelta?: number },
+  options?: { followersCount?: number; followingCount?: number; followingDelta?: number },
 ): void {
   const updatePostFollow = (items: PostItem[]) => {
     let hit = false
@@ -187,7 +187,7 @@ export function patchAuthorFollowAcrossCaches(
     return hit ? next : items
   }
 
-  for (const prefix of [['feed'], ['user-posts']] as QueryKey[]) {
+  for (const prefix of [['feed'], ['user-posts'], ['my-stars']] as QueryKey[]) {
     queryClient.setQueriesData<InfiniteData<PaginatedResponse<PostItem>>>(
       { queryKey: prefix },
       (old) => mapInfinitePostPages(old, updatePostFollow),
@@ -218,7 +218,13 @@ export function patchAuthorFollowAcrossCaches(
     }
   })
 
-  if (options?.followingDelta) {
+  if (options?.followingCount !== undefined) {
+    const nextFollowingCount = Math.max(0, options.followingCount)
+    patchAuthMe(queryClient, (me) => ({
+      ...me,
+      followingCount: nextFollowingCount,
+    }))
+  } else if (options?.followingDelta) {
     const delta = options.followingDelta
     patchAuthMe(queryClient, (me) => ({
       ...me,

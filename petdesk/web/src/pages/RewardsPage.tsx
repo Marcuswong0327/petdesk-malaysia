@@ -646,9 +646,6 @@ export function RewardsPage() {
                         count: data.referralProgress.qualifiedCount,
                       })}
                     </span>
-                    <span className="text-[var(--color-text-muted)]">
-                      {t('rewards.tenQualifiedHint')}
-                    </span>
                   </div>
                   <div className="h-2.5 w-full overflow-hidden rounded-full bg-[var(--color-cream-soft)]">
                     <div

@@ -132,7 +132,11 @@ describe('Community API Integration (Postgres 16)', () => {
       .post(`/api/users/${userAId}/follow`)
       .set(devAuthHeaders(USER_B))
       .expect(200)
-    expect(followRes.body).toEqual({ isFollowing: true, followersCount: 1 })
+    expect(followRes.body).toEqual({
+      isFollowing: true,
+      followersCount: 1,
+      followingCount: 1,
+    })
 
     const followingFeed = await request(app)
       .get('/api/posts?tab=following')
@@ -222,7 +226,16 @@ describe('Community API Integration (Postgres 16)', () => {
       .set(devAuthHeaders(USER_A))
       .expect(200)
     expect(meA.body.user.postsCount).toBe(1)
+    expect(meA.body.user.followersCount).toBe(1)
+    expect(meA.body.user.followingCount).toBe(0)
     expect(meA.body.user.likesAndCollectionsCount).toBe(2)
+
+    const meB = await request(app)
+      .get('/api/users/me')
+      .set(devAuthHeaders(USER_B))
+      .expect(200)
+    expect(meB.body.user.followersCount).toBe(0)
+    expect(meB.body.user.followingCount).toBe(1)
   })
 
   it('seeds new user locale/theme on first sync, preserves them on subsequent device syncs, and persists PATCH /users/me updates', async () => {

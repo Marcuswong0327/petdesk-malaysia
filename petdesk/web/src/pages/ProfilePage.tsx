@@ -5,6 +5,7 @@ import {
   Edit3,
   Flame,
   Gift,
+  Images,
   Inbox,
   Loader2,
   LogOut,
@@ -14,7 +15,7 @@ import {
 } from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
-import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useFeedback } from '../contexts/FeedbackContext'
@@ -35,6 +36,7 @@ import { PostCard } from '../components/Feed/PostCard'
 import { NotificationSettingsCard } from '../components/Notifications/NotificationSettingsCard'
 import { AppearanceSettingsCard } from '../components/Profile/AppearanceSettingsCard'
 import { LanguageSettingsCard } from '../components/Profile/LanguageSettingsCard'
+import { GallerySection } from '../components/Gallery/GallerySection'
 
 export function ProfilePage() {
   const { user, signOut } = useAuth()
@@ -46,11 +48,26 @@ export function ProfilePage() {
   const { showToast } = useToast()
   const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
   const [searchParams, setSearchParams] = useSearchParams()
-  const activeTab = searchParams.get('tab') === 'saved' ? 'saved' : 'posts'
+  const rawTab = searchParams.get('tab')
+  const activeTab: 'posts' | 'saved' | 'gallery' =
+    rawTab === 'saved' ? 'saved' : rawTab === 'gallery' ? 'gallery' : 'posts'
 
   const [editing, setEditing] = useState(false)
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
   const [bio, setBio] = useState(user?.bio ?? '')
+
+  // Keep own profile stats (Following, Followers, Likes & Collections, Rewards) synced on every visit
+  useQuery({
+    queryKey: ['profile', 'me', user?.id ?? null],
+    queryFn: async () => {
+      const res = await api.getMe()
+      patchAuthMe(queryClient, () => res.user)
+      return res.user
+    },
+    enabled: Boolean(user?.id),
+    staleTime: 0,
+    refetchOnMount: 'always',
+  })
 
   const myPostsQuery = useInfiniteQuery({
     queryKey: ['my-posts'],
@@ -76,6 +93,10 @@ export function ProfilePage() {
   >({
     mutationFn: (payload) => api.patchMe(payload),
     onMutate: async (payload) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['auth', 'me'] }),
+        queryClient.cancelQueries({ queryKey: ['profile', 'me'] }),
+      ])
       const snapshot = snapshotQueryCaches(queryClient, [['auth', 'me']])
       patchAuthMe(queryClient, (me) => ({
         ...me,
@@ -331,35 +352,51 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* My Posts / Saved Collections Tabs */}
-      <div className="my-4 flex gap-2.5">
+      {/* My Posts / Saves / Gallery Tabs */}
+      <div className="my-4 flex flex-wrap gap-2">
         <button
           type="button"
           onClick={() => setSearchParams({})}
-          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold transition sm:px-5 sm:text-sm cursor-pointer ${
             activeTab === 'posts'
               ? 'bg-[var(--color-secondary)] text-white'
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
           }`}
         >
-          <PostNoteColorIcon className="h-4.5 w-4.5 shrink-0" />
+          <PostNoteColorIcon className="h-4 w-4 shrink-0 sm:h-4.5 sm:w-4.5" />
           {t('profile.tabs.myPosts')}
         </button>
         <button
           type="button"
+          onClick={() => setSearchParams({ tab: 'gallery' })}
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold transition sm:px-5 sm:text-sm cursor-pointer ${
+            activeTab === 'gallery'
+              ? 'bg-[var(--color-secondary)] text-white'
+              : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
+          }`}
+        >
+          <Images className="h-4 w-4 shrink-0 sm:h-4.5 sm:w-4.5" />
+          {t('nav.growthGallery')}
+        </button>
+        <button
+          type="button"
           onClick={() => setSearchParams({ tab: 'saved' })}
-          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-5 py-2 text-sm font-bold transition cursor-pointer ${
+          className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-4 py-2 text-xs font-bold transition sm:px-5 sm:text-sm cursor-pointer ${
             activeTab === 'saved'
               ? 'bg-[var(--color-secondary)] text-white'
               : 'border-2 border-[var(--color-border)] bg-white text-[var(--color-text-soft)]'
           }`}
         >
-          <StarCollectionIcon className="h-4.5 w-4.5 shrink-0" />
+          <StarCollectionIcon className="h-4 w-4 shrink-0 sm:h-4.5 sm:w-4.5" />
           {t('profile.tabs.savedCollections')}
         </button>
       </div>
 
-      {currentQuery.isLoading ? (
+      {activeTab === 'gallery' ? (
+        <div key="gallery-tab" className="motion-page-enter">
+          <GallerySection />
+        </div>
+      ) : currentQuery.isLoading ? (
         <div className="flex justify-center py-12">
           <Loader2 className="h-6 w-6 animate-spin text-[var(--color-primary)]" />
         </div>
@@ -392,38 +429,40 @@ export function ProfilePage() {
         </div>
       )}
 
-      {/* Compact App Feedback Entry */}
-      {user && (
-        <button
-          type="button"
-          onClick={openFeedback}
-          className="petdesk-card motion-press mt-4 flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
-        >
-          <span className="flex min-w-0 items-center gap-3">
-            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
-              <MessageSquarePlus className="h-4.5 w-4.5" />
-            </span>
-            <span className="min-w-0">
-              <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
-                {t('feedback.title')}
+      {user && activeTab === 'posts' && (
+        <>
+          {/* Compact App Feedback Entry */}
+          <button
+            type="button"
+            onClick={openFeedback}
+            className="petdesk-card motion-press mt-4 flex w-full items-center justify-between gap-3 px-4 py-3.5 text-left hover:border-[var(--color-primary)] cursor-pointer"
+          >
+            <span className="flex min-w-0 items-center gap-3">
+              <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
+                <MessageSquarePlus className="h-4.5 w-4.5" />
               </span>
-              <span className="block truncate text-xs text-[var(--color-text-muted)]">
-                {t('feedback.profileCta')}
+              <span className="min-w-0">
+                <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
+                  {t('feedback.title')}
+                </span>
+                <span className="block truncate text-xs text-[var(--color-text-muted)]">
+                  {t('feedback.profileCta')}
+                </span>
               </span>
             </span>
-          </span>
-          <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />
-        </button>
+            <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />
+          </button>
+
+          {/* Appearance (Light / Dark / System) */}
+          <AppearanceSettingsCard />
+
+          {/* Language (English / 中文 / Bahasa Melayu) */}
+          <LanguageSettingsCard />
+
+          {/* Notification Preferences & Home Screen Setup */}
+          <NotificationSettingsCard />
+        </>
       )}
-
-      {/* Appearance (Light / Dark / System) */}
-      {user && <AppearanceSettingsCard />}
-
-      {/* Language (English / 中文 / Bahasa Melayu) */}
-      {user && <LanguageSettingsCard />}
-
-      {/* Notification Preferences & Home Screen Setup */}
-      {user && <NotificationSettingsCard />}
     </AppShell>
   )
 }

@@ -599,15 +599,6 @@ export interface PublicVetSummaryResponse {
   summary: VetSummaryDocument
 }
 
-export type HealthRecordType =
-  | 'VACCINE'
-  | 'VET_VISIT'
-  | 'LAB_RESULT'
-  | 'PRESCRIPTION'
-  | 'MICROCHIP'
-  | 'INSURANCE'
-  | 'OTHER'
-
 export type ExpenseCategory =
   | 'VET'
   | 'FOOD'
@@ -617,36 +608,6 @@ export type ExpenseCategory =
   | 'BOARDING'
   | 'INSURANCE'
   | 'OTHER'
-
-export interface PetHealthRecordItem {
-  id: string
-  petId: string
-  recordType: HealthRecordType
-  title: string
-  providerName: string | null
-  referenceNo: string | null
-  recordedAt: string
-  expiresAt: string | null
-  note: string | null
-  attachmentObjectKey: string | null
-  attachmentUrl: string | null
-  createdAt: string
-  createdBy: { id: string; displayName: string }
-}
-
-export interface HealthRecordsQuota {
-  currentCount: number
-  freeLimit: number
-  plusLimit: number
-  effectiveLimit: number
-  plan: string
-  canAddMore: boolean
-}
-
-export interface PetHealthRecordsResponse {
-  items: PetHealthRecordItem[]
-  quota: HealthRecordsQuota
-}
 
 export interface PetExpenseItem {
   id: string
@@ -1102,13 +1063,19 @@ export const api = {
       `/api/users/${userId}/posts${cursor ? `?cursor=${encodeURIComponent(cursor)}` : ''}`,
     ),
   followUser: (userId: string) =>
-    requestJson<{ isFollowing: boolean; followersCount: number }>(`/api/users/${userId}/follow`, {
-      method: 'POST',
-    }),
+    requestJson<{ isFollowing: boolean; followersCount: number; followingCount: number }>(
+      `/api/users/${userId}/follow`,
+      {
+        method: 'POST',
+      },
+    ),
   unfollowUser: (userId: string) =>
-    requestJson<{ isFollowing: boolean; followersCount: number }>(`/api/users/${userId}/follow`, {
-      method: 'DELETE',
-    }),
+    requestJson<{ isFollowing: boolean; followersCount: number; followingCount: number }>(
+      `/api/users/${userId}/follow`,
+      {
+        method: 'DELETE',
+      },
+    ),
 
   getFeed: (params: { tab: 'all' | 'following'; q?: string; cursor?: string | null; limit?: number }) => {
     const qs = new URLSearchParams({ tab: params.tab, limit: String(params.limit ?? 20) })
@@ -1294,57 +1261,6 @@ export const api = {
   getPublicVetSummary: (token: string) =>
     requestPublicJson<PublicVetSummaryResponse>(
       `/api/vet-summary/public/${encodeURIComponent(token)}`,
-    ),
-
-  getPetHealthRecords: (petId: string) =>
-    requestJson<PetHealthRecordsResponse>(
-      `/api/vault/pets/${encodeURIComponent(petId)}/records`,
-    ),
-  createPetHealthRecord: (
-    petId: string,
-    payload: {
-      recordType: HealthRecordType
-      title: string
-      providerName?: string | null
-      referenceNo?: string | null
-      recordedAt: string
-      expiresAt?: string | null
-      note?: string | null
-      attachment?: { objectKey: string; url: string } | null
-    },
-  ) =>
-    requestJson<{ record: PetHealthRecordItem }>(
-      `/api/vault/pets/${encodeURIComponent(petId)}/records`,
-      {
-        method: 'POST',
-        body: JSON.stringify(payload),
-      },
-    ),
-  updatePetHealthRecord: (
-    petId: string,
-    recordId: string,
-    payload: {
-      recordType?: HealthRecordType
-      title?: string
-      providerName?: string | null
-      referenceNo?: string | null
-      recordedAt?: string
-      expiresAt?: string | null
-      note?: string | null
-      attachment?: { objectKey: string; url: string } | null
-    },
-  ) =>
-    requestJson<{ record: PetHealthRecordItem }>(
-      `/api/vault/pets/${encodeURIComponent(petId)}/records/${encodeURIComponent(recordId)}`,
-      {
-        method: 'PATCH',
-        body: JSON.stringify(payload),
-      },
-    ),
-  deletePetHealthRecord: (petId: string, recordId: string) =>
-    requestJson<{ ok: boolean }>(
-      `/api/vault/pets/${encodeURIComponent(petId)}/records/${encodeURIComponent(recordId)}`,
-      { method: 'DELETE' },
     ),
 
   getPetExpenses: (

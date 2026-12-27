@@ -26,7 +26,12 @@ export function useOptimisticSocialMutations() {
     (post: PostItem) => {
       if (post._optimistic) return
       const nextLiked = !post.isLiked
+      const optimisticLikeCount = Math.max(0, post.likeCount + (nextLiked ? 1 : -1))
       const key = `post:${post.id}:like`
+
+      void queryClient.cancelQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.cancelQueries({ queryKey: ['profile', 'me'] })
+      void queryClient.cancelQueries({ queryKey: ['user-profile', post.authorId] })
 
       // Capture baseline before mutating cache (queue ignores snapshots after the first tap of a burst)
       const baseline = snapshotQueryCaches(queryClient, [
@@ -58,6 +63,18 @@ export function useOptimisticSocialMutations() {
               isLiked: res.isLiked,
               likeCount: res.likeCount,
             }))
+            const countDiff = res.likeCount - optimisticLikeCount
+            if (countDiff !== 0) {
+              patchAuthorLikesAndCollectionsAcrossCaches(queryClient, post.authorId, countDiff)
+            }
+            void queryClient.invalidateQueries({
+              queryKey: ['user-profile', post.authorId],
+              refetchType: 'active',
+            })
+            void queryClient.invalidateQueries({
+              queryKey: ['profile', 'me'],
+              refetchType: 'active',
+            })
             if ('starterPointsAwarded' in res && typeof res.starterPointsAwarded === 'number') {
               notifyRewardEarned({
                 starterPointsAwarded: res.starterPointsAwarded,
@@ -80,7 +97,12 @@ export function useOptimisticSocialMutations() {
     (post: PostItem) => {
       if (post._optimistic) return
       const nextStarred = !post.isStarred
+      const optimisticStarCount = Math.max(0, post.starCount + (nextStarred ? 1 : -1))
       const key = `post:${post.id}:star`
+
+      void queryClient.cancelQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.cancelQueries({ queryKey: ['profile', 'me'] })
+      void queryClient.cancelQueries({ queryKey: ['user-profile', post.authorId] })
 
       const baseline = snapshotQueryCaches(queryClient, [
         ['feed'],
@@ -95,7 +117,7 @@ export function useOptimisticSocialMutations() {
       const optimisticPost: PostItem = {
         ...post,
         isStarred: nextStarred,
-        starCount: Math.max(0, post.starCount + (nextStarred ? 1 : -1)),
+        starCount: optimisticStarCount,
       }
 
       patchPostAcrossCaches(queryClient, post.id, (p) => ({
@@ -122,6 +144,18 @@ export function useOptimisticSocialMutations() {
               isStarred: res.isStarred,
               starCount: res.starCount,
             }))
+            const countDiff = res.starCount - optimisticStarCount
+            if (countDiff !== 0) {
+              patchAuthorLikesAndCollectionsAcrossCaches(queryClient, post.authorId, countDiff)
+            }
+            void queryClient.invalidateQueries({
+              queryKey: ['user-profile', post.authorId],
+              refetchType: 'active',
+            })
+            void queryClient.invalidateQueries({
+              queryKey: ['profile', 'me'],
+              refetchType: 'active',
+            })
           },
           onError: (_err, _failedState, snap) => {
             restoreQueryCaches(queryClient, snap)
@@ -138,8 +172,13 @@ export function useOptimisticSocialMutations() {
       const nextFollowing = !currentIsFollowing
       const key = `user:${authorId}:follow`
 
+      void queryClient.cancelQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.cancelQueries({ queryKey: ['profile', 'me'] })
+      void queryClient.cancelQueries({ queryKey: ['user-profile', authorId] })
+
       const baseline = snapshotQueryCaches(queryClient, [
         ['feed'],
+        ['my-stars'],
         ['post'],
         ['user-profile', authorId],
         ['user-posts', authorId],
@@ -159,6 +198,7 @@ export function useOptimisticSocialMutations() {
           onReconcile: (res) => {
             patchAuthorFollowAcrossCaches(queryClient, authorId, res.isFollowing, {
               followersCount: res.followersCount,
+              followingCount: res.followingCount,
             })
             void queryClient.invalidateQueries({
               queryKey: ['feed', 'following'],
@@ -183,6 +223,10 @@ export function useOptimisticSocialMutations() {
   >({
     mutationFn: ({ postId }) => api.deletePost(postId),
     onMutate: async ({ postId, onOptimisticDone }) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['auth', 'me'] }),
+        queryClient.cancelQueries({ queryKey: ['profile', 'me'] }),
+      ])
       const snapshot = snapshotQueryCaches(queryClient, [
         ['feed'],
         ['my-posts'],
@@ -201,6 +245,7 @@ export function useOptimisticSocialMutations() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['profile', 'me'] })
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.snapshot) {

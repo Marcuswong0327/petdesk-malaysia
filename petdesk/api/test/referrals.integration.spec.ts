@@ -167,7 +167,7 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     expect(existingSecondSync.body.referralApplied).toBe(false)
     expect(existingSecondSync.body.user.referredById).toBeNull()
 
-    // (b) Existing account older than 24 hours must be rejected from manual apply (403)
+    // (b) Existing unreferred account older than 24 hours can still manually apply a referral code once
     await prisma.user.update({
       where: { id: existingUserId },
       data: { createdAt: new Date(Date.now() - 25 * 60 * 60 * 1000) },
@@ -177,14 +177,20 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
       .get('/api/referrals/me')
       .set(devAuthHeaders(EXISTING_USER))
       .expect(200)
-    expect(existingMe.body.canApplyReferral).toBe(false)
+    expect(existingMe.body.canApplyReferral).toBe(true)
 
-    const expiredApply = await request(app)
+    const manualApplyOlder = await request(app)
       .post('/api/referrals/apply')
       .set(devAuthHeaders(EXISTING_USER))
-      .send({ code: promoterCode })
-      .expect(403)
-    expect(expiredApply.body.code).toBe('REFERRAL_WINDOW_EXPIRED')
+      .send({ code: friendACode })
+      .expect(200)
+    expect(manualApplyOlder.body.referredBy.referralCode).toBe(friendACode)
+
+    const existingMeAfter = await request(app)
+      .get('/api/referrals/me')
+      .set(devAuthHeaders(EXISTING_USER))
+      .expect(200)
+    expect(existingMeAfter.body.canApplyReferral).toBe(false)
 
     // 5. Qualification check for Friend A:
     // Currently has Home Screen ONLY -> NOT qualified yet
@@ -233,12 +239,26 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     expect(myFriendB.completedTasksCount).toBe(0)
     expect(myFriendB.isQualified).toBe(false)
 
-    // Strict isolation: another user cannot see Promoter's referred users
-    const friendAOwnReferrals = await request(app)
-      .get('/api/referrals/me/users')
-      .set(devAuthHeaders(FRIEND_A))
-      .expect(200)
-    expect(friendAOwnReferrals.body.users).toEqual([])
+    // Strict isolation: each user only sees their own referred users, never Promoter's
+    const [friendAOwnReferrals, friendBOwnReferrals] = await Promise.all([
+      request(app)
+        .get('/api/referrals/me/users')
+        .set(devAuthHeaders(FRIEND_A))
+        .expect(200),
+      request(app)
+        .get('/api/referrals/me/users')
+        .set(devAuthHeaders(FRIEND_B))
+        .expect(200),
+    ])
+    expect(friendAOwnReferrals.body.users).toHaveLength(1)
+    expect(friendAOwnReferrals.body.users[0]).toMatchObject({
+      id: existingUserId,
+      displayName: 'Older Account',
+      completedTasksCount: 0,
+      isQualified: false,
+    })
+    expect(friendAOwnReferrals.body.users[0].email).toBeUndefined()
+    expect(friendBOwnReferrals.body.users).toEqual([])
 
     // Register push device AND like a post -> still 4/5 until Friend A also comments!
     await request(app)

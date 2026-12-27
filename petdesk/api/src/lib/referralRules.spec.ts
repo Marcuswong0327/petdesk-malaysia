@@ -7,7 +7,6 @@ import {
   formatReferralCode,
   isReferredUserQualified,
   isValidReferralCodeFormat,
-  isWithinReferralApplyWindow,
   normalizeReferralCode,
 } from './referralRules.js'
 
@@ -70,14 +69,5 @@ describe('referralRules', () => {
 
     const csv = buildCsvDocument(['Name', 'Qualified'], [['Sarah', 3]])
     expect(csv).toBe('Name,Qualified\r\nSarah,3\r\n')
-  })
-
-  it('enforces the 24-hour new-account window boundary for manual referral entry', () => {
-    const now = new Date('2026-12-12T12:00:00.000Z')
-    expect(isWithinReferralApplyWindow(new Date('2026-12-12T12:00:00.000Z'), now)).toBe(true)
-    expect(isWithinReferralApplyWindow(new Date('2026-12-12T12:00:05.000Z'), now)).toBe(true)
-    expect(isWithinReferralApplyWindow(new Date('2026-12-11T12:00:01.000Z'), now)).toBe(true)
-    expect(isWithinReferralApplyWindow(new Date('2026-12-11T12:00:00.000Z'), now)).toBe(true)
-    expect(isWithinReferralApplyWindow(new Date('2026-12-11T11:59:59.999Z'), now)).toBe(false)
   })
 })

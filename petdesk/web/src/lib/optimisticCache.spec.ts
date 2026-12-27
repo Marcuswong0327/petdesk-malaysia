@@ -11,6 +11,7 @@ import type {
 } from './api'
 import {
   patchAuthMe,
+  patchAuthorFollowAcrossCaches,
   patchAuthorLikesAndCollectionsAcrossCaches,
   patchCommentAcrossCaches,
   patchPostAcrossCaches,
@@ -238,5 +239,55 @@ describe('optimisticCache', () => {
       qc.getQueryData<{ user: PublicUserProfile }>(['user-profile', 'user-2'])?.user
         .likesAndCollectionsCount,
     ).toBe(0)
+  })
+
+  it('reconciles authoritative followersCount, followingCount, and my-stars follow flag across caches', () => {
+    const qc = new QueryClient()
+    const post = makePost({ id: 'post-7', authorId: 'user-2', isFollowingAuthor: false })
+
+    qc.setQueryData<InfiniteData<PaginatedResponse<PostItem>>>(['my-stars'], {
+      pages: [{ items: [post], nextCursor: null }],
+      pageParams: [null],
+    })
+    qc.setQueryData<UserProfile>(['auth', 'me', 'uid-1'], {
+      id: 'user-1',
+      firebaseUid: 'uid-1',
+      email: 'me@test.local',
+      displayName: 'Me',
+      avatarUrl: null,
+      bio: null,
+      postsCount: 0,
+      followersCount: 0,
+      followingCount: 0,
+    })
+    qc.setQueryData<{ user: PublicUserProfile }>(['user-profile', 'user-2'], {
+      user: {
+        id: 'user-2',
+        displayName: 'Alice',
+        avatarUrl: null,
+        bio: null,
+        postsCount: 1,
+        followersCount: 3,
+        followingCount: 1,
+        likesAndCollectionsCount: 2,
+        createdAt: '2026-12-10T01:00:00.000Z',
+        isMe: false,
+        isFollowing: false,
+      },
+    })
+
+    patchAuthorFollowAcrossCaches(qc, 'user-2', true, {
+      followersCount: 4,
+      followingCount: 2,
+    })
+
+    expect(
+      qc.getQueryData<InfiniteData<PaginatedResponse<PostItem>>>(['my-stars'])?.pages[0].items[0]
+        .isFollowingAuthor,
+    ).toBe(true)
+    expect(
+      qc.getQueryData<{ user: PublicUserProfile }>(['user-profile', 'user-2'])?.user.followersCount,
+    ).toBe(4)
+    expect(qc.getQueryData<UserProfile>(['auth', 'me', 'uid-1'])?.followingCount).toBe(2)
   })
 })
