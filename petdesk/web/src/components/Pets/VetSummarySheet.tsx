@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import {
   Check,
   Copy,
@@ -51,6 +51,7 @@ interface InnerProps {
 }
 
 function VetSummarySheetInner({ pet, onClose }: InnerProps) {
+  const location = useLocation()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const { language, t } = useLanguage()
@@ -178,9 +179,12 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
   }
 
   const handleOpenPrintableReport = () => {
+    const alreadyOnVetSummary = location.pathname.endsWith('/vet-summary')
     blurActiveFormControl()
     onClose()
-    navigate(`/pets/${encodeURIComponent(pet.id)}/vet-summary?days=${rangeDays}`)
+    navigate(`/pets/${encodeURIComponent(pet.id)}/vet-summary?days=${rangeDays}`, {
+      replace: alreadyOnVetSummary,
+    })
   }
 
   return createPortal(

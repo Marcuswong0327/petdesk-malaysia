@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import {
   AlertCircle,
   ArrowLeft,
@@ -10,6 +10,11 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type VetSummaryRangeDays } from '../lib/api'
+import {
+  hasPriorHistoryEntry,
+  navigateBackOrFallback,
+  requestVetSummarySheetReopen,
+} from '../lib/navigation'
 import { useLanguage } from '../contexts/LanguageContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { AppShell } from '../components/Layout/AppShell'
@@ -25,6 +30,7 @@ function parseDaysParam(raw: string | null): VetSummaryRangeDays {
 }
 
 export function VetSummaryPage() {
+  const navigate = useNavigate()
   const { petId } = useParams<{ petId: string }>()
   const [searchParams, setSearchParams] = useSearchParams()
   const { t } = useLanguage()
@@ -60,18 +66,26 @@ export function VetSummaryPage() {
     setSearchParams({ days: String(days) }, { replace: true })
   }
 
+  const handleBack = () => {
+    if (petId && hasPriorHistoryEntry()) {
+      requestVetSummarySheetReopen(petId)
+    }
+    navigateBackOrFallback(navigate, '/calendar')
+  }
+
   return (
     <AppShell>
       {/* Top Action Bar (hidden when exporting/printing PDF) */}
       <div className="print-hidden mx-auto mb-4 max-w-3xl space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <Link
-            to="/calendar"
-            className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)]"
+          <button
+            type="button"
+            onClick={handleBack}
+            className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
           >
             <ArrowLeft className="h-3.5 w-3.5" />
             {t('common.back')}
-          </Link>
+          </button>
 
           <div className="flex flex-wrap items-center gap-2">
             {petObj && (

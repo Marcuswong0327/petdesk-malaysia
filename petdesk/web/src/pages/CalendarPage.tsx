@@ -46,6 +46,7 @@ import {
 } from '../lib/calendarDates'
 import { getCareIconForLog, getReminderCategoryMeta } from '../lib/careIcons'
 import { hasCustomPetAvatar } from '../lib/mochiAvatar'
+import { consumeVetSummarySheetReopen } from '../lib/navigation'
 import {
   getLocalizedCareCategoryLabel,
   getLocalizedReminderCategoryLabel,
@@ -83,8 +84,11 @@ export function CalendarPage() {
   const [selectedDate, setSelectedDate] = useState<Date>(() => new Date())
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null)
   const [familySheetPet, setFamilySheetPet] = useState<PetItem | null>(null)
-  const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
+  const [vetSummaryPetId, setVetSummaryPetId] = useState<string | null>(() =>
+    consumeVetSummarySheetReopen(),
+  )
   const [editingPet, setEditingPet] = useState<PetItem | null>(null)
+  const vetSummaryPet = pets.find((p) => p.id === vetSummaryPetId) ?? null
   useBodyScrollLock(Boolean(lightboxUrl))
 
   const visibleDays =
@@ -406,7 +410,7 @@ export function CalendarPage() {
 
                   <button
                     type="button"
-                    onClick={() => setVetSummaryPet(activePetObj)}
+                    onClick={() => setVetSummaryPetId(activePetObj.id)}
                     className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] shadow-xs hover:opacity-95 cursor-pointer"
                   >
                     <Stethoscope className="h-3.5 w-3.5 text-teal-600 dark:text-teal-400" />
@@ -849,7 +853,7 @@ export function CalendarPage() {
       <VetSummarySheet
         open={Boolean(vetSummaryPet)}
         pet={vetSummaryPet}
-        onClose={() => setVetSummaryPet(null)}
+        onClose={() => setVetSummaryPetId(null)}
       />
 
       <PetAvatarEditorSheet
