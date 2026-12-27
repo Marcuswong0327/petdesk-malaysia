@@ -18,11 +18,15 @@ const presignFileSchema = z.object({
 })
 
 const presignSchema = presignFileSchema.extend({
-  scope: z.enum(['posts', 'logs', 'gallery', 'feedback', 'vault', 'messages']).default('posts'),
+  scope: z
+    .enum(['posts', 'logs', 'gallery', 'feedback', 'vault', 'messages', 'avatars'])
+    .default('posts'),
 })
 
 const presignBatchSchema = z.object({
-  scope: z.enum(['posts', 'logs', 'gallery', 'feedback', 'vault', 'messages']).default('posts'),
+  scope: z
+    .enum(['posts', 'logs', 'gallery', 'feedback', 'vault', 'messages', 'avatars'])
+    .default('posts'),
   files: z.array(presignFileSchema).min(1).max(20),
 })
 
@@ -99,7 +103,8 @@ uploadsRouter.put(
           !key.startsWith('gallery/') &&
           !key.startsWith('feedback/') &&
           !key.startsWith('vault/') &&
-          !key.startsWith('messages/'))
+          !key.startsWith('messages/') &&
+          !key.startsWith('avatars/'))
       ) {
         throw new HttpError(400, 'Invalid upload object key', 'INVALID_KEY')
       }

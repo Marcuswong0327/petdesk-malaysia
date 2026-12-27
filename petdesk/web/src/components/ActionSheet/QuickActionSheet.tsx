@@ -564,7 +564,10 @@ function QuickActionSheetInner({
                   </button>
 
                   {petMenuOpen && (
-                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
+                    <div
+                      data-sheet-no-drag
+                      className="motion-dropdown-enter absolute left-0 top-11 z-40 max-h-[min(55dvh,22rem)] w-72 max-w-[calc(100vw-3.5rem)] touch-pan-y space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl"
+                    >
                       <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                         {t('pets.switchPet')}
                       </p>

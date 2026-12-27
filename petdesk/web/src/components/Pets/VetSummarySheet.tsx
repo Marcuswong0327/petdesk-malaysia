@@ -22,7 +22,6 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
-import { getLocalizedSpeciesLabel } from '../../i18n'
 import { hasCustomPetAvatar } from '../../lib/mochiAvatar'
 import { PetAvatar } from './PetAvatar'
 
@@ -105,7 +104,6 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
       setErrorMsg(null)
       void queryClient.invalidateQueries({ queryKey: ['vet-summary-meta', pet.id] })
       void queryClient.invalidateQueries({ queryKey: ['vet-summary', pet.id] })
-      showToast({ message: t('vet.linkCreated'), tone: 'success' })
     },
     onError: (err) => {
       setErrorMsg(err instanceof Error ? err.message : t('vet.linkCreateFailed'))
@@ -130,7 +128,6 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
     try {
       await navigator.clipboard.writeText(url)
       setCopiedId(linkId)
-      showToast({ message: t('vet.linkCopied'), tone: 'success' })
       window.setTimeout(() => {
         setCopiedId((curr) => (curr === linkId ? null : curr))
       }, 2000)
@@ -223,9 +220,6 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                 <h2 className="truncate font-heading text-base font-extrabold text-[var(--color-text)]">
                   {t('vet.sheetTitle', { name: pet.name })}
                 </h2>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  {getLocalizedSpeciesLabel(language, pet.species)} · {t('vet.sheetSubtitle')}
-                </p>
               </div>
             </div>
 
@@ -314,13 +308,10 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                 <h3 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
                   {t('vet.pdfCardTitle')}
                 </h3>
-                <p className="mt-0.5 text-xs leading-relaxed text-[var(--color-text-soft)]">
-                  {t('vet.pdfCardBody')}
-                </p>
                 <button
                   type="button"
                   onClick={handleOpenPrintableReport}
-                  className="motion-press petdesk-pill mt-3 inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
+                  className="motion-press petdesk-pill mt-2.5 inline-flex items-center gap-1.5 bg-[var(--color-primary)] px-4 py-2 text-xs font-extrabold text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
                 >
                   <Stethoscope className="h-3.5 w-3.5" />
                   {t('vet.openAndExportPdf')}
@@ -342,9 +333,6 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                 })}
               </span>
             </div>
-            <p className="mt-1 text-xs text-[var(--color-text-muted)]">
-              {t('vet.publicLinkHelper')}
-            </p>
 
             {summaryQuery.isLoading ? (
               <div className="flex justify-center py-6">
