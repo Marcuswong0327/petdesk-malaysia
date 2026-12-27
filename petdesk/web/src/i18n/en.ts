@@ -40,7 +40,7 @@ export const en = {
   'nav.tagline': 'Pet Parents Community',
   'nav.community': 'Community',
   'nav.calendar': 'Calendar',
-  'nav.growthGallery': 'Growth Gallery',
+  'nav.growthGallery': 'Gallery',
   'nav.galleryShort': 'Gallery',
   'nav.messages': 'Messages',
   'nav.messagesShort': 'Message',
@@ -99,10 +99,10 @@ export const en = {
   'profile.bio': 'Bio',
   'profile.bioPlaceholder': 'Tell fellow pet parents about your furry companions...',
   'profile.tabs.myPosts': 'My Posts',
-  'profile.tabs.savedCollections': 'Saved Collections',
+  'profile.tabs.savedCollections': 'Saves',
   'profile.quickNav.myPetsSubtitle': 'Pets & Photo Gallery',
   'profile.quickNav.myPetsCount': '{{count}} pets · Gallery',
-  'profile.quickNav.rewardsSubtitle': 'Quests, streak & gifts',
+  'profile.quickNav.rewardsSubtitle': 'Tasks, streak & gifts',
   'profile.empty.savedTitle': 'No collected posts yet',
   'profile.empty.savedBody': 'Tap the Star icon on any helpful community post to save it here.',
   'profile.empty.postsTitle': 'You have not shared any posts yet',
@@ -149,7 +149,7 @@ export const en = {
   // Reward toasts & optimistic social toasts
   'toast.rewardWithStreak': '🎉 +{{points}} pts earned! 🔥 {{streak}}-day streak (+{{bonus}} bonus)',
   'toast.rewardEarned': '🎉 +{{points}} PetDesk pts earned!',
-  'toast.starterEarned': '🎉 +{{points}} Starter Quest pts earned!',
+  'toast.starterEarned': '🎉 +{{points}} Starter Task pts earned!',
   'toast.likeFailed': 'Could not update like — reverted.',
   'toast.starFailed': 'Could not update saved collection — reverted.',
   'toast.followFailed': 'Could not update follow status — reverted.',
@@ -258,7 +258,7 @@ export const en = {
   'post.firstPostProgress': '{{done}}/3 lines',
   'post.firstPostReadyBadge': 'Ready to spark replies!',
   'post.firstPostPhotoTip':
-    'Tip: Add a cute photo to complete your First Photo Post starter quest!',
+    'Tip: Add a cute photo to complete your First Photo Post starter task!',
   'post.photosOnlyError': 'Photos only: please choose JPEG, PNG, or WebP images.',
   'post.photoTooLargeError': 'Each photo must be 10 MB or smaller.',
   'post.maxPhotosError': 'You can attach up to {{max}} photos per post.',
@@ -551,21 +551,21 @@ export const en = {
   'pushSetup.maybeLater': 'Maybe later (I can enable anytime in Profile)',
 
   // Referrals
-  'referral.title': 'Referral Code & Invite Link',
-  'referral.subtitle': 'Share your unique code or short link to invite fellow pet parents',
+  'referral.title': 'Referral Code',
+  'referral.subtitle': 'Share your unique referral code to invite fellow pet parents',
   'referral.milestones': 'Milestones',
   'referral.createTitle': 'Create your unique referral code',
   'referral.createBody':
-    'Generates both your personal code and a short invite link you can share anywhere.',
+    'Generates your personal referral code you can share with friends anywhere.',
   'referral.generating': 'Generating...',
   'referral.generateButton': 'Generate Referral Code',
   'referral.generateFailed': 'Failed to generate referral code.',
   'referral.yourCode': 'Your Referral Code',
   'referral.yourLink': 'Your Referral Link',
-  'referral.shareLinkAria': 'Share referral link',
+  'referral.shareLinkAria': 'Share referral code',
   'referral.shareTitle': 'Join me on PetDesk!',
   'referral.shareText':
-    'Track pet care reminders & share pet moments with me on PetDesk. Use my referral code {{code}}:',
+    'Track pet care reminders & share pet moments with me on PetDesk. Use my referral code: {{code}}',
   'referral.statSignups': 'Signups',
   'referral.statHomeScreen': 'Home Screen',
   'referral.statNotifications': 'Notifications',
@@ -578,7 +578,7 @@ export const en = {
   'referral.loadReferredFailed': 'Could not load your referred users.',
   'referral.noReferredTitle': 'No referred users yet',
   'referral.noReferredBody':
-    'Share your referral code or link above. People who sign up with it will appear here so you can check their progress anytime.',
+    'Share your referral code above. People who sign up with it will appear here so you can check their progress anytime.',
   'referral.signedUpDate': 'Signed up {{date}}',
   'referral.statusQualified': 'Qualified ✓ (5/5)',
   'referral.statusInProgress': '{{done}}/5 Tasks',
@@ -595,14 +595,12 @@ export const en = {
   'referral.invalidCodeError': 'Please enter a valid referral code.',
   'referral.applyFailed': 'Could not apply referral code.',
   'referral.linkedSuccess': 'Linked! You were referred by {{name}}.',
-  'referral.windowExpiredNote':
-    'Referral codes can only be applied to new accounts within 24 hours of sign-up.',
 
   // Rewards Entry Card, Rewards Page, Guide Sheet & Redeem Confirm Sheet
-  'rewardsEntry.title': 'PetDesk Rewards & Quests',
+  'rewardsEntry.title': 'PetDesk Rewards & Tasks',
   'rewardsEntry.streak': '{{count}}d streak',
   'rewardsEntry.subtitle':
-    'Complete quests, daily habits & referrals for FREE Shopee pet gifts & TnG e-Vouchers',
+    'Complete tasks, daily habits & referrals for FREE Shopee pet gifts & TnG e-Vouchers',
   'rewardsEntry.pointsBalance': 'Points Balance',
   'rewardsEntry.starterKit': 'Starter Kit',
   'rewardsEntry.dailyHabits': 'Daily Habits',
@@ -620,7 +618,7 @@ export const en = {
   'rewards.awayFromGift': '{{count}} pts away from your first Shopee gift',
   'rewards.redeemSubtext': "Redeem Shopee pet treats, toys & Touch 'n Go e-Vouchers",
   'rewards.browseGifts': 'Claim Gifts',
-  'rewards.tabQuests': 'Quests',
+  'rewards.tabQuests': 'Tasks',
   'rewards.tabReferrals': 'Referrals',
   'rewards.tabGifts': 'Gifts',
   'rewards.streakCardTitle': '7-Day Habit Streak',
@@ -648,9 +646,9 @@ export const en = {
   'rewards.subtaskComment': 'Comment',
   'rewards.subtaskLike': 'Like',
   'rewards.fastestWayBadge': 'Fastest Way to Free Gifts',
-  'rewards.inviteTenTitle': 'Invite 10 Friends → Earn 1,450 pts!',
+  'rewards.inviteTenTitle': 'Invite 10 Friends → Earn 1,450 pts (~RM 20 value!)',
   'rewards.inviteTenBody':
-    'Every friend who signs up with your link & finishes all 5 Starter Kit steps gets +{{friendPoints}} pts, and you get +{{yourPoints}} pts plus huge milestone bonuses below!',
+    'Every friend who signs up with your code & finishes all 5 onboarding steps gets you +{{yourPoints}} pts and bonus!',
   'rewards.qualifiedProgress': 'Qualified Friends Progress: {{count}} / 10',
   'rewards.tenQualifiedHint': '10 qualified = Instant Shopee gift or TnG e-Voucher!',
   'rewards.friendsCount': '{{count}} Friends',
@@ -689,7 +687,7 @@ export const en = {
   'rewards.reopenWhatsapp': 'Re-open WhatsApp Message',
   'rewards.recentActivity': 'Recent Points Activity',
   'rewards.noActivity':
-    'Complete your first Starter Quest or Daily Habit to start earning points!',
+    'Complete your first Starter Task or Daily Habit to start earning points!',
 
   'rewardsGuide.aria': 'How PetDesk Rewards work',
   'rewardsGuide.kicker': 'PetDesk Rewards Guide',
@@ -710,7 +708,7 @@ export const en = {
   'rewardsGuide.step3Title': '3. Refer Pet Parent Friends (Fastest!)',
   'rewardsGuide.step3Badge': '+1,450 pts at 10 friends',
   'rewardsGuide.step3Steps':
-    'Go to Rewards > Referrals > Generate Referral Code > Copy Code & Link > Share link to friends > Friends finish all 5 Starter Kit steps.',
+    'Go to Rewards > Referrals > Generate Referral Code > Copy & Share code to friends > Friends finish all 5 Starter Kit steps.',
   'rewardsGuide.step3Tip':
     'Make sure your friend inputs your referral code under Rewards > Referrals so it counts!',
   'rewardsGuide.step3Summary':

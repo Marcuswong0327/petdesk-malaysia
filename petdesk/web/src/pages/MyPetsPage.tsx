@@ -2,7 +2,6 @@ import { useNavigate } from 'react-router-dom'
 import { ArrowLeft } from 'lucide-react'
 import { AppShell } from '../components/Layout/AppShell'
 import { MyPetsCard } from '../components/Profile/MyPetsCard'
-import { GallerySection } from '../components/Gallery/GallerySection'
 import { useLanguage } from '../contexts/LanguageContext'
 import { navigateBackOrFallback } from '../lib/navigation'
 
@@ -32,9 +31,6 @@ export function MyPetsPage() {
 
       {/* My Pets Card */}
       <MyPetsCard className="mt-0" />
-
-      {/* Growth / Photo Gallery */}
-      <GallerySection className="mt-4" />
     </AppShell>
   )
 }

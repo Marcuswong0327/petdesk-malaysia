@@ -8,7 +8,6 @@ import {
   ChevronUp,
   Copy,
   Gift,
-  Link2,
   Loader2,
   RefreshCw,
   Share2,
@@ -19,7 +18,7 @@ import {
 } from 'lucide-react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api } from '../../lib/api'
-import { buildReferralLink, normalizeReferralCode } from '../../lib/referral'
+import { normalizeReferralCode } from '../../lib/referral'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { Avatar } from '../Common/Avatar'
 
@@ -60,7 +59,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
   const [inputCode, setInputCode] = useState('')
   const [applyError, setApplyError] = useState<string | null>(null)
   const [applySuccess, setApplySuccess] = useState<string | null>(null)
-  const [copiedTarget, setCopiedTarget] = useState<'code' | 'link' | null>(null)
+  const [copiedCode, setCopiedCode] = useState(false)
   const [showReferredUsers, setShowReferredUsers] = useState(false)
 
   const referralQuery = useQuery({
@@ -70,7 +69,6 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
 
   const data = referralQuery.data
   const myCode = data?.referralCode ?? null
-  const myLink = myCode ? buildReferralLink(myCode) : null
   const canViewReferredUsers = Boolean(myCode || (data?.stats.signupsCount ?? 0) > 0)
 
   const referredUsersQuery = useQuery({
@@ -116,12 +114,12 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
   const referredUsers = referredUsersQuery.data?.users ?? []
   const isRefreshingTracker = referralQuery.isRefetching || referredUsersQuery.isRefetching
 
-  const handleCopy = async (text: string, target: 'code' | 'link') => {
+  const handleCopyCode = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text)
-      setCopiedTarget(target)
+      setCopiedCode(true)
       window.setTimeout(() => {
-        setCopiedTarget((prev) => (prev === target ? null : prev))
+        setCopiedCode(false)
       }, 2000)
     } catch {
       // Clipboard fallback ignored if blocked
@@ -129,12 +127,11 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
   }
 
   const handleNativeShare = async () => {
-    if (!myCode || !myLink || typeof navigator.share !== 'function') return
+    if (!myCode || typeof navigator.share !== 'function') return
     try {
       await navigator.share({
         title: t('referral.shareTitle'),
         text: t('referral.shareText', { code: myCode }),
-        url: myLink,
       })
     } catch {
       // User dismissed share sheet
@@ -218,7 +215,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
               </div>
             ) : (
               <div className="space-y-3">
-                {/* Box 1: Referral Code */}
+                {/* Referral Code */}
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-divider)] bg-white px-3.5 py-2.5">
                   <div className="min-w-0">
                     <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
@@ -229,58 +226,31 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                       {myCode}
                     </p>
                   </div>
-                  <button
-                    type="button"
-                    onClick={() => void handleCopy(myCode, 'code')}
-                    className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
-                  >
-                    {copiedTarget === 'code' ? (
-                      <Check className="motion-pop h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
-                    ) : (
-                      <Copy className="h-3.5 w-3.5" />
-                    )}
-                    {copiedTarget === 'code' ? t('common.copied') : t('common.copy')}
-                  </button>
-                </div>
-
-                {/* Box 2: Shortform Referral Link */}
-                {myLink && (
-                  <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-divider)] bg-white px-3.5 py-2.5">
-                    <div className="min-w-0">
-                      <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
-                        <Link2 className="h-3 w-3 text-[var(--color-secondary-hover)]" />
-                        {t('referral.yourLink')}
-                      </p>
-                      <p className="truncate text-xs font-semibold text-[var(--color-text-soft)]">
-                        {myLink}
-                      </p>
-                    </div>
-                    <div className="flex shrink-0 items-center gap-1.5">
+                  <div className="flex shrink-0 items-center gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => void handleCopyCode(myCode)}
+                      className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                    >
+                      {copiedCode ? (
+                        <Check className="motion-pop h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5" />
+                      )}
+                      {copiedCode ? t('common.copied') : t('common.copy')}
+                    </button>
+                    {canShare && (
                       <button
                         type="button"
-                        onClick={() => void handleCopy(myLink, 'link')}
-                        className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
+                        onClick={() => void handleNativeShare()}
+                        aria-label={t('referral.shareLinkAria')}
+                        className="petdesk-pill motion-press inline-flex items-center justify-center bg-[var(--color-primary)] p-2 text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
                       >
-                        {copiedTarget === 'link' ? (
-                          <Check className="motion-pop h-3.5 w-3.5 text-[var(--color-secondary-hover)]" />
-                        ) : (
-                          <Copy className="h-3.5 w-3.5" />
-                        )}
-                        {copiedTarget === 'link' ? t('common.copied') : t('common.copy')}
+                        <Share2 className="h-3.5 w-3.5" />
                       </button>
-                      {canShare && (
-                        <button
-                          type="button"
-                          onClick={() => void handleNativeShare()}
-                          aria-label={t('referral.shareLinkAria')}
-                          className="petdesk-pill motion-press inline-flex items-center justify-center bg-[var(--color-primary)] p-2 text-white shadow-xs hover:bg-[var(--color-primary-hover)] cursor-pointer"
-                        >
-                          <Share2 className="h-3.5 w-3.5" />
-                        </button>
-                      )}
-                    </div>
+                    )}
                   </div>
-                )}
+                </div>
 
                 {/* Quick Personal Referral Stats */}
                 {data && (
@@ -508,7 +478,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   })}
                 </span>
               </div>
-            ) : data?.canApplyReferral ? (
+            ) : (
               <form onSubmit={handleApplySubmit} className="space-y-2">
                 <label
                   htmlFor="referral-code-input"
@@ -548,10 +518,6 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                   </p>
                 )}
               </form>
-            ) : (
-              <p className="rounded-xl bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-xs font-medium text-[var(--color-text-muted)]">
-                {t('referral.windowExpiredNote')}
-              </p>
             )}
           </div>
         </div>

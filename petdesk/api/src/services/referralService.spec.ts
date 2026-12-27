@@ -32,42 +32,23 @@ import {
   tryAutoApplyPendingReferral,
 } from './referralService.js'
 
-describe('referralService new-account attribution guards', () => {
+describe('referralService attribution guards', () => {
   beforeEach(() => {
     vi.clearAllMocks()
   })
 
-  it('rejects manual referral apply with 403 REFERRAL_WINDOW_EXPIRED for an existing account older than 24 hours', async () => {
-    const oldCreatedAt = new Date(Date.now() - 25 * 60 * 60 * 1000)
+  it('allows manual referral apply for any unreferred account regardless of account age', async () => {
     mockTx.$queryRaw.mockResolvedValueOnce([
-      { id: 'user-old', referred_by_id: null, created_at: oldCreatedAt },
+      { id: 'user-old', referred_by_id: null },
     ])
     mockTx.user.findUnique.mockResolvedValueOnce({
       id: 'user-referrer',
       displayName: 'Sarah Tan',
       referralCode: 'SARAH100',
     })
+    mockTx.user.update.mockResolvedValueOnce({ id: 'user-old' })
 
-    await expect(applyReferralCode('user-old', 'SARAH100')).rejects.toMatchObject({
-      status: 403,
-      code: 'REFERRAL_WINDOW_EXPIRED',
-    })
-    expect(mockTx.user.update).not.toHaveBeenCalled()
-  })
-
-  it('allows manual referral apply for a newly created account within 24 hours', async () => {
-    const recentCreatedAt = new Date(Date.now() - 60 * 60 * 1000)
-    mockTx.$queryRaw.mockResolvedValueOnce([
-      { id: 'user-new', referred_by_id: null, created_at: recentCreatedAt },
-    ])
-    mockTx.user.findUnique.mockResolvedValueOnce({
-      id: 'user-referrer',
-      displayName: 'Sarah Tan',
-      referralCode: 'SARAH100',
-    })
-    mockTx.user.update.mockResolvedValueOnce({ id: 'user-new' })
-
-    const result = await applyReferralCode('user-new', 'sarah100')
+    const result = await applyReferralCode('user-old', 'sarah100')
 
     expect(result.referredBy).toEqual({
       id: 'user-referrer',
@@ -75,7 +56,7 @@ describe('referralService new-account attribution guards', () => {
       referralCode: 'SARAH100',
     })
     expect(mockTx.user.update).toHaveBeenCalledWith({
-      where: { id: 'user-new' },
+      where: { id: 'user-old' },
       data: {
         referredById: 'user-referrer',
         referredAt: expect.any(Date),
@@ -84,10 +65,9 @@ describe('referralService new-account attribution guards', () => {
     })
   })
 
-  it('rejects re-applying a referral code with 409 REFERRAL_ALREADY_SET even for a new account', async () => {
-    const recentCreatedAt = new Date(Date.now() - 5 * 60 * 1000)
+  it('rejects re-applying a referral code with 409 REFERRAL_ALREADY_SET', async () => {
     mockTx.$queryRaw.mockResolvedValueOnce([
-      { id: 'user-new', referred_by_id: 'user-referrer', created_at: recentCreatedAt },
+      { id: 'user-new', referred_by_id: 'user-referrer' },
     ])
 
     await expect(applyReferralCode('user-new', 'OTHER101')).rejects.toMatchObject({
@@ -97,30 +77,21 @@ describe('referralService new-account attribution guards', () => {
     expect(mockTx.user.update).not.toHaveBeenCalled()
   })
 
-  it('swallows REFERRAL_WINDOW_EXPIRED as false in tryAutoApplyPendingReferral so login never fails', async () => {
-    const oldCreatedAt = new Date(Date.now() - 48 * 60 * 60 * 1000)
+  it('swallows REFERRAL_ALREADY_SET as false in tryAutoApplyPendingReferral so login never fails', async () => {
     mockTx.$queryRaw.mockResolvedValueOnce([
-      { id: 'user-old', referred_by_id: null, created_at: oldCreatedAt },
+      { id: 'user-linked', referred_by_id: 'user-existing-referrer' },
     ])
-    mockTx.user.findUnique.mockResolvedValueOnce({
-      id: 'user-referrer',
-      displayName: 'Sarah Tan',
-      referralCode: 'SARAH100',
-    })
-    mockTx.user.update.mockResolvedValueOnce({ id: 'user-old' })
 
-    const applied = await tryAutoApplyPendingReferral('user-old', 'SARAH100')
+    const applied = await tryAutoApplyPendingReferral('user-linked', 'SARAH100')
     expect(applied).toBe(false)
     expect(mockTx.user.update).not.toHaveBeenCalled()
   })
 
-  it('exposes canApplyReferral=false in getMyReferralSummary for accounts older than 24 hours', async () => {
-    const oldCreatedAt = new Date(Date.now() - 30 * 60 * 60 * 1000)
+  it('exposes canApplyReferral=true in getMyReferralSummary for unreferred accounts', async () => {
     mockPrisma.user.findUnique.mockResolvedValueOnce({
       referralCode: null,
       referredById: null,
       referredAt: null,
-      createdAt: oldCreatedAt,
       referredBy: null,
     })
     mockPrisma.$queryRaw.mockResolvedValueOnce([
@@ -135,42 +106,16 @@ describe('referralService new-account attribution guards', () => {
       },
     ])
 
-    const summary = await getMyReferralSummary('user-old')
-    expect(summary.canApplyReferral).toBe(false)
-  })
-
-  it('exposes canApplyReferral=true in getMyReferralSummary for unreferred accounts within 24 hours', async () => {
-    const freshCreatedAt = new Date(Date.now() - 10 * 60 * 1000)
-    mockPrisma.user.findUnique.mockResolvedValueOnce({
-      referralCode: null,
-      referredById: null,
-      referredAt: null,
-      createdAt: freshCreatedAt,
-      referredBy: null,
-    })
-    mockPrisma.$queryRaw.mockResolvedValueOnce([
-      {
-        signups_count: 0,
-        added_to_home_screen_count: 0,
-        notifications_on_count: 0,
-        created_pet_count: 0,
-        shared_post_count: 0,
-        commented_and_liked_count: 0,
-        qualified_count: 0,
-      },
-    ])
-
-    const summary = await getMyReferralSummary('user-new')
+    const summary = await getMyReferralSummary('user-unreferred')
     expect(summary.canApplyReferral).toBe(true)
   })
 
-  it('exposes canApplyReferral=false when referredById is already set even within 24 hours', async () => {
-    const freshCreatedAt = new Date(Date.now() - 10 * 60 * 1000)
+  it('exposes canApplyReferral=false when referredById is already set', async () => {
+    const referredAt = new Date(Date.now() - 10 * 60 * 1000)
     mockPrisma.user.findUnique.mockResolvedValueOnce({
       referralCode: null,
       referredById: 'user-referrer',
-      referredAt: freshCreatedAt,
-      createdAt: freshCreatedAt,
+      referredAt,
       referredBy: {
         id: 'user-referrer',
         displayName: 'Sarah Tan',

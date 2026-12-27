@@ -42,7 +42,7 @@ export const ms: Record<TranslationKey, string> = {
   'nav.tagline': 'Komuniti Ibu Bapa Haiwan',
   'nav.community': 'Komuniti',
   'nav.calendar': 'Kalendar',
-  'nav.growthGallery': 'Galeri Tumbesaran',
+  'nav.growthGallery': 'Galeri',
   'nav.galleryShort': 'Galeri',
   'nav.messages': 'Mesej',
   'nav.messagesShort': 'Mesej',
@@ -101,10 +101,10 @@ export const ms: Record<TranslationKey, string> = {
   'profile.bio': 'Bio',
   'profile.bioPlaceholder': 'Ceritakan kepada pemilik haiwan lain tentang haiwan kesayangan anda...',
   'profile.tabs.myPosts': 'Kiriman Saya',
-  'profile.tabs.savedCollections': 'Koleksi Disimpan',
+  'profile.tabs.savedCollections': 'Simpanan',
   'profile.quickNav.myPetsSubtitle': 'Profil & Galeri Foto',
   'profile.quickNav.myPetsCount': '{{count}} haiwan · Galeri',
-  'profile.quickNav.rewardsSubtitle': 'Misi, rentetan & hadiah',
+  'profile.quickNav.rewardsSubtitle': 'Tugasan, rentetan & hadiah',
   'profile.empty.savedTitle': 'Belum ada kiriman disimpan',
   'profile.empty.savedBody': 'Ketik ikon Bintang pada mana-mana kiriman komuniti yang berguna untuk menyimpannya di sini.',
   'profile.empty.postsTitle': 'Anda belum berkongsi sebarang kiriman',
@@ -151,7 +151,7 @@ export const ms: Record<TranslationKey, string> = {
   // Reward toasts & optimistic social toasts
   'toast.rewardWithStreak': '🎉 +{{points}} mata diperoleh! 🔥 Rentetan {{streak}} hari (+{{bonus}} bonus)',
   'toast.rewardEarned': '🎉 +{{points}} mata PetDesk diperoleh!',
-  'toast.starterEarned': '🎉 +{{points}} mata Misi Permulaan diperoleh!',
+  'toast.starterEarned': '🎉 +{{points}} mata Tugasan Permulaan diperoleh!',
   'toast.likeFailed': 'Tidak dapat mengemas kini suka — dibatalkan.',
   'toast.starFailed': 'Tidak dapat mengemas kini koleksi disimpan — dibatalkan.',
   'toast.followFailed': 'Tidak dapat mengemas kini status ikuti — dibatalkan.',
@@ -261,7 +261,7 @@ export const ms: Record<TranslationKey, string> = {
   'post.firstPostProgress': '{{done}}/3 baris',
   'post.firstPostReadyBadge': 'Sedia mulakan perbualan!',
   'post.firstPostPhotoTip':
-    'Tip: Tambah foto comel untuk lengkapkan misi Kiriman Foto Pertama!',
+    'Tip: Tambah foto comel untuk lengkapkan tugasan Kiriman Foto Pertama!',
   'post.photosOnlyError': 'Foto sahaja: sila pilih imej JPEG, PNG, atau WebP.',
   'post.photoTooLargeError': 'Setiap foto mestilah 10 MB atau lebih kecil.',
   'post.maxPhotosError': 'Anda boleh melampirkan sehingga {{max}} foto bagi setiap kiriman.',
@@ -555,21 +555,21 @@ export const ms: Record<TranslationKey, string> = {
   'pushSetup.maybeLater': 'Nanti dulu (boleh diaktifkan bila-bila masa di Profil)',
 
   // Referrals
-  'referral.title': 'Kod Rujukan & Pautan Jemputan',
-  'referral.subtitle': 'Kongsi kod unik atau pautan ringkas anda untuk menjemput pemilik haiwan lain',
+  'referral.title': 'Kod Rujukan',
+  'referral.subtitle': 'Kongsi kod rujukan unik anda untuk menjemput pemilik haiwan lain',
   'referral.milestones': 'Pencapaian',
   'referral.createTitle': 'Cipta kod rujukan unik anda',
   'referral.createBody':
-    'Menjana kod peribadi dan pautan jemputan ringkas yang boleh anda kongsi di mana-mana.',
+    'Menjana kod rujukan peribadi yang boleh anda kongsi dengan rakan di mana-mana.',
   'referral.generating': 'Menjana...',
   'referral.generateButton': 'Jana Kod Rujukan',
   'referral.generateFailed': 'Gagal menjana kod rujukan.',
   'referral.yourCode': 'Kod Rujukan Anda',
   'referral.yourLink': 'Pautan Rujukan Anda',
-  'referral.shareLinkAria': 'Kongsi pautan rujukan',
+  'referral.shareLinkAria': 'Kongsi kod rujukan',
   'referral.shareTitle': 'Sertai saya di PetDesk!',
   'referral.shareText':
-    'Jejaki peringatan penjagaan & kongsi detik haiwan bersama saya di PetDesk. Guna kod rujukan saya {{code}}:',
+    'Jejaki peringatan penjagaan & kongsi detik haiwan bersama saya di PetDesk. Guna kod rujukan saya: {{code}}',
   'referral.statSignups': 'Daftar',
   'referral.statHomeScreen': 'Skrin Utama',
   'referral.statNotifications': 'Notifikasi',
@@ -582,7 +582,7 @@ export const ms: Record<TranslationKey, string> = {
   'referral.loadReferredFailed': 'Tidak dapat memuatkan senarai rakan rujukan anda.',
   'referral.noReferredTitle': 'Belum ada rakan rujukan',
   'referral.noReferredBody':
-    'Kongsi kod atau pautan rujukan anda di atas. Mereka yang mendaftar dengannya akan muncul di sini supaya anda boleh semak kemajuan mereka.',
+    'Kongsi kod rujukan anda di atas. Mereka yang mendaftar dengannya akan muncul di sini supaya anda boleh semak kemajuan mereka.',
   'referral.signedUpDate': 'Mendaftar {{date}}',
   'referral.statusQualified': 'Layak ✓ (5/5)',
   'referral.statusInProgress': '{{done}}/5 Tugasan',
@@ -599,14 +599,12 @@ export const ms: Record<TranslationKey, string> = {
   'referral.invalidCodeError': 'Sila masukkan kod rujukan yang sah.',
   'referral.applyFailed': 'Tidak dapat menggunakan kod rujukan.',
   'referral.linkedSuccess': 'Berjaya dipautkan! Anda dirujuk oleh {{name}}.',
-  'referral.windowExpiredNote':
-    'Kod rujukan hanya boleh digunakan pada akaun baharu dalam tempoh 24 jam selepas pendaftaran.',
 
   // Rewards Entry Card, Rewards Page, Guide Sheet & Redeem Confirm Sheet
-  'rewardsEntry.title': 'Ganjaran & Misi PetDesk',
+  'rewardsEntry.title': 'Ganjaran & Tugasan PetDesk',
   'rewardsEntry.streak': 'Rentetan {{count}}h',
   'rewardsEntry.subtitle':
-    'Selesaikan misi, tabiat harian & rujukan untuk hadiah haiwan Shopee & e-Baucar TnG PERCUMA',
+    'Selesaikan tugasan, tabiat harian & rujukan untuk hadiah haiwan Shopee & e-Baucar TnG PERCUMA',
   'rewardsEntry.pointsBalance': 'Baki Mata',
   'rewardsEntry.starterKit': 'Kit Permulaan',
   'rewardsEntry.dailyHabits': 'Tabiat Harian',
@@ -624,7 +622,7 @@ export const ms: Record<TranslationKey, string> = {
   'rewards.awayFromGift': 'Kurang {{count}} mata lagi untuk hadiah Shopee pertama anda',
   'rewards.redeemSubtext': "Tebus snek haiwan Shopee, mainan & e-Baucar Touch 'n Go",
   'rewards.browseGifts': 'Tuntut Hadiah',
-  'rewards.tabQuests': 'Misi',
+  'rewards.tabQuests': 'Tugasan',
   'rewards.tabReferrals': 'Rujukan',
   'rewards.tabGifts': 'Hadiah',
   'rewards.streakCardTitle': 'Rentetan Tabiat 7 Hari',
@@ -652,9 +650,9 @@ export const ms: Record<TranslationKey, string> = {
   'rewards.subtaskComment': 'Komen',
   'rewards.subtaskLike': 'Suka',
   'rewards.fastestWayBadge': 'Cara Terpantas Dapat Hadiah Percuma',
-  'rewards.inviteTenTitle': 'Jemput 10 Rakan → Peroleh 1,450 mata!',
+  'rewards.inviteTenTitle': 'Jemput 10 Rakan → Peroleh 1,450 mata (nilai ~RM 20!)',
   'rewards.inviteTenBody':
-    'Setiap rakan yang mendaftar dengan pautan anda & menamatkan semua 5 langkah Kit Permulaan menerima +{{friendPoints}} mata, dan anda terima +{{yourPoints}} mata serta bonus pencapaian besar di bawah!',
+    'Setiap rakan yang mendaftar dengan kod anda & menamatkan semua 5 langkah permulaan memberi anda +{{yourPoints}} mata dan bonus!',
   'rewards.qualifiedProgress': 'Kemajuan Rakan Layak: {{count}} / 10',
   'rewards.tenQualifiedHint': '10 layak = Hadiah Shopee segera atau e-Baucar TnG!',
   'rewards.friendsCount': '{{count}} Rakan',
@@ -693,7 +691,7 @@ export const ms: Record<TranslationKey, string> = {
   'rewards.reopenWhatsapp': 'Buka Semula Mesej WhatsApp',
   'rewards.recentActivity': 'Aktiviti Mata Terkini',
   'rewards.noActivity':
-    'Lengkapkan Misi Permulaan atau Tabiat Harian pertama anda untuk mula mengumpul mata!',
+    'Lengkapkan Tugasan Permulaan atau Tabiat Harian pertama anda untuk mula mengumpul mata!',
 
   'rewardsGuide.aria': 'Cara Ganjaran PetDesk berfungsi',
   'rewardsGuide.kicker': 'Panduan Ganjaran PetDesk',
@@ -714,7 +712,7 @@ export const ms: Record<TranslationKey, string> = {
   'rewardsGuide.step3Title': '3. Rujuk Rakan Pemilik Haiwan (Terpantas!)',
   'rewardsGuide.step3Badge': '+1,450 mata pada 10 rakan',
   'rewardsGuide.step3Steps':
-    'Pergi ke Ganjaran > Rujukan > Jana Kod Rujukan > Salin Kod & Pautan > Kongsi pautan kepada rakan > Rakan selesaikan semua 5 langkah Kit Permulaan.',
+    'Pergi ke Ganjaran > Rujukan > Jana Kod Rujukan > Salin & Kongsi kod kepada rakan > Rakan selesaikan semua 5 langkah Kit Permulaan.',
   'rewardsGuide.step3Tip':
     'Pastikan rakan anda memasukkan kod rujukan anda di Ganjaran > Rujukan supaya ia dikira!',
   'rewardsGuide.step3Summary':

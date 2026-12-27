@@ -305,7 +305,7 @@ export function getLocalizedRedemptionStatusLabel(
 }
 
 const LEDGER_TYPE_LABELS: Record<string, Record<LanguageCode, string>> = {
-  ONBOARDING_TASK: { en: 'Starter Quest', zh: '新手任务', ms: 'Misi Permulaan' },
+  ONBOARDING_TASK: { en: 'Starter Task', zh: '新手任务', ms: 'Tugasan Permulaan' },
   ONBOARDING_BONUS: { en: 'Starter Kit Bonus', zh: '新手任务全勤奖', ms: 'Bonus Kit Permulaan' },
   REFERRAL_QUALIFIED: { en: 'Qualified Referral', zh: '有效好友邀请', ms: 'Rujukan Layak' },
   REFERRAL_MILESTONE: { en: 'Referral Milestone', zh: '邀请里程碑奖励', ms: 'Pencapaian Rujukan' },
