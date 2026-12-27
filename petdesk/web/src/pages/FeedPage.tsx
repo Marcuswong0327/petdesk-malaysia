@@ -13,6 +13,7 @@ import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutati
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
 import { StarterQuestsBanner } from '../components/Feed/StarterQuestsBanner'
+import { ReferralCodeNudge } from '../components/Feed/ReferralCodeNudge'
 import { PostCard } from '../components/Feed/PostCard'
 import { CreatePostModal } from '../components/Post/CreatePostModal'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
@@ -165,6 +166,9 @@ export function FeedPage() {
 
       {/* Visible Starter Quests & Rewards Guidance Banner */}
       {user && <StarterQuestsBanner />}
+
+      {/* Compact 1-line referral code prompt for unlinked accounts */}
+      {user && !user.referredById && <ReferralCodeNudge key={user.id} userId={user.id} />}
 
       {/* Feed Filter Pills (Brand Mint Teal #66C5BD active pill) */}
       <div className="mb-4 flex items-center gap-2.5">

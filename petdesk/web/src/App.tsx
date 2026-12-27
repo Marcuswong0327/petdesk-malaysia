@@ -86,7 +86,7 @@ function BootSplashDismissal({ ready }: { ready: boolean }) {
 
 function ReferralCaptureRoute() {
   const { code } = useParams<{ code: string }>()
-  const { isAuthenticated, isLoading } = useAuth()
+  const { user, isAuthenticated, isLoading } = useAuth()
   const normalized = normalizeReferralCode(code)
   const captured = isValidReferralCode(normalized) ? normalized : null
 
@@ -95,6 +95,18 @@ function ReferralCaptureRoute() {
   }
 
   if (isAuthenticated) {
+    const canOfferApply =
+      Boolean(captured) &&
+      !user?.referredById &&
+      normalizeReferralCode(user?.referralCode) !== captured
+    if (canOfferApply && captured) {
+      return (
+        <Navigate
+          to={`/rewards?tab=referrals&applyRef=${encodeURIComponent(captured)}`}
+          replace
+        />
+      )
+    }
     return <Navigate to="/feed" replace />
   }
 

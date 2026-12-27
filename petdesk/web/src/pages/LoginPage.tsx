@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useLocation } from 'react-router-dom'
-import { ExternalLink, Gift, Loader2, PawPrint, Sparkles } from 'lucide-react'
+import { Check, Copy, ExternalLink, Gift, Loader2, PawPrint, Sparkles } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -8,6 +8,7 @@ import { api } from '../lib/api'
 import { LANGUAGE_OPTIONS } from '../lib/i18n'
 import { isEmbeddedInAppBrowser } from '../lib/authFlow'
 import {
+  buildReferralLink,
   capturePendingReferralCode,
   extractReferralCodeFromUrl,
   readPendingReferralCode,
@@ -20,13 +21,26 @@ export function LoginPage() {
   const { language, setLanguage, t } = useLanguage()
   const location = useLocation()
   const [submitting, setSubmitting] = useState(false)
+  const [copiedInviteLink, setCopiedInviteLink] = useState(false)
   const [errorMsg, setErrorMsg] = useState<string | null>(null)
   const displayedError = errorMsg ?? authError
 
   const urlCode = extractReferralCodeFromUrl(location.pathname, location.search)
   const activeReferralCode = urlCode ?? readPendingReferralCode()
+  const activeReferralLink = activeReferralCode ? buildReferralLink(activeReferralCode) : null
   const isInAppWebView =
     typeof navigator !== 'undefined' && isEmbeddedInAppBrowser(navigator.userAgent || '')
+
+  const handleCopyInviteLink = async () => {
+    if (!activeReferralLink) return
+    try {
+      await navigator.clipboard.writeText(activeReferralLink)
+      setCopiedInviteLink(true)
+      window.setTimeout(() => setCopiedInviteLink(false), 2000)
+    } catch {
+      // Ignore clipboard failures in restricted webviews
+    }
+  }
 
   // External sync: persist URL referral code & update manifest href for iOS Flow B
   useEffect(() => {
@@ -147,14 +161,30 @@ export function LoginPage() {
         )}
 
         {isInAppWebView && (
-          <div className="mt-5 flex items-start gap-2.5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
-            <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
-            <p className="leading-relaxed">
-              {t('login.inAppWarningBeforeMenu')}
-              <strong>⋮</strong> {t('login.inAppWarningOr')}{' '}
-              <strong>{t('login.inAppWarningShare')}</strong>
-              {t('login.inAppWarningChoose')} <strong>{t('login.inAppWarningBrowser')}</strong>.
-            </p>
+          <div className="mt-5 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs font-medium text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
+            <div className="flex items-start gap-2.5">
+              <ExternalLink className="mt-0.5 h-4 w-4 shrink-0 text-amber-600 dark:text-amber-300" />
+              <p className="leading-relaxed">
+                {t('login.inAppWarningBeforeMenu')}
+                <strong>⋮</strong> {t('login.inAppWarningOr')}{' '}
+                <strong>{t('login.inAppWarningShare')}</strong>
+                {t('login.inAppWarningChoose')} <strong>{t('login.inAppWarningBrowser')}</strong>.
+              </p>
+            </div>
+            {activeReferralLink && (
+              <button
+                type="button"
+                onClick={() => void handleCopyInviteLink()}
+                className="petdesk-pill motion-press mt-2.5 inline-flex items-center gap-1.5 border border-amber-300 bg-[var(--color-surface)] px-3 py-1 text-[11px] font-bold text-amber-900 dark:border-amber-500/40 dark:text-amber-200 cursor-pointer"
+              >
+                {copiedInviteLink ? (
+                  <Check className="motion-pop h-3 w-3 text-emerald-600 dark:text-emerald-400" />
+                ) : (
+                  <Copy className="h-3 w-3" />
+                )}
+                {copiedInviteLink ? t('common.copied') : t('login.copyInviteLink')}
+              </button>
+            )}
           </div>
         )}
 
