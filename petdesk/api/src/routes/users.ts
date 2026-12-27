@@ -220,7 +220,7 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
     const targetUserId = String(req.params.userId)
     const viewerId = req.user!.id
 
-    const [profile, followRow, socialCounts] = await Promise.all([
+    const [profile, followRow, socialCounts, publicGalleryPets] = await Promise.all([
       prisma.user.findUnique({
         where: { id: targetUserId },
         select: PUBLIC_PROFILE_SELECT,
@@ -237,6 +237,24 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
           })
         : Promise.resolve(null),
       getUserSocialCounts(targetUserId),
+      prisma.pet.findMany({
+        where: { userId: targetUserId, isGalleryPublic: true },
+        select: {
+          id: true,
+          name: true,
+          species: true,
+          breed: true,
+          birthdate: true,
+          avatarUrl: true,
+          _count: {
+            select: {
+              galleryPhotos: { where: { deletedAt: null } },
+            },
+          },
+        },
+        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+        take: 20,
+      }),
     ])
 
     if (!profile) {
@@ -250,6 +268,15 @@ usersRouter.get('/:userId', requireAuth, async (req: AuthedRequest, res, next) =
         createdAt: profile.createdAt.toISOString(),
         isMe: targetUserId === viewerId,
         isFollowing: Boolean(followRow),
+        publicGalleryPets: publicGalleryPets.map((pet) => ({
+          id: pet.id,
+          name: pet.name,
+          species: pet.species,
+          breed: pet.breed,
+          birthdate: pet.birthdate ? pet.birthdate.toISOString().slice(0, 10) : null,
+          avatarUrl: pet.avatarUrl,
+          photoCount: pet._count.galleryPhotos,
+        })),
       },
     })
   } catch (err) {

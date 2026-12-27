@@ -13,6 +13,7 @@ const { mockPrisma, mockTx } = vi.hoisted(() => {
       postStar: { count: vi.fn() },
       post: { aggregate: vi.fn() },
       follow: { findUnique: vi.fn(), count: vi.fn() },
+      pet: { findMany: vi.fn() },
       $transaction: vi.fn(async (cb: (client: typeof tx) => Promise<unknown>) => cb(tx)),
     },
   }
@@ -78,6 +79,7 @@ async function invokePatchMe(body: Record<string, unknown>) {
 describe('PATCH /api/users/me preferences validation', () => {
   beforeEach(() => {
     vi.clearAllMocks()
+    mockPrisma.pet.findMany.mockResolvedValue([])
     mockPrisma.postStar.count.mockResolvedValue(2)
     mockPrisma.post.aggregate.mockResolvedValue({ _sum: { likeCount: 5, starCount: 3 } })
     mockPrisma.follow.count.mockImplementation(async ({ where }: { where: Record<string, string> }) => {
@@ -146,6 +148,17 @@ describe('PATCH /api/users/me preferences validation', () => {
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
       })
     mockPrisma.follow.findUnique.mockResolvedValueOnce({ followingId: 'user-2' })
+    mockPrisma.pet.findMany.mockResolvedValueOnce([
+      {
+        id: 'pet-pub-1',
+        name: 'Mochi',
+        species: 'Dog',
+        breed: 'Corgi',
+        birthdate: new Date('2025-05-01T00:00:00.000Z'),
+        avatarUrl: null,
+        _count: { galleryPhotos: 3 },
+      },
+    ])
     mockPrisma.post.aggregate
       .mockResolvedValueOnce({ _sum: { likeCount: 7, starCount: 4 } })
       .mockResolvedValueOnce({ _sum: { likeCount: null, starCount: null } })
@@ -167,6 +180,17 @@ describe('PATCH /api/users/me preferences validation', () => {
       followersCount: 10,
       followingCount: 3,
       likesAndCollectionsCount: 0,
+      publicGalleryPets: [
+        {
+          id: 'pet-pub-1',
+          name: 'Mochi',
+          species: 'Dog',
+          breed: 'Corgi',
+          birthdate: '2025-05-01',
+          avatarUrl: null,
+          photoCount: 3,
+        },
+      ],
     })
   })
 

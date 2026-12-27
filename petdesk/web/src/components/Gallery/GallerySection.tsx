@@ -3,12 +3,14 @@ import {
   AlertCircle,
   Camera,
   ChevronDown,
+  Globe,
   ImagePlus,
   Loader2,
   Lock,
   Plus,
   PlusCircle,
   RotateCw,
+  Share2,
   Sparkles,
   Users,
   X,
@@ -36,6 +38,7 @@ import {
 } from '../../lib/optimisticCache'
 import { GalleryUploadSheet } from './GalleryUploadSheet'
 import { GalleryLightbox } from './GalleryLightbox'
+import { GalleryShareSheet } from './GalleryShareSheet'
 import { PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 import { PetDropdownItem } from '../Pets/PetDropdownItem'
@@ -170,6 +173,7 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
   const [addPetOpen, setAddPetOpen] = useState(false)
   const [editingPet, setEditingPet] = useState<PetItem | null>(null)
   const [familySheetOpen, setFamilySheetOpen] = useState(false)
+  const [shareSheetOpen, setShareSheetOpen] = useState(false)
   const [uploadSheetOpen, setUploadSheetOpen] = useState(false)
   const [uploadSessionKey, setUploadSessionKey] = useState(0)
   const [uploadInitialDate, setUploadInitialDate] = useState(() =>
@@ -201,6 +205,9 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
     plan: 'FREE',
   }
   const activeBirthdate = firstPage?.pet.birthdate ?? selectedPet?.birthdate ?? null
+  const isGalleryPublic = Boolean(
+    firstPage?.pet.isGalleryPublic ?? selectedPet?.isGalleryPublic ?? false,
+  )
   const monthGroups = groupGalleryPhotosByMonth(allPhotos, activeBirthdate, language)
 
   const openUploadForDate = (dateStr: string) => {
@@ -224,7 +231,9 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
                 {t('nav.growthGallery')}
               </Heading>
               <p className="text-xs font-medium text-[var(--color-text-soft)]">
-                {t('gallery.subtitle', { limit: quota.freeLimit })}
+                {isGalleryPublic
+                  ? t('gallery.subtitlePublic', { limit: quota.freeLimit })
+                  : t('gallery.subtitle', { limit: quota.freeLimit })}
               </p>
             </div>
 
@@ -361,6 +370,35 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
                   )}
                 </div>
               )}
+
+              {/* Gallery Visibility / Public Sharing Pill */}
+              <button
+                type="button"
+                onClick={() => {
+                  setPetMenuOpen(false)
+                  setBirthdayMenuOpen(false)
+                  setShareSheetOpen(true)
+                }}
+                aria-label={t('gallery.visibilityButtonAria', { name: selectedPet.name })}
+                className={`motion-press petdesk-pill inline-flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold shadow-xs cursor-pointer ${
+                  isGalleryPublic
+                    ? 'bg-emerald-600 text-white hover:bg-emerald-700 dark:bg-emerald-500 dark:hover:bg-emerald-600'
+                    : 'bg-[var(--color-surface)] text-[var(--color-text)] hover:text-[var(--color-primary)]'
+                }`}
+              >
+                {isGalleryPublic ? (
+                  <>
+                    <Globe className="h-3.5 w-3.5" />
+                    <span>{t('gallery.visibilityPublic')}</span>
+                    <Share2 className="h-3 w-3 opacity-85" />
+                  </>
+                ) : (
+                  <>
+                    <Lock className="h-3.5 w-3.5 text-[var(--color-text-muted)]" />
+                    <span>{t('gallery.visibilityPrivate')}</span>
+                  </>
+                )}
+              </button>
 
               {/* Family Sharing Pill */}
               <button
@@ -692,6 +730,16 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
             const remaining = pets.find((p) => p.id !== leftPetId)
             setSelectedPetId(remaining?.id ?? null)
           }}
+        />
+      )}
+
+      {/* Gallery Public/Private Sharing Sheet */}
+      {selectedPet && (
+        <GalleryShareSheet
+          open={shareSheetOpen}
+          pet={selectedPet}
+          isPublic={isGalleryPublic}
+          onClose={() => setShareSheetOpen(false)}
         />
       )}
     </div>

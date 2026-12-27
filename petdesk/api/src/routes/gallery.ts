@@ -75,7 +75,131 @@ function serializePhoto(row: {
   }
 }
 
+const PUBLIC_GALLERY_PHOTO_SELECT = {
+  id: true,
+  petId: true,
+  monthKey: true,
+  takenAt: true,
+  url: true,
+  caption: true,
+  createdAt: true,
+} as const
+
+function serializePublicPhoto(row: {
+  id: string
+  petId: string
+  monthKey: string
+  takenAt: Date
+  url: string
+  caption: string | null
+  createdAt: Date
+}) {
+  return {
+    id: row.id,
+    petId: row.petId,
+    monthKey: row.monthKey,
+    takenAt: row.takenAt.toISOString(),
+    url: row.url,
+    caption: row.caption,
+    createdAt: row.createdAt.toISOString(),
+  }
+}
+
 export const galleryRouter = Router()
+
+// Public read-only endpoint for pets whose owner opted into public gallery sharing (NO AUTH REQUIRED)
+galleryRouter.get('/public/:petId', async (req, res, next) => {
+  try {
+    const petId = String(req.params.petId ?? '').trim()
+    if (!petId) {
+      throw new HttpError(404, 'Public gallery not found', 'NOT_FOUND')
+    }
+
+    const limitRaw = typeof req.query.limit === 'string' ? Number(req.query.limit) : 60
+    const limit = Number.isFinite(limitRaw) ? Math.min(Math.max(Math.trunc(limitRaw), 1), 100) : 60
+    const cursor = decodeCursor(typeof req.query.cursor === 'string' ? req.query.cursor : undefined)
+
+    const pet = await prisma.pet.findFirst({
+      where: {
+        id: petId,
+        isGalleryPublic: true,
+      },
+      select: {
+        id: true,
+        name: true,
+        species: true,
+        breed: true,
+        birthdate: true,
+        avatarUrl: true,
+        user: {
+          select: {
+            id: true,
+            displayName: true,
+            avatarUrl: true,
+          },
+        },
+      },
+    })
+
+    if (!pet) {
+      throw new HttpError(404, 'Public gallery not found', 'NOT_FOUND')
+    }
+
+    const cursorDate = cursor ? new Date(cursor.createdAt) : null
+
+    const [rows, totalPhotos] = await Promise.all([
+      prisma.galleryPhoto.findMany({
+        where: {
+          petId,
+          deletedAt: null,
+          ...(cursor && cursorDate
+            ? {
+                OR: [
+                  { takenAt: { lt: cursorDate } },
+                  { takenAt: cursorDate, id: { lt: cursor.id } },
+                ],
+              }
+            : {}),
+        },
+        select: PUBLIC_GALLERY_PHOTO_SELECT,
+        orderBy: [{ takenAt: 'desc' }, { id: 'desc' }],
+        take: limit + 1,
+      }),
+      prisma.galleryPhoto.count({
+        where: {
+          petId,
+          deletedAt: null,
+        },
+      }),
+    ])
+
+    const hasMore = rows.length > limit
+    const pageRows = hasMore ? rows.slice(0, limit) : rows
+    const last = pageRows[pageRows.length - 1]
+    const nextCursor = hasMore && last ? encodeCursor(last.takenAt, last.id) : null
+
+    res.json({
+      pet: {
+        id: pet.id,
+        name: pet.name,
+        species: pet.species,
+        breed: pet.breed,
+        birthdate: pet.birthdate ? pet.birthdate.toISOString().slice(0, 10) : null,
+        avatarUrl: pet.avatarUrl,
+      },
+      owner: {
+        id: pet.user.id,
+        displayName: pet.user.displayName,
+        avatarUrl: pet.user.avatarUrl,
+      },
+      photos: pageRows.map(serializePublicPhoto),
+      totalPhotos,
+      nextCursor,
+    })
+  } catch (err) {
+    next(err)
+  }
+})
 
 galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
   try {
@@ -102,6 +226,7 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
         breed: true,
         birthdate: true,
         avatarUrl: true,
+        isGalleryPublic: true,
         user: {
           select: { plan: true },
         },
@@ -160,6 +285,7 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
         breed: pet.breed,
         birthdate: pet.birthdate ? pet.birthdate.toISOString().slice(0, 10) : null,
         avatarUrl: pet.avatarUrl,
+        isGalleryPublic: pet.isGalleryPublic,
       },
       photos: pageRows.map(serializePhoto),
       countsByMonth,

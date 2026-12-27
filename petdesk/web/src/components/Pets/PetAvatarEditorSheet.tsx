@@ -1,6 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
-import { Loader2, Sparkles, X } from 'lucide-react'
+import { Globe, Loader2, Lock, Sparkles, X } from 'lucide-react'
 import { useMutation, useQueryClient, type InfiniteData } from '@tanstack/react-query'
 import { api, type GalleryResponse, type PetItem } from '../../lib/api'
 import {
@@ -61,6 +61,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
   const [species, setSpecies] = useState<PetSpecies>(normalizeSpecies(pet?.species))
   const [breed, setBreed] = useState(pet?.breed ?? '')
   const [birthdate, setBirthdate] = useState(pet?.birthdate ?? '')
+  const [isGalleryPublic, setIsGalleryPublic] = useState(Boolean(pet?.isGalleryPublic))
   const [mochiConfig, setMochiConfig] = useState<MochiAvatarConfig>(() =>
     pet ? resolveMochiConfig(pet) : defaultMochiForPet({ name: '', species: 'Dog' }),
   )
@@ -114,6 +115,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
           species,
           breed: breed.trim() || null,
           birthdate: birthdate.trim() || null,
+          isGalleryPublic,
           ...(nextAvatarUrl !== undefined ? { avatarUrl: nextAvatarUrl } : {}),
         })
         return res.pet
@@ -125,6 +127,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
         breed: breed.trim() || null,
         birthdate: birthdate.trim() || null,
         avatarUrl: serializeMochiAvatar(mochiConfig),
+        isGalleryPublic,
       })
       return res.pet
     },
@@ -141,11 +144,12 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
         breed: breed.trim() || null,
         birthdate: birthdate.trim() || null,
         avatarUrl: optimisticAvatarUrl,
+        isGalleryPublic,
       }
 
       queryClient.setQueryData<{ items: PetItem[] }>(['pets'], (old) =>
         old
-          ? { items: old.items.map((p) => (p.id === pet.id ? optimisticPet : p)) }
+          ? { ...old, items: old.items.map((p) => (p.id === pet.id ? optimisticPet : p)) }
           : old,
       )
       patchGalleryCache(queryClient, pet.id, (old: InfiniteData<GalleryResponse>) => ({
@@ -159,6 +163,7 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
             breed: optimisticPet.breed,
             birthdate: optimisticPet.birthdate,
             avatarUrl: optimisticPet.avatarUrl,
+            isGalleryPublic: optimisticPet.isGalleryPublic,
           },
         })),
       }))
@@ -169,8 +174,8 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
         if (!old) return { items: [savedPet] }
         const exists = old.items.some((p) => p.id === savedPet.id)
         return exists
-          ? { items: old.items.map((p) => (p.id === savedPet.id ? savedPet : p)) }
-          : { items: [...old.items, savedPet] }
+          ? { ...old, items: old.items.map((p) => (p.id === savedPet.id ? savedPet : p)) }
+          : { ...old, items: [...old.items, savedPet] }
       })
       if (pet) {
         patchGalleryCache(queryClient, savedPet.id, (old: InfiniteData<GalleryResponse>) => ({
@@ -184,10 +189,12 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
               breed: savedPet.breed,
               birthdate: savedPet.birthdate,
               avatarUrl: savedPet.avatarUrl,
+              isGalleryPublic: savedPet.isGalleryPublic,
             },
           })),
         }))
         void queryClient.invalidateQueries({ queryKey: ['calendar'] })
+        void queryClient.invalidateQueries({ queryKey: ['public-gallery', savedPet.id] })
       }
       showToast({
         message: !pet
@@ -398,6 +405,52 @@ function PetAvatarEditorSheetInner({ pet, initialSection, onClose, onSaved }: In
                   onChange={(e) => setBirthdate(e.target.value)}
                   className="petdesk-pill mt-1.5 block w-full min-w-0 max-w-full border border-[var(--color-border)] bg-[var(--color-surface)] px-4 py-2.5 text-sm text-[var(--color-text)] focus:border-[var(--color-primary)] focus:outline-none"
                 />
+              </div>
+
+              <div className="rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] p-3.5">
+                <div className="flex items-start justify-between gap-3">
+                  <div className="flex items-start gap-2.5">
+                    <span
+                      className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
+                        isGalleryPublic
+                          ? 'bg-emerald-600 text-white dark:bg-emerald-500'
+                          : 'bg-[var(--color-surface)] text-[var(--color-text-muted)]'
+                      }`}
+                    >
+                      {isGalleryPublic ? (
+                        <Globe className="h-4 w-4" />
+                      ) : (
+                        <Lock className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div>
+                      <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
+                        {t('gallery.petSettingTitle')}
+                      </p>
+                      <p className="mt-0.5 text-[11px] leading-relaxed text-[var(--color-text-muted)]">
+                        {t('gallery.petSettingBody')}
+                      </p>
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={isGalleryPublic}
+                    aria-label={t('gallery.petSettingTitle')}
+                    onClick={() => setIsGalleryPublic((prev) => !prev)}
+                    className={`motion-press relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+                      isGalleryPublic
+                        ? 'bg-emerald-600 dark:bg-emerald-500'
+                        : 'bg-[var(--color-border)]'
+                    }`}
+                  >
+                    <span
+                      className={`inline-block h-5 w-5 transform rounded-full bg-[#ffffff] shadow-xs transition-transform ${
+                        isGalleryPublic ? 'translate-x-5.5' : 'translate-x-0.5'
+                      }`}
+                    />
+                  </button>
+                </div>
               </div>
 
               {!isEditing && (

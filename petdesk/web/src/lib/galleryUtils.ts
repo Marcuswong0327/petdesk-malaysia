@@ -131,19 +131,19 @@ export function formatPetAgeAtMonth(
   return `${yrLabel} ${moLabel} old`
 }
 
-export interface GalleryMonthGroup {
+export interface GalleryMonthGroup<T extends { monthKey: string } = GalleryPhotoItem> {
   monthKey: string
   heading: string
   ageBadge: string | null
-  photos: GalleryPhotoItem[]
+  photos: T[]
 }
 
-export function groupGalleryPhotosByMonth(
-  photos: GalleryPhotoItem[],
+export function groupGalleryPhotosByMonth<T extends { monthKey: string } = GalleryPhotoItem>(
+  photos: T[],
   birthdateStr: string | null | undefined,
   language: LanguageCode = 'en',
-): GalleryMonthGroup[] {
-  const map = new Map<string, GalleryPhotoItem[]>()
+): GalleryMonthGroup<T>[] {
+  const map = new Map<string, T[]>()
   for (const photo of photos) {
     const list = map.get(photo.monthKey) ?? []
     list.push(photo)

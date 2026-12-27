@@ -412,6 +412,7 @@ export interface PetItem {
   breed: string | null
   birthdate: string | null
   avatarUrl: string | null
+  isGalleryPublic?: boolean
   createdAt: string
   accessRole?: PetAccessRole
   owner?: {
@@ -777,10 +778,50 @@ export interface GalleryResponse {
     breed: string | null
     birthdate: string | null
     avatarUrl: string | null
+    isGalleryPublic?: boolean
   }
   photos: GalleryPhotoItem[]
   countsByMonth: Record<string, number>
   quota: GalleryQuota
+  nextCursor: string | null
+}
+
+export interface PublicGalleryPetSummary {
+  id: string
+  name: string
+  species: string
+  breed: string | null
+  birthdate: string | null
+  avatarUrl: string | null
+  photoCount: number
+}
+
+export interface PublicGalleryPhotoItem {
+  id: string
+  petId: string
+  monthKey: string
+  takenAt: string
+  url: string
+  caption: string | null
+  createdAt: string
+}
+
+export interface PublicGalleryResponse {
+  pet: {
+    id: string
+    name: string
+    species: string
+    breed: string | null
+    birthdate: string | null
+    avatarUrl: string | null
+  }
+  owner: {
+    id: string
+    displayName: string
+    avatarUrl: string | null
+  }
+  photos: PublicGalleryPhotoItem[]
+  totalPhotos: number
   nextCursor: string | null
 }
 
@@ -850,6 +891,7 @@ export interface PublicUserProfile {
   createdAt: string
   isMe: boolean
   isFollowing: boolean
+  publicGalleryPets?: PublicGalleryPetSummary[]
 }
 
 export interface PostImageItem {
@@ -1174,6 +1216,7 @@ export const api = {
     breed?: string | null
     birthdate?: string | null
     avatarUrl?: string | null
+    isGalleryPublic?: boolean
   }) =>
     requestJson<{ pet: PetItem; starterPointsAwarded?: number }>('/api/pets', {
       method: 'POST',
@@ -1187,6 +1230,7 @@ export const api = {
       breed?: string | null
       birthdate?: string | null
       avatarUrl?: string | null
+      isGalleryPublic?: boolean
     },
   ) =>
     requestJson<{ pet: PetItem }>(`/api/pets/${petId}`, {
@@ -1407,6 +1451,13 @@ export const api = {
     const qs = new URLSearchParams({ petId: params.petId, limit: String(params.limit ?? 60) })
     if (params.cursor) qs.set('cursor', params.cursor)
     return requestJson<GalleryResponse>(`/api/gallery?${qs.toString()}`)
+  },
+  getPublicGallery: (params: { petId: string; cursor?: string | null; limit?: number }) => {
+    const qs = new URLSearchParams({ limit: String(params.limit ?? 60) })
+    if (params.cursor) qs.set('cursor', params.cursor)
+    return requestPublicJson<PublicGalleryResponse>(
+      `/api/gallery/public/${encodeURIComponent(params.petId)}?${qs.toString()}`,
+    )
   },
   createGalleryPhotos: (payload: {
     petId: string

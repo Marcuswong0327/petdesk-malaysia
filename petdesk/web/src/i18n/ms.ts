@@ -119,6 +119,8 @@ export const ms: Record<TranslationKey, string> = {
   'userProfile.postsHeading': 'Kiriman oleh {{name}}',
   'userProfile.noPosts': 'Belum ada kiriman dikongsi.',
   'userProfile.loadMorePosts': 'Muat lagi kiriman',
+  'userProfile.tabs.posts': 'Kiriman',
+  'userProfile.tabs.gallery': 'Galeri Tumbesaran',
 
   // Settings — Appearance
   'settings.appearance.title': 'Penampilan',
@@ -432,6 +434,46 @@ export const ms: Record<TranslationKey, string> = {
 
   // Growth Gallery
   'gallery.subtitle': 'Kenangan bulanan peribadi · {{limit}} foto percuma/bulan setiap haiwan',
+  'gallery.subtitlePublic': 'Kenangan bulanan awam · {{limit}} foto percuma/bulan setiap haiwan',
+  'gallery.visibilityPrivate': 'Peribadi',
+  'gallery.visibilityPublic': 'Awam',
+  'gallery.visibilityBadgePublic': 'Galeri Awam',
+  'gallery.visibilityButtonAria': 'Urus perkongsian galeri untuk {{name}}',
+  'gallery.shareSheetTitle': 'Perkongsian Galeri {{name}}',
+  'gallery.shareSheetSubtitle': 'Pilih siapa yang boleh melihat Galeri Tumbesaran {{name}}.',
+  'gallery.visibilityPrivateTitle': 'Peribadi (Lalai)',
+  'gallery.visibilityPrivateBody':
+    'Hanya anda dan ahli keluarga penjaga bersama yang dijemput boleh melihat foto ini.',
+  'gallery.visibilityPublicTitle': 'Galeri Awam',
+  'gallery.visibilityPublicBody':
+    'Kelihatan di profil PetDesk anda dan melalui pautan baca sahaja yang boleh dikongsi. Log penjagaan, peringatan dan perbelanjaan sentiasa kekal peribadi.',
+  'gallery.visibilityOwnerOnlyNote': 'Hanya pemilik haiwan boleh menukar tetapan privasi galeri.',
+  'gallery.visibilityUpdatedPublic': 'Galeri {{name}} kini awam!',
+  'gallery.visibilityUpdatedPrivate': 'Galeri {{name}} kini peribadi.',
+  'gallery.visibilityUpdateFailed': 'Tidak dapat mengemas kini keterlihatan galeri — dibatalkan.',
+  'gallery.publicLinkHeading': 'Pautan Galeri Awam',
+  'gallery.publicLinkHint':
+    'Kongsi pautan ini dengan rakan atau keluarga — sesiapa sahaja yang mempunyai pautan boleh melihat garis masa tumbesaran {{name}}, walaupun tanpa akaun.',
+  'gallery.copyPublicLink': 'Salin Pautan',
+  'gallery.publicLinkCopied': 'Pautan galeri awam disalin!',
+  'gallery.sharePublicLink': 'Kongsi',
+  'gallery.previewPublicLink': 'Pratonton',
+  'gallery.sharePublicTitle': 'Galeri Tumbesaran {{name}} di PetDesk',
+  'gallery.sharePublicMessage': 'Lihat Galeri Tumbesaran {{name}} di PetDesk! {{link}}',
+  'gallery.publicPhotoCount': '{{count}} foto',
+  'gallery.publicPhotoCountSingle': '1 foto',
+  'gallery.publicOwnerBy': 'Oleh {{name}}',
+  'gallery.publicEmptyTitle': 'Belum ada foto dikongsi untuk {{name}}',
+  'gallery.publicEmptyBody':
+    'Galeri Tumbesaran {{name}} adalah awam, tetapi belum ada foto dimuat naik.',
+  'gallery.publicUnavailableTitle': 'Galeri tidak tersedia',
+  'gallery.publicUnavailableBody':
+    'Galeri haiwan ini sama ada peribadi atau tidak lagi tersedia.',
+  'gallery.publicOpenApp': 'Buka PetDesk',
+  'gallery.publicSignIn': 'Log masuk',
+  'gallery.petSettingTitle': 'Galeri Tumbesaran Awam',
+  'gallery.petSettingBody':
+    'Benarkan orang lain melihat Galeri Tumbesaran haiwan ini di profil anda atau melalui pautan.',
   'gallery.addPhotos': 'Tambah Foto',
   'gallery.setBirthday': 'Tetapkan hari lahir',
   'gallery.birthdayTitle': 'Tarikh Lahir / Pengambilan Haiwan',

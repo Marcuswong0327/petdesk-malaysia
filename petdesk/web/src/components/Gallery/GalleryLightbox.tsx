@@ -11,7 +11,7 @@ import {
   X,
 } from 'lucide-react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { api, type GalleryPhotoItem } from '../../lib/api'
+import { api, type GalleryPhotoItem, type PublicGalleryPhotoItem } from '../../lib/api'
 import { useLanguage } from '../../contexts/LanguageContext'
 import { useToast } from '../../contexts/ToastContext'
 import {
@@ -145,12 +145,19 @@ function LightboxEditor({ photo, petId, onDone }: LightboxEditorProps) {
   )
 }
 
+export type LightboxPhotoItem = GalleryPhotoItem | PublicGalleryPhotoItem
+
+function isEditableGalleryPhoto(photo: LightboxPhotoItem): photo is GalleryPhotoItem {
+  return 'objectKey' in photo && typeof photo.objectKey === 'string'
+}
+
 export interface GalleryLightboxProps {
-  photos: GalleryPhotoItem[]
+  photos: LightboxPhotoItem[]
   activePhotoId: string | null
   petId: string
   petName: string
   petBirthdate: string | null
+  readOnly?: boolean
   onSelectPhotoId: (photoId: string) => void
   onClose: () => void
 }
@@ -161,6 +168,7 @@ export function GalleryLightbox({
   petId,
   petName,
   petBirthdate,
+  readOnly = false,
   onSelectPhotoId,
   onClose,
 }: GalleryLightboxProps) {
@@ -210,10 +218,10 @@ export function GalleryLightbox({
   const deleteMutation = useMutation<
     { ok: boolean },
     Error,
-    GalleryPhotoItem,
+    LightboxPhotoItem,
     { snapshot: QuerySnapshot }
   >({
-    mutationFn: (photo: GalleryPhotoItem) => api.deleteGalleryPhoto(photo.id),
+    mutationFn: (photo: LightboxPhotoItem) => api.deleteGalleryPhoto(photo.id),
     onMutate: async (photo) => {
       const snapshot = snapshotQueryCaches(queryClient, [['gallery', petId]])
       setConfirmDelete(false)
@@ -290,46 +298,50 @@ export function GalleryLightbox({
         </div>
 
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              setEditing((prev) => !prev)
-              setConfirmDelete(false)
-            }}
-            aria-label={t('gallery.editCaptionDateAria')}
-            className={`motion-press flex h-9 w-9 items-center justify-center rounded-full cursor-pointer ${
-              editing ? 'bg-[var(--color-primary)] text-white' : 'bg-white/15 hover:bg-white/25'
-            }`}
-          >
-            <Pencil className="h-4 w-4" />
-          </button>
+          {!readOnly && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  setEditing((prev) => !prev)
+                  setConfirmDelete(false)
+                }}
+                aria-label={t('gallery.editCaptionDateAria')}
+                className={`motion-press flex h-9 w-9 items-center justify-center rounded-full cursor-pointer ${
+                  editing ? 'bg-[var(--color-primary)] text-white' : 'bg-white/15 hover:bg-white/25'
+                }`}
+              >
+                <Pencil className="h-4 w-4" />
+              </button>
 
-          {!confirmDelete ? (
-            <button
-              type="button"
-              onClick={() => {
-                setConfirmDelete(true)
-                setEditing(false)
-              }}
-              aria-label={t('gallery.deletePhotoAria')}
-              className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-red-500/80 cursor-pointer"
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
-          ) : (
-            <button
-              type="button"
-              disabled={deleteMutation.isPending}
-              onClick={() => deleteMutation.mutate(currentPhoto)}
-              className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-red-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-60 cursor-pointer"
-            >
-              {deleteMutation.isPending ? (
-                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+              {!confirmDelete ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmDelete(true)
+                    setEditing(false)
+                  }}
+                  aria-label={t('gallery.deletePhotoAria')}
+                  className="motion-press flex h-9 w-9 items-center justify-center rounded-full bg-white/15 hover:bg-red-500/80 cursor-pointer"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
               ) : (
-                <Trash2 className="h-3.5 w-3.5" />
+                <button
+                  type="button"
+                  disabled={deleteMutation.isPending}
+                  onClick={() => deleteMutation.mutate(currentPhoto)}
+                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-red-500 px-3 py-1.5 text-xs font-bold text-white hover:bg-red-600 disabled:opacity-60 cursor-pointer"
+                >
+                  {deleteMutation.isPending ? (
+                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                  ) : (
+                    <Trash2 className="h-3.5 w-3.5" />
+                  )}
+                  {t('gallery.confirmDelete')}
+                </button>
               )}
-              {t('gallery.confirmDelete')}
-            </button>
+            </>
           )}
 
           <button
@@ -399,22 +411,22 @@ export function GalleryLightbox({
           )}
         </div>
 
-        {editing ? (
+        {!readOnly && editing && isEditableGalleryPhoto(currentPhoto) ? (
           <LightboxEditor
             key={currentPhoto.id}
             photo={currentPhoto}
             petId={petId}
             onDone={() => setEditing(false)}
           />
-        ) : (
+        ) : currentPhoto.caption ? (
           <p className="mt-1.5 text-sm leading-relaxed text-white/95">
-            {currentPhoto.caption ? (
-              currentPhoto.caption
-            ) : (
-              <span className="text-white/45 italic">{t('gallery.noCaptionHint')}</span>
-            )}
+            {currentPhoto.caption}
           </p>
-        )}
+        ) : !readOnly ? (
+          <p className="mt-1.5 text-sm leading-relaxed text-white/95">
+            <span className="text-white/45 italic">{t('gallery.noCaptionHint')}</span>
+          </p>
+        ) : null}
       </div>
     </div>,
     document.body

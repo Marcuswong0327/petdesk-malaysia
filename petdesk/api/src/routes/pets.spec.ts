@@ -154,4 +154,32 @@ describe('PATCH /api/pets/:petId unit tests', () => {
     expect(err.status).toBe(404)
     expect(err.code).toBe('NOT_FOUND')
   })
+
+  it('toggles isGalleryPublic on PATCH /api/pets/:petId', async () => {
+    mockPrisma.pet.findFirst.mockResolvedValueOnce({ id: 'pet-1' })
+    mockPrisma.pet.update.mockResolvedValueOnce({
+      id: 'pet-1',
+      name: 'Coco',
+      species: 'Dog',
+      breed: null,
+      birthdate: null,
+      avatarUrl: null,
+      isGalleryPublic: true,
+      createdAt: new Date('2026-12-01T00:00:00.000Z'),
+    })
+
+    const { statusCode, body, next } = await invokePatchPet('pet-1', {
+      isGalleryPublic: true,
+    })
+
+    expect(next).not.toHaveBeenCalled()
+    expect(statusCode).toBe(200)
+    expect(mockPrisma.pet.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { id: 'pet-1' },
+        data: { isGalleryPublic: true },
+      }),
+    )
+    expect((body?.pet as { isGalleryPublic: boolean }).isGalleryPublic).toBe(true)
+  })
 })
