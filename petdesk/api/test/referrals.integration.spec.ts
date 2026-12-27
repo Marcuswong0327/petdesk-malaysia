@@ -239,12 +239,26 @@ describe('Referral Codes, PWA Behavioral Tracking & Admin Commission Stats (Post
     expect(myFriendB.completedTasksCount).toBe(0)
     expect(myFriendB.isQualified).toBe(false)
 
-    // Strict isolation: another user cannot see Promoter's referred users
-    const friendAOwnReferrals = await request(app)
-      .get('/api/referrals/me/users')
-      .set(devAuthHeaders(FRIEND_A))
-      .expect(200)
-    expect(friendAOwnReferrals.body.users).toEqual([])
+    // Strict isolation: each user only sees their own referred users, never Promoter's
+    const [friendAOwnReferrals, friendBOwnReferrals] = await Promise.all([
+      request(app)
+        .get('/api/referrals/me/users')
+        .set(devAuthHeaders(FRIEND_A))
+        .expect(200),
+      request(app)
+        .get('/api/referrals/me/users')
+        .set(devAuthHeaders(FRIEND_B))
+        .expect(200),
+    ])
+    expect(friendAOwnReferrals.body.users).toHaveLength(1)
+    expect(friendAOwnReferrals.body.users[0]).toMatchObject({
+      id: existingUserId,
+      displayName: 'Older Account',
+      completedTasksCount: 0,
+      isQualified: false,
+    })
+    expect(friendAOwnReferrals.body.users[0].email).toBeUndefined()
+    expect(friendBOwnReferrals.body.users).toEqual([])
 
     // Register push device AND like a post -> still 4/5 until Friend A also comments!
     await request(app)
