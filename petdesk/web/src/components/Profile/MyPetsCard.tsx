@@ -7,6 +7,7 @@ import type { PetItem } from '../../lib/api'
 import { formatShortMonthYear } from '../../lib/galleryUtils'
 import { getLocalizedSpeciesLabel } from '../../i18n'
 import { hasCustomPetAvatar, type MochiAvatarConfig } from '../../lib/mochiAvatar'
+import { consumeVetSummarySheetReopen } from '../../lib/navigation'
 import { MochiAvatarSvg, PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 import { PetFamilySheet } from '../Pets/PetFamilySheet'
@@ -77,7 +78,10 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
     section: 'avatar',
   })
   const [familyPet, setFamilyPet] = useState<PetItem | null>(null)
-  const [vetSummaryPet, setVetSummaryPet] = useState<PetItem | null>(null)
+  const [vetSummaryPetId, setVetSummaryPetId] = useState<string | null>(() =>
+    consumeVetSummarySheetReopen(),
+  )
+  const vetSummaryPet = pets.find((p) => p.id === vetSummaryPetId) ?? null
   const [joinOpen, setJoinOpen] = useState(false)
   const [joinCode, setJoinCode] = useState('')
   const [petPlusBannerOpen, setPetPlusBannerOpen] = useState(false)
@@ -329,7 +333,7 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
 
                   <button
                     type="button"
-                    onClick={() => setVetSummaryPet(pet)}
+                    onClick={() => setVetSummaryPetId(pet.id)}
                     aria-label={t('vet.openAria', { name: pet.name })}
                     className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] shadow-2xs hover:border-teal-500 hover:text-teal-700 dark:hover:text-teal-300 cursor-pointer"
                   >
@@ -381,7 +385,7 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
       <VetSummarySheet
         open={Boolean(vetSummaryPet)}
         pet={vetSummaryPet}
-        onClose={() => setVetSummaryPet(null)}
+        onClose={() => setVetSummaryPetId(null)}
       />
     </section>
   )
