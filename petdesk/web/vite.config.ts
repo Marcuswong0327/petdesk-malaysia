@@ -1,12 +1,16 @@
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv, type Plugin, type ProxyOptions } from 'vite'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import Icons from 'unplugin-icons/vite'
 import { resolveFirebaseAuthProxyTarget } from './src/lib/authFlow'
+import {
+  buildDynamicReferralManifest,
+  extractReferralCodeFromRequestUrl,
+  injectReferralManifestIntoHtml,
+} from './src/lib/referralHtml'
 
-const REFERRAL_CODE_REGEX = /^[A-Z0-9]{3,24}$/
 const NO_STORE_CACHE_CONTROL = 'no-store, no-cache, must-revalidate'
 
 function resolveAppBuildId(command: 'serve' | 'build'): string {
@@ -91,8 +95,9 @@ function appVersionManifestPlugin(buildId: string): Plugin {
 
 function dynamicReferralManifestPlugin(): Plugin {
   const manifestPath = resolve(__dirname, 'public/manifest.webmanifest')
+  const distIndexPath = resolve(__dirname, 'dist/index.html')
 
-  const createMiddleware = () => {
+  const createManifestMiddleware = () => {
     return (
       req: { url?: string },
       res: {
@@ -105,9 +110,8 @@ function dynamicReferralManifestPlugin(): Plugin {
         next()
         return
       }
-      const parsed = new URL(req.url, 'http://localhost')
-      const rawRef = parsed.searchParams.get('ref')?.trim().toUpperCase() || ''
-      if (!rawRef || !REFERRAL_CODE_REGEX.test(rawRef)) {
+      const refCode = extractReferralCodeFromRequestUrl(req.url)
+      if (!refCode) {
         next()
         return
       }
@@ -117,13 +121,49 @@ function dynamicReferralManifestPlugin(): Plugin {
           string,
           unknown
         >
-        const dynamicManifest = {
-          ...baseManifest,
-          start_url: `/login?ref=${encodeURIComponent(rawRef)}`,
-        }
+        const dynamicManifest = buildDynamicReferralManifest(baseManifest, refCode)
         res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8')
-        res.setHeader('Cache-Control', 'no-store')
+        res.setHeader('Cache-Control', NO_STORE_CACHE_CONTROL)
         res.end(JSON.stringify(dynamicManifest))
+      } catch {
+        next()
+      }
+    }
+  }
+
+  const createPreviewHtmlMiddleware = () => {
+    return (
+      req: { method?: string; url?: string; headers?: Record<string, string | string[] | undefined> },
+      res: {
+        setHeader: (name: string, value: string) => void
+        end: (body: string) => void
+      },
+      next: () => void,
+    ) => {
+      if ((req.method && req.method !== 'GET') || !req.url) {
+        next()
+        return
+      }
+      const parsed = new URL(req.url, 'http://localhost')
+      const accept = typeof req.headers?.accept === 'string' ? req.headers.accept : undefined
+      if (!isSpaDocumentRequest(parsed.pathname, accept)) {
+        next()
+        return
+      }
+      const refCode = extractReferralCodeFromRequestUrl(req.url)
+      if (!refCode || !existsSync(distIndexPath)) {
+        next()
+        return
+      }
+
+      try {
+        const html = readFileSync(distIndexPath, 'utf-8')
+        const injectedHtml = injectReferralManifestIntoHtml(html, refCode)
+        res.setHeader('Content-Type', 'text/html; charset=utf-8')
+        res.setHeader('Cache-Control', NO_STORE_CACHE_CONTROL)
+        res.setHeader('Pragma', 'no-cache')
+        res.setHeader('Expires', '0')
+        res.end(injectedHtml)
       } catch {
         next()
       }
@@ -132,11 +172,16 @@ function dynamicReferralManifestPlugin(): Plugin {
 
   return {
     name: 'petdesk-dynamic-referral-manifest',
+    transformIndexHtml(html, ctx) {
+      const refCode = extractReferralCodeFromRequestUrl(ctx.originalUrl)
+      return injectReferralManifestIntoHtml(html, refCode)
+    },
     configureServer(server) {
-      server.middlewares.use(createMiddleware())
+      server.middlewares.use(createManifestMiddleware())
     },
     configurePreviewServer(server) {
-      server.middlewares.use(createMiddleware())
+      server.middlewares.use(createManifestMiddleware())
+      server.middlewares.use(createPreviewHtmlMiddleware())
     },
   }
 }

@@ -46,6 +46,10 @@
           var cleanRef = rawRef.replace(/\s+/g, '').trim().toUpperCase()
           if (/^[A-Z0-9]{3,24}$/.test(cleanRef)) {
             localStorage.setItem('petdesk_pending_ref_v1', cleanRef)
+            document.cookie =
+              'petdesk_pending_ref_v1=' +
+              encodeURIComponent(cleanRef) +
+              '; path=/; max-age=604800; SameSite=Lax'
             var link = document.getElementById('petdesk-manifest-link')
             if (link) link.setAttribute('href', '/manifest.webmanifest?ref=' + encodeURIComponent(cleanRef))
           }

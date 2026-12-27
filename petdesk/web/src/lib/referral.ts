@@ -1,6 +1,42 @@
 export const PENDING_REFERRAL_STORAGE_KEY = 'petdesk_pending_ref_v1'
+const PENDING_REFERRAL_COOKIE_MAX_AGE_SEC = 60 * 60 * 24 * 7
 
 const REFERRAL_CODE_PATTERN = /^[A-Z0-9]{3,24}$/
+
+function writeReferralCookie(code: string): void {
+  if (typeof document === 'undefined') return
+  try {
+    document.cookie = `${PENDING_REFERRAL_STORAGE_KEY}=${encodeURIComponent(code)}; path=/; max-age=${PENDING_REFERRAL_COOKIE_MAX_AGE_SEC}; SameSite=Lax`
+  } catch {
+    // Ignore cookie write failures
+  }
+}
+
+function readReferralCookie(): string | null {
+  if (typeof document === 'undefined' || !document.cookie) return null
+  try {
+    const prefix = `${PENDING_REFERRAL_STORAGE_KEY}=`
+    const pair = document.cookie
+      .split(';')
+      .map((part) => part.trim())
+      .find((part) => part.startsWith(prefix))
+    if (!pair) return null
+    const decoded = decodeURIComponent(pair.slice(prefix.length))
+    const normalized = normalizeReferralCode(decoded)
+    return isValidReferralCode(normalized) ? normalized : null
+  } catch {
+    return null
+  }
+}
+
+function clearReferralCookie(): void {
+  if (typeof document === 'undefined') return
+  try {
+    document.cookie = `${PENDING_REFERRAL_STORAGE_KEY}=; path=/; max-age=0; SameSite=Lax`
+  } catch {
+    // Ignore cookie clear failures
+  }
+}
 
 export function normalizeReferralCode(raw: string | null | undefined): string {
   if (!raw) return ''
@@ -51,6 +87,7 @@ export function capturePendingReferralCode(raw: string | null | undefined): stri
       // Ignore storage errors in private mode
     }
   }
+  writeReferralCookie(normalized)
   syncDynamicReferralManifest(normalized)
   return normalized
 }
@@ -60,10 +97,11 @@ export function readPendingReferralCode(): string | null {
   try {
     const raw = window.localStorage.getItem(PENDING_REFERRAL_STORAGE_KEY)
     const normalized = normalizeReferralCode(raw)
-    return isValidReferralCode(normalized) ? normalized : null
+    if (isValidReferralCode(normalized)) return normalized
   } catch {
-    return null
+    // Fall back to cookie
   }
+  return readReferralCookie()
 }
 
 export function clearPendingReferralCode(): void {
@@ -73,6 +111,7 @@ export function clearPendingReferralCode(): void {
   } catch {
     // Ignore storage errors
   }
+  clearReferralCookie()
 }
 
 export function syncDynamicReferralManifest(code: string | null | undefined): void {
