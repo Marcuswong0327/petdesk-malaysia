@@ -248,4 +248,45 @@ describe('PATCH /api/users/me preferences validation', () => {
     expect(err.status).toBe(400)
     expect(err.code).toBe('VALIDATION_ERROR')
   })
+
+  it('persists custom avatarUrl and allows clearing avatarUrl back to null on PATCH /api/users/me', async () => {
+    const customUrl = 'https://cdn.petdesk.my/avatars/user-1/2026-12-27/photo.webp'
+    mockPrisma.user.update
+      .mockResolvedValueOnce({
+        id: 'user-1',
+        displayName: 'Marcus',
+        avatarUrl: customUrl,
+        followersCount: 0,
+        followingCount: 0,
+      })
+      .mockResolvedValueOnce({
+        id: 'user-1',
+        displayName: 'Marcus',
+        avatarUrl: null,
+        followersCount: 0,
+        followingCount: 0,
+      })
+
+    const setRes = await invokePatchMe({ avatarUrl: customUrl })
+    expect(setRes.next).not.toHaveBeenCalled()
+    expect(mockPrisma.user.update).toHaveBeenNthCalledWith(
+      1,
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        data: { avatarUrl: customUrl },
+      }),
+    )
+    expect(setRes.body?.user).toMatchObject({ avatarUrl: customUrl })
+
+    const clearRes = await invokePatchMe({ avatarUrl: null })
+    expect(clearRes.next).not.toHaveBeenCalled()
+    expect(mockPrisma.user.update).toHaveBeenNthCalledWith(
+      2,
+      expect.objectContaining({
+        where: { id: 'user-1' },
+        data: { avatarUrl: null },
+      }),
+    )
+    expect(clearRes.body?.user).toMatchObject({ avatarUrl: null })
+  })
 })

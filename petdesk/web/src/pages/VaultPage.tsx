@@ -199,7 +199,10 @@ export function VaultPage() {
                 </button>
 
                 {petMenuOpen && (
-                  <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-64 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
+                  <div
+                    data-no-pull-refresh
+                    className="motion-dropdown-enter absolute left-0 top-11 z-40 max-h-[min(60dvh,22rem)] w-64 max-w-[calc(100vw-3.5rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl"
+                  >
                     {pets.map((pet) => (
                       <PetDropdownItem
                         key={pet.id}

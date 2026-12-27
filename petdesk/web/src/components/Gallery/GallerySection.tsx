@@ -284,7 +284,10 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
                 </button>
 
                 {petMenuOpen && (
-                  <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
+                  <div
+                    data-no-pull-refresh
+                    className="motion-dropdown-enter absolute left-0 top-11 z-40 max-h-[min(60dvh,22rem)] w-72 max-w-[calc(100vw-3.5rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl"
+                  >
                     <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
                       {t('pets.switchPet')}
                     </p>

@@ -1,6 +1,7 @@
-import { useState, type FormEvent } from 'react'
+import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import {
+  Camera,
   ChevronRight,
   Edit3,
   Flame,
@@ -12,6 +13,8 @@ import {
   Megaphone,
   MessageSquarePlus,
   PawPrint,
+  Pencil,
+  Trash2,
 } from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
 import { PetEmptyStateEmoji } from '../components/Icons/PetEmoji'
@@ -22,7 +25,8 @@ import { useFeedback } from '../contexts/FeedbackContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useToast } from '../contexts/ToastContext'
 import { useAdminFeedbackUnreadCount } from '../hooks/useAdminFeedbackUnreadCount'
-import { api } from '../lib/api'
+import { api, uploadPhotoFile } from '../lib/api'
+import { preloadImageUrl } from '../lib/imageCompression'
 import {
   patchAuthMe,
   restoreQueryCaches,
@@ -55,6 +59,9 @@ export function ProfilePage() {
   const [editing, setEditing] = useState(false)
   const [displayName, setDisplayName] = useState(user?.displayName ?? '')
   const [bio, setBio] = useState(user?.bio ?? '')
+  const [avatarUploading, setAvatarUploading] = useState(false)
+  const [avatarPreviewUrl, setAvatarPreviewUrl] = useState<string | null>(null)
+  const avatarInputRef = useRef<HTMLInputElement | null>(null)
 
   // Keep own profile stats (Following, Followers, Likes & Collections, Rewards) synced on every visit
   useQuery({
@@ -128,6 +135,74 @@ export function ProfilePage() {
     })
   }
 
+  const handleOpenAvatarPicker = () => {
+    if (avatarUploading) return
+    avatarInputRef.current?.click()
+  }
+
+  const handleAvatarFileChange = async (e: ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    e.target.value = ''
+    if (!file || avatarUploading) return
+
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      showToast(t('profile.avatarTypeError'))
+      return
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      showToast(t('profile.avatarSizeError'))
+      return
+    }
+
+    const previewUrl = URL.createObjectURL(file)
+    setAvatarPreviewUrl(previewUrl)
+    setAvatarUploading(true)
+
+    try {
+      const uploaded = await uploadPhotoFile(file, 'avatars', { maxEdge: 512, quality: 0.85 })
+      const { user: updatedUser } = await api.patchMe({ avatarUrl: uploaded.url })
+      if (updatedUser.avatarUrl) {
+        await preloadImageUrl(updatedUser.avatarUrl)
+      }
+      patchAuthMe(queryClient, () => updatedUser)
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['profile', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
+        queryClient.invalidateQueries({ queryKey: ['feed'] }),
+        queryClient.invalidateQueries({ queryKey: ['pet-family'] }),
+      ])
+      showToast({ message: t('profile.avatarUpdated'), tone: 'success' })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('profile.avatarUpdateFailed'))
+    } finally {
+      setAvatarUploading(false)
+      setAvatarPreviewUrl(null)
+      URL.revokeObjectURL(previewUrl)
+    }
+  }
+
+  const handleRemoveAvatar = async () => {
+    if (avatarUploading) return
+    setAvatarUploading(true)
+    try {
+      const { user: updatedUser } = await api.patchMe({ avatarUrl: null })
+      patchAuthMe(queryClient, () => updatedUser)
+      void Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['profile', 'me'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-posts'] }),
+        queryClient.invalidateQueries({ queryKey: ['my-stars'] }),
+        queryClient.invalidateQueries({ queryKey: ['feed'] }),
+        queryClient.invalidateQueries({ queryKey: ['pet-family'] }),
+      ])
+      showToast({ message: t('profile.avatarRemoved'), tone: 'success' })
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : t('profile.avatarUpdateFailed'))
+    } finally {
+      setAvatarUploading(false)
+    }
+  }
+
   return (
     <AppShell>
       {/* Profile Header Card */}
@@ -135,7 +210,39 @@ export function ProfilePage() {
         <section className="petdesk-card p-6">
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-center gap-4">
-              <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
+              <div className="relative shrink-0">
+                <input
+                  ref={avatarInputRef}
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  onChange={(e) => void handleAvatarFileChange(e)}
+                  className="hidden"
+                />
+                <button
+                  type="button"
+                  disabled={avatarUploading}
+                  onClick={handleOpenAvatarPicker}
+                  aria-label={t('profile.changeAvatarAria')}
+                  className="motion-press group relative block rounded-full focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)] focus-visible:ring-offset-2 focus-visible:ring-offset-[var(--color-surface)] disabled:cursor-wait cursor-pointer"
+                >
+                  <Avatar
+                    name={user.displayName}
+                    src={avatarPreviewUrl ?? user.avatarUrl}
+                    size="lg"
+                  />
+                  {avatarUploading && (
+                    <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/45">
+                      <Loader2 className="h-5 w-5 animate-spin text-white" />
+                    </span>
+                  )}
+                  <span
+                    aria-hidden="true"
+                    className="absolute -bottom-0.5 -right-0.5 flex h-6 w-6 items-center justify-center rounded-full border-2 border-[var(--color-surface)] bg-[var(--color-primary)] text-white shadow-sm transition group-hover:bg-[var(--color-primary-hover)]"
+                  >
+                    <Pencil className="h-3 w-3" />
+                  </span>
+                </button>
+              </div>
               <div>
                 <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
                   {user.displayName}
@@ -242,6 +349,28 @@ export function ProfilePage() {
 
           {editing && (
             <form onSubmit={handleSaveProfile} className="mt-4 space-y-3 border-t border-[var(--color-divider)] pt-4">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  disabled={avatarUploading}
+                  onClick={handleOpenAvatarPicker}
+                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-surface)] px-3 py-1.5 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
+                >
+                  <Camera className="h-3.5 w-3.5 text-[var(--color-primary)]" />
+                  {t('profile.changePhoto')}
+                </button>
+                {user.avatarUrl && (
+                  <button
+                    type="button"
+                    disabled={avatarUploading}
+                    onClick={() => void handleRemoveAvatar()}
+                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 border border-red-200 bg-red-50 px-3 py-1.5 text-xs font-bold text-red-600 hover:bg-red-100 disabled:opacity-60 dark:border-red-500/30 dark:bg-red-500/15 dark:text-red-300 dark:hover:bg-red-500/25 cursor-pointer"
+                  >
+                    <Trash2 className="h-3.5 w-3.5" />
+                    {t('profile.removePhoto')}
+                  </button>
+                )}
+              </div>
               <div>
                 <label className="mb-1 block text-xs font-semibold text-[var(--color-text-soft)]">
                   {t('profile.displayName')}

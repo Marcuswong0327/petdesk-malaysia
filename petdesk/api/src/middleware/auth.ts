@@ -155,7 +155,6 @@ export async function upsertUserFromIdentity(
       where: { id: existing.id },
       data: {
         email: identity.email ?? undefined,
-        avatarUrl: identity.avatarUrl ?? undefined,
         lastActiveAt: now,
       },
       select: USER_SELECT,

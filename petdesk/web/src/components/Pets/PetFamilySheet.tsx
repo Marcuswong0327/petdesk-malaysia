@@ -1,9 +1,10 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { createPortal } from 'react-dom'
+import { Link } from 'react-router-dom'
 import {
   Check,
   Copy,
-  Link2,
+  KeyRound,
   Loader2,
   LogOut,
   Share2,
@@ -30,11 +31,6 @@ export interface PetFamilySheetProps {
   pet: PetItem | null
   onClose: () => void
   onLeftPet?: (petId: string) => void
-}
-
-function buildJoinLink(code: string): string {
-  const origin = typeof window !== 'undefined' ? window.location.origin : ''
-  return `${origin}/join-pet/${encodeURIComponent(code)}`
 }
 
 function formatExpiryDate(iso: string, language: string): string {
@@ -141,33 +137,30 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
     createInviteMutation.mutate(label)
   }
 
-  const handleCopyLink = async (inviteId: string, code: string) => {
-    const link = buildJoinLink(code)
+  const handleCopyCode = async (inviteId: string, formattedCode: string) => {
     try {
-      await navigator.clipboard.writeText(link)
+      await navigator.clipboard.writeText(formattedCode)
       setCopiedId(inviteId)
       showToast({ message: t('family.linkCopied'), tone: 'success' })
       window.setTimeout(() => {
         setCopiedId((curr) => (curr === inviteId ? null : curr))
       }, 2000)
     } catch {
-      showToast({ message: link, tone: 'info' })
+      showToast({ message: formattedCode, tone: 'info' })
     }
   }
 
-  const handleShareLink = async (code: string, petName: string) => {
-    const link = buildJoinLink(code)
-    const text = t('family.shareMessage', { name: petName, link })
+  const handleShareCode = async (formattedCode: string, petName: string) => {
+    const text = t('family.shareMessage', { name: petName, code: formattedCode })
     if (typeof navigator !== 'undefined' && typeof navigator.share === 'function') {
       try {
         await navigator.share({
           title: t('family.shareTitle', { name: petName }),
           text,
-          url: link,
         })
         return
       } catch {
-        // Fall through to WhatsApp/copy if user cancelled or share unavailable
+        // Fall through to WhatsApp if user cancelled or share unavailable
       }
     }
     const waUrl = `https://wa.me/?text=${encodeURIComponent(text)}`
@@ -283,15 +276,26 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                 <div className="space-y-2">
                   {/* Owner Row */}
                   <div className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] px-3.5 py-2.5">
-                    <div className="flex min-w-0 items-center gap-2.5">
+                    <Link
+                      to={
+                        data.owner.id === user?.id
+                          ? '/profile'
+                          : `/users/${encodeURIComponent(data.owner.id)}`
+                      }
+                      onClick={() => {
+                        blurActiveFormControl()
+                        onClose()
+                      }}
+                      className="motion-press group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+                    >
                       <Avatar name={data.owner.displayName} src={data.owner.avatarUrl} size="sm" />
                       <div className="min-w-0">
-                        <p className="truncate text-sm font-bold text-[var(--color-text)]">
+                        <p className="truncate text-sm font-bold text-[var(--color-text)] transition-colors group-hover:text-[var(--color-primary)]">
                           {data.owner.displayName}
                           {data.owner.id === user?.id ? ` (${t('family.you')})` : ''}
                         </p>
                       </div>
-                    </div>
+                    </Link>
                     <span className="shrink-0 rounded-full bg-[var(--color-primary-soft)] px-2.5 py-0.5 text-[10px] font-extrabold text-[var(--color-primary)]">
                       {t('family.roleOwner')}
                     </span>
@@ -310,14 +314,25 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                           key={member.id}
                           className="flex items-center justify-between gap-3 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] px-3.5 py-2.5"
                         >
-                          <div className="flex min-w-0 items-center gap-2.5">
+                          <Link
+                            to={
+                              isSelf
+                                ? '/profile'
+                                : `/users/${encodeURIComponent(member.user.id)}`
+                            }
+                            onClick={() => {
+                              blurActiveFormControl()
+                              onClose()
+                            }}
+                            className="motion-press group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--color-primary)]"
+                          >
                             <Avatar
                               name={member.user.displayName}
                               src={member.user.avatarUrl}
                               size="sm"
                             />
                             <div className="min-w-0">
-                              <p className="truncate text-sm font-bold text-[var(--color-text)]">
+                              <p className="truncate text-sm font-bold text-[var(--color-text)] transition-colors group-hover:text-[var(--color-primary)]">
                                 {member.user.displayName}
                                 {isSelf ? ` (${t('family.you')})` : ''}
                               </p>
@@ -325,7 +340,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                                 {t('family.roleCoParent')}
                               </p>
                             </div>
-                          </div>
+                          </Link>
 
                           {isOwner && !isSelf && (
                             <button
@@ -399,7 +414,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                         {createInviteMutation.isPending ? (
                           <Loader2 className="h-3.5 w-3.5 animate-spin" />
                         ) : (
-                          <Link2 className="h-3.5 w-3.5" />
+                          <KeyRound className="h-3.5 w-3.5" />
                         )}
                         {t('family.createInvite')}
                       </button>
@@ -431,7 +446,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                           >
                             <div className="min-w-0">
                               <div className="flex items-center gap-2">
-                                <code className="font-mono text-xs font-extrabold tracking-wider text-[var(--color-text)]">
+                                <code className="font-mono text-sm font-extrabold tracking-wider text-[var(--color-text)]">
                                   {inv.formattedCode}
                                 </code>
                                 {inv.label && (
@@ -450,7 +465,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                             <div className="flex items-center gap-1.5">
                               <button
                                 type="button"
-                                onClick={() => void handleCopyLink(inv.id, inv.code)}
+                                onClick={() => void handleCopyCode(inv.id, inv.formattedCode)}
                                 className="motion-press petdesk-pill inline-flex items-center gap-1 border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] cursor-pointer"
                               >
                                 {isCopied ? (
@@ -463,7 +478,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
 
                               <button
                                 type="button"
-                                onClick={() => void handleShareLink(inv.code, pet.name)}
+                                onClick={() => void handleShareCode(inv.formattedCode, pet.name)}
                                 className="motion-press petdesk-pill inline-flex items-center gap-1 bg-[var(--color-secondary)] px-2.5 py-1 text-[11px] font-bold text-white hover:bg-[var(--color-secondary-hover)] cursor-pointer"
                               >
                                 <Share2 className="h-3 w-3" />

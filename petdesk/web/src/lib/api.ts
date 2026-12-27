@@ -1,4 +1,4 @@
-import { compressPhotoFile } from './imageCompression'
+import { compressPhotoFile, type CompressionOptions } from './imageCompression'
 import type { LanguageCode } from './i18n'
 import type { ThemePreference } from './theme'
 
@@ -1083,6 +1083,7 @@ export const api = {
   patchMe: (payload: {
     displayName?: string
     bio?: string | null
+    avatarUrl?: string | null
     locale?: LanguageCode
     theme?: ThemePreference
   }) =>
@@ -1194,7 +1195,7 @@ export const api = {
   presignUpload: (
     mimeType: string,
     sizeBytes: number,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' | 'avatars' = 'posts',
   ) =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
@@ -1202,7 +1203,7 @@ export const api = {
     }),
   presignUploadBatch: (
     files: Array<{ mimeType: string; sizeBytes: number }>,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
+    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' | 'avatars' = 'posts',
   ) =>
     requestJson<{ items: PresignResponse[] }>('/api/uploads/presign-batch', {
       method: 'POST',
@@ -1845,13 +1846,25 @@ export interface UploadedPhotoResult {
   height?: number
 }
 
+export type PhotoUploadScope =
+  | 'posts'
+  | 'logs'
+  | 'gallery'
+  | 'feedback'
+  | 'vault'
+  | 'messages'
+  | 'avatars'
+
 export async function uploadPhotoFiles(
   files: File[],
-  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
+  scope: PhotoUploadScope = 'posts',
+  compressionOptions?: CompressionOptions,
 ): Promise<UploadedPhotoResult[]> {
   if (files.length === 0) return []
 
-  const compressed = await Promise.all(files.map((file) => compressPhotoFile(file)))
+  const compressed = await Promise.all(
+    files.map((file) => compressPhotoFile(file, compressionOptions)),
+  )
 
   const { items: presigned } = await api.presignUploadBatch(
     compressed.map((c) => ({ mimeType: c.file.type, sizeBytes: c.file.size })),
@@ -1881,8 +1894,9 @@ export async function uploadPhotoFiles(
 
 export async function uploadPhotoFile(
   file: File,
-  scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' = 'posts',
+  scope: PhotoUploadScope = 'posts',
+  compressionOptions?: CompressionOptions,
 ): Promise<UploadedPhotoResult> {
-  const [uploaded] = await uploadPhotoFiles([file], scope)
+  const [uploaded] = await uploadPhotoFiles([file], scope, compressionOptions)
   return uploaded
 }

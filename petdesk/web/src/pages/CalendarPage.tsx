@@ -230,8 +230,8 @@ export function CalendarPage() {
   return (
     <AppShell>
       {/* Top Calendar Header (Warm Marigold/Cream PetDesk Theme) */}
-      <section className="overflow-hidden rounded-3xl border border-[var(--color-divider)] bg-white shadow-xs">
-        <div className="bg-[var(--color-accent)] px-4 pb-4 pt-4 sm:px-5">
+      <section className="overflow-visible rounded-3xl border border-[var(--color-divider)] bg-[var(--color-surface)] shadow-xs">
+        <div className="rounded-t-[calc(1.5rem-1px)] bg-[var(--color-accent)] px-4 pb-4 pt-4 sm:px-5">
           <div className="flex items-center justify-between gap-2">
             <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
               {t('nav.calendar')}
@@ -261,7 +261,7 @@ export function CalendarPage() {
 
           {/* Controls Row: Week/Month Dropdown + Pet Filter Dropdown + Prev/Next */}
           <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
+            <div className="relative flex items-center gap-2">
               {/* Week / Month Dropdown */}
               <div className="relative">
                 <button
@@ -270,7 +270,7 @@ export function CalendarPage() {
                     setViewMenuOpen((prev) => !prev)
                     setPetMenuOpen(false)
                   }}
-                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-text)] px-3.5 py-1.5 text-xs font-bold text-white shadow-xs cursor-pointer"
+                  className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-[var(--color-text)] px-3.5 py-1.5 text-xs font-bold text-[var(--color-surface)] shadow-xs cursor-pointer"
                 >
                   <span>{viewMode === 'week' ? t('calendar.week') : t('calendar.month')}</span>
                   <ChevronDown
@@ -281,7 +281,7 @@ export function CalendarPage() {
                 </button>
 
                 {viewMenuOpen && (
-                  <div className="motion-dropdown-enter absolute left-0 top-9 z-30 w-36 rounded-2xl border border-[var(--color-divider)] bg-white p-1.5 shadow-xl">
+                  <div className="motion-dropdown-enter absolute left-0 top-9 z-40 w-36 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-1.5 shadow-xl">
                     {(['week', 'month'] as const).map((mode) => (
                       <button
                         key={mode}
@@ -306,7 +306,7 @@ export function CalendarPage() {
 
               {/* Pet Filter Dropdown */}
               {pets.length > 0 && (
-                <div className="relative">
+                <div className="sm:relative">
                   <button
                     type="button"
                     onClick={() => {
@@ -341,7 +341,10 @@ export function CalendarPage() {
                   </button>
 
                   {petMenuOpen && (
-                    <div className="motion-dropdown-enter absolute left-0 top-11 z-30 w-72 max-w-[calc(100vw-2rem)] space-y-1 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
+                    <div
+                      data-no-pull-refresh
+                      className="motion-dropdown-enter absolute left-0 top-11 z-40 max-h-[min(60dvh,22rem)] w-72 max-w-[calc(100vw-3.5rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl"
+                    >
                       <button
                         type="button"
                         onClick={() => {
@@ -430,7 +433,7 @@ export function CalendarPage() {
                 type="button"
                 onClick={() => shiftPeriod(-1)}
                 aria-label={t('calendar.prevPeriodAria')}
-                className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
+                className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[var(--color-text)] hover:bg-white cursor-pointer"
               >
                 <ChevronLeft className="h-4 w-4" />
               </button>
@@ -438,7 +441,7 @@ export function CalendarPage() {
                 type="button"
                 onClick={() => shiftPeriod(1)}
                 aria-label={t('calendar.nextPeriodAria')}
-                className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/80 text-[var(--color-text)] hover:bg-white cursor-pointer"
+                className="motion-press flex h-7 w-7 items-center justify-center rounded-full bg-white/90 text-[var(--color-text)] hover:bg-white cursor-pointer"
               >
                 <ChevronRight className="h-4 w-4" />
               </button>
@@ -447,7 +450,7 @@ export function CalendarPage() {
         </div>
 
         {/* Week Strip OR Month Grid */}
-        <div className="bg-[var(--color-cream-soft)] px-2 py-3 sm:px-4">
+        <div className="rounded-b-[calc(1.5rem-1px)] bg-[var(--color-cream-soft)] px-2 py-3 sm:px-4">
           <div className="mb-1.5 grid grid-cols-7 text-center text-[11px] font-bold text-[var(--color-text-muted)]">
             {weekdayLabels.map((label) => (
               <span key={label}>{label}</span>
