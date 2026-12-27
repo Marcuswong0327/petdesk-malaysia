@@ -50,6 +50,9 @@ const VetSummaryPage = lazy(() =>
 const PublicVetSummaryPage = lazy(() =>
   import('./pages/PublicVetSummaryPage').then((m) => ({ default: m.PublicVetSummaryPage })),
 )
+const PublicPetGalleryPage = lazy(() =>
+  import('./pages/PublicPetGalleryPage').then((m) => ({ default: m.PublicPetGalleryPage })),
+)
 const VaultPage = lazy(() =>
   import('./pages/VaultPage').then((m) => ({ default: m.VaultPage })),
 )
@@ -155,6 +158,7 @@ export default function App() {
       <Routes>
         <Route path="/r/:code" element={<ReferralCaptureRoute />} />
         <Route path="/vet-summary/:token" element={<PublicVetSummaryPage />} />
+        <Route path="/gallery/public/:petId" element={<PublicPetGalleryPage />} />
         <Route path="/login" element={<LoginPage />} />
         <Route
           path="/feed"

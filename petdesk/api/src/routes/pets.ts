@@ -34,6 +34,7 @@ const createPetSchema = z.object({
   breed: z.string().trim().max(80).nullable().optional(),
   birthdate: z.string().trim().max(40).nullable().optional(),
   avatarUrl: petAvatarUrlSchema.nullable().optional(),
+  isGalleryPublic: z.boolean().optional(),
 })
 
 const updatePetSchema = z.object({
@@ -42,6 +43,7 @@ const updatePetSchema = z.object({
   breed: z.string().trim().max(80).nullable().optional(),
   birthdate: z.string().trim().max(40).nullable().optional(),
   avatarUrl: petAvatarUrlSchema.nullable().optional(),
+  isGalleryPublic: z.boolean().optional(),
 })
 
 const createInviteSchema = z.object({
@@ -56,6 +58,7 @@ const PET_SELECT = {
   breed: true,
   birthdate: true,
   avatarUrl: true,
+  isGalleryPublic: true,
   createdAt: true,
   user: {
     select: {
@@ -79,6 +82,7 @@ interface RawPetRow {
   breed: string | null
   birthdate: Date | null
   avatarUrl: string | null
+  isGalleryPublic: boolean
   createdAt: Date
   user?: {
     id: string
@@ -100,6 +104,7 @@ function serializePet(p: RawPetRow, viewerId?: string) {
     breed: p.breed,
     birthdate: p.birthdate ? p.birthdate.toISOString().slice(0, 10) : null,
     avatarUrl: p.avatarUrl,
+    isGalleryPublic: p.isGalleryPublic,
     createdAt: p.createdAt.toISOString(),
     accessRole,
     owner: p.user
@@ -193,6 +198,7 @@ petsRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
           breed: parsed.data.breed ?? null,
           birthdate: parsedBirthdate,
           avatarUrl: parsed.data.avatarUrl ?? null,
+          isGalleryPublic: parsed.data.isGalleryPublic ?? false,
         },
         select: PET_SELECT,
       })
@@ -770,12 +776,16 @@ petsRouter.patch('/:petId', requireAuth, async (req: AuthedRequest, res, next) =
       breed?: string | null
       birthdate?: Date | null
       avatarUrl?: string | null
+      isGalleryPublic?: boolean
     } = {}
 
     if (parsed.data.name !== undefined) updateData.name = parsed.data.name
     if (parsed.data.species !== undefined) updateData.species = parsed.data.species
     if (parsed.data.breed !== undefined) updateData.breed = parsed.data.breed
     if (parsed.data.avatarUrl !== undefined) updateData.avatarUrl = parsed.data.avatarUrl
+    if (parsed.data.isGalleryPublic !== undefined) {
+      updateData.isGalleryPublic = parsed.data.isGalleryPublic
+    }
     if (parsed.data.birthdate !== undefined) {
       updateData.birthdate =
         parsed.data.birthdate && parsed.data.birthdate.length > 0

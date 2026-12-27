@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { KeyRound, Lock, Pencil, Plus, Sparkles, Stethoscope, Users, Wallet, X } from 'lucide-react'
+import { Globe, KeyRound, Lock, Pencil, Plus, Sparkles, Stethoscope, Users, Wallet, X } from 'lucide-react'
 import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useLanguage } from '../../contexts/LanguageContext'
 import type { PetItem } from '../../lib/api'
@@ -278,6 +278,12 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
                         <span className="rounded-full bg-[var(--color-surface)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
                           {getLocalizedSpeciesLabel(language, pet.species)}
                         </span>
+                        {pet.isGalleryPublic && (
+                          <span className="inline-flex items-center gap-0.5 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-500/20 dark:text-emerald-300">
+                            <Globe className="h-2.5 w-2.5" />
+                            {t('gallery.visibilityBadgePublic')}
+                          </span>
+                        )}
                         {!isOwner && pet.owner && (
                           <span className="rounded-full bg-[var(--color-secondary-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-secondary-hover)]">
                             {t('family.sharedBy', { name: pet.owner.displayName })}

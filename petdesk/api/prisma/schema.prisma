@@ -195,14 +195,15 @@ model Follow {
 }
 
 model Pet {
-  id        String    @id @default(cuid())
-  userId    String    @map("user_id")
-  name      String
-  species   String    @default("Dog")
-  breed     String?
-  birthdate DateTime?
-  avatarUrl String?   @map("avatar_url")
-  createdAt DateTime  @default(now()) @map("created_at")
+  id              String    @id @default(cuid())
+  userId          String    @map("user_id")
+  name            String
+  species         String    @default("Dog")
+  breed           String?
+  birthdate       DateTime?
+  avatarUrl       String?   @map("avatar_url")
+  isGalleryPublic Boolean   @default(false) @map("is_gallery_public")
+  createdAt       DateTime  @default(now()) @map("created_at")
 
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
   members       PetMember[]

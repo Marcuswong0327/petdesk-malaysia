@@ -1,5 +1,5 @@
 import request from 'supertest'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { afterAll, beforeEach, describe, expect, it } from 'vitest'
 import { prisma } from '../src/lib/prisma.js'
 import { createTestApp, devAuthHeaders } from './app.js'
 
@@ -24,7 +24,7 @@ async function cleanup() {
 describe('Phase 2 Monthly Growth Gallery Integration (Postgres 16)', () => {
   const app = createTestApp()
 
-  beforeAll(async () => {
+  beforeEach(async () => {
     await cleanup()
   })
 
@@ -162,5 +162,123 @@ describe('Phase 2 Monthly Growth Gallery Integration (Postgres 16)', () => {
     expect(list.body.countsByMonth['2026-12']).toBe(3)
     expect(list.body.countsByMonth['2026-11']).toBeUndefined()
     expect(list.body.quota.freeLimit).toBe(3)
+    expect(list.body.pet.isGalleryPublic).toBe(false)
+  })
+
+  it('supports toggling pet gallery visibility between private and public for profile discovery and unauthenticated public links', async () => {
+    const ownerSync = await request(app)
+      .post('/api/auth/sync')
+      .set(devAuthHeaders(OWNER))
+      .expect(200)
+    const ownerId: string = ownerSync.body.user.id
+    await request(app).post('/api/auth/sync').set(devAuthHeaders(OTHER)).expect(200)
+
+    const pubPetRes = await request(app)
+      .post('/api/pets')
+      .set(devAuthHeaders(OWNER))
+      .send({ name: 'Boba', species: 'Cat', breed: 'British Shorthair', birthdate: '2025-10-01' })
+      .expect(201)
+    const bobaId: string = pubPetRes.body.pet.id
+    expect(pubPetRes.body.pet.isGalleryPublic).toBe(false)
+
+    const privPetRes = await request(app)
+      .post('/api/pets')
+      .set(devAuthHeaders(OWNER))
+      .send({ name: 'SecretPup', species: 'Dog' })
+      .expect(201)
+    const secretPupId: string = privPetRes.body.pet.id
+    expect(privPetRes.body.pet.isGalleryPublic).toBe(false)
+
+    // Upload 2 photos to Boba and soft-delete 1 so public count & listing exclude deleted photos
+    const uploaded = await request(app)
+      .post('/api/gallery')
+      .set(devAuthHeaders(OWNER))
+      .send({
+        petId: bobaId,
+        takenAt: '2026-12-10',
+        caption: 'Boba loaf mode',
+        photos: [
+          { objectKey: 'gallery/u/boba1.jpg', url: 'https://cdn.example.invalid/boba1.jpg' },
+          { objectKey: 'gallery/u/boba2.jpg', url: 'https://cdn.example.invalid/boba2.jpg' },
+        ],
+      })
+      .expect(201)
+    const deletedPhotoId: string = uploaded.body.photos[1].id
+    await request(app)
+      .delete(`/api/gallery/${deletedPhotoId}`)
+      .set(devAuthHeaders(OWNER))
+      .expect(200)
+
+    // While private: public endpoint returns 404 (no auth) and user profile lists 0 publicGalleryPets
+    await request(app).get(`/api/gallery/public/${bobaId}`).expect(404)
+    const profileBefore = await request(app)
+      .get(`/api/users/${ownerId}`)
+      .set(devAuthHeaders(OTHER))
+      .expect(200)
+    expect(profileBefore.body.user.publicGalleryPets).toEqual([])
+
+    // Non-owner cannot toggle visibility
+    await request(app)
+      .patch(`/api/pets/${bobaId}`)
+      .set(devAuthHeaders(OTHER))
+      .send({ isGalleryPublic: true })
+      .expect(404)
+
+    // Owner enables public gallery for Boba only
+    const makePublic = await request(app)
+      .patch(`/api/pets/${bobaId}`)
+      .set(devAuthHeaders(OWNER))
+      .send({ isGalleryPublic: true })
+      .expect(200)
+    expect(makePublic.body.pet.isGalleryPublic).toBe(true)
+
+    // Unauthenticated public gallery endpoint succeeds and strips internal fields
+    const publicRes = await request(app).get(`/api/gallery/public/${bobaId}`).expect(200)
+    expect(publicRes.body.pet).toMatchObject({
+      id: bobaId,
+      name: 'Boba',
+      species: 'Cat',
+      breed: 'British Shorthair',
+      birthdate: '2025-10-01',
+    })
+    expect(publicRes.body.owner).toMatchObject({
+      id: ownerId,
+      displayName: OWNER.name,
+    })
+    expect(publicRes.body.totalPhotos).toBe(1)
+    expect(publicRes.body.photos).toHaveLength(1)
+    expect(publicRes.body.photos[0].caption).toBe('Boba loaf mode')
+    expect(publicRes.body.photos[0].objectKey).toBeUndefined()
+
+    // Private pet stays hidden
+    await request(app).get(`/api/gallery/public/${secretPupId}`).expect(404)
+
+    // Other user's profile view now surfaces only Boba in publicGalleryPets with accurate photoCount
+    const profilePublic = await request(app)
+      .get(`/api/users/${ownerId}`)
+      .set(devAuthHeaders(OTHER))
+      .expect(200)
+    expect(profilePublic.body.user.publicGalleryPets).toEqual([
+      expect.objectContaining({
+        id: bobaId,
+        name: 'Boba',
+        photoCount: 1,
+      }),
+    ])
+
+    // Owner switches Boba back to private -> immediately revoked everywhere
+    const makePrivate = await request(app)
+      .patch(`/api/pets/${bobaId}`)
+      .set(devAuthHeaders(OWNER))
+      .send({ isGalleryPublic: false })
+      .expect(200)
+    expect(makePrivate.body.pet.isGalleryPublic).toBe(false)
+
+    await request(app).get(`/api/gallery/public/${bobaId}`).expect(404)
+    const profileAfter = await request(app)
+      .get(`/api/users/${ownerId}`)
+      .set(devAuthHeaders(OTHER))
+      .expect(200)
+    expect(profileAfter.body.user.publicGalleryPets).toEqual([])
   })
 })
