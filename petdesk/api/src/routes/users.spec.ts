@@ -1,14 +1,22 @@
 import type { NextFunction, Request, Response } from 'express'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-const { mockPrisma } = vi.hoisted(() => ({
-  mockPrisma: {
-    user: { findUnique: vi.fn(), update: vi.fn() },
-    postStar: { count: vi.fn() },
-    post: { aggregate: vi.fn() },
-    follow: { findUnique: vi.fn() },
-  },
-}))
+const { mockPrisma, mockTx } = vi.hoisted(() => {
+  const tx = {
+    user: { findUnique: vi.fn(), update: vi.fn(), updateMany: vi.fn() },
+    follow: { create: vi.fn(), deleteMany: vi.fn(), count: vi.fn() },
+  }
+  return {
+    mockTx: tx,
+    mockPrisma: {
+      user: { findUnique: vi.fn(), update: vi.fn() },
+      postStar: { count: vi.fn() },
+      post: { aggregate: vi.fn() },
+      follow: { findUnique: vi.fn(), count: vi.fn() },
+      $transaction: vi.fn(async (cb: (client: typeof tx) => Promise<unknown>) => cb(tx)),
+    },
+  }
+})
 
 vi.mock('../middleware/auth.js', () => ({
   requireAuth: (_req: Request, _res: Response, next: NextFunction) => next(),
@@ -19,11 +27,15 @@ vi.mock('../lib/prisma.js', () => ({
   prisma: mockPrisma,
 }))
 
+vi.mock('../lib/backgroundTasks.js', () => ({
+  runPostResponseTask: vi.fn(async () => {}),
+}))
+
 import { usersRouter } from './users.js'
 import { HttpError } from '../lib/errors.js'
 
 async function invokeRoute(
-  method: 'get' | 'patch',
+  method: 'get' | 'patch' | 'post' | 'delete',
   path: string,
   options: { body?: Record<string, unknown>; params?: Record<string, string> } = {},
 ) {
@@ -45,7 +57,7 @@ async function invokeRoute(
   const req = {
     body: options.body ?? {},
     params: options.params ?? {},
-    user: { id: 'user-1', isAdmin: false },
+    user: { id: 'user-1', displayName: 'Marcus', isAdmin: false },
   } as unknown as Request
   const res = {
     json(payload: unknown) {
@@ -68,12 +80,21 @@ describe('PATCH /api/users/me preferences validation', () => {
     vi.clearAllMocks()
     mockPrisma.postStar.count.mockResolvedValue(2)
     mockPrisma.post.aggregate.mockResolvedValue({ _sum: { likeCount: 5, starCount: 3 } })
+    mockPrisma.follow.count.mockImplementation(async ({ where }: { where: Record<string, string> }) => {
+      if (where.followingId === 'user-1') return 4
+      if (where.followerId === 'user-1') return 6
+      if (where.followingId === 'user-2') return 10
+      if (where.followerId === 'user-2') return 3
+      return 0
+    })
   })
 
-  it('persists valid locale and theme preferences and returns likesAndCollectionsCount', async () => {
+  it('persists valid locale and theme preferences and returns authoritative social counts', async () => {
     mockPrisma.user.update.mockResolvedValueOnce({
       id: 'user-1',
       displayName: 'Marcus',
+      followersCount: 0,
+      followingCount: 0,
       locale: 'ms',
       theme: 'dark',
     })
@@ -92,23 +113,27 @@ describe('PATCH /api/users/me preferences validation', () => {
         locale: string
         theme: string
         savedCount: number
+        followersCount: number
+        followingCount: number
         likesAndCollectionsCount: number
       },
     ).toMatchObject({
       locale: 'ms',
       theme: 'dark',
       savedCount: 2,
+      followersCount: 4,
+      followingCount: 6,
       likesAndCollectionsCount: 8,
     })
   })
 
-  it('returns summed likesAndCollectionsCount on GET /api/users/me and GET /api/users/:userId', async () => {
+  it('returns live followersCount, followingCount, and likesAndCollectionsCount on GET /api/users/me and GET /api/users/:userId even if denormalized columns drifted', async () => {
     mockPrisma.user.findUnique
       .mockResolvedValueOnce({
         id: 'user-1',
         displayName: 'Marcus',
-        followersCount: 4,
-        followingCount: 6,
+        followersCount: 0,
+        followingCount: 0,
       })
       .mockResolvedValueOnce({
         id: 'user-2',
@@ -116,8 +141,8 @@ describe('PATCH /api/users/me preferences validation', () => {
         avatarUrl: null,
         bio: null,
         postsCount: 2,
-        followersCount: 10,
-        followingCount: 3,
+        followersCount: 0,
+        followingCount: 0,
         createdAt: new Date('2026-01-01T00:00:00.000Z'),
       })
     mockPrisma.follow.findUnique.mockResolvedValueOnce({ followingId: 'user-2' })
@@ -129,6 +154,8 @@ describe('PATCH /api/users/me preferences validation', () => {
     expect(meRes.next).not.toHaveBeenCalled()
     expect(meRes.body?.user).toMatchObject({
       id: 'user-1',
+      followersCount: 4,
+      followingCount: 6,
       likesAndCollectionsCount: 11,
     })
 
@@ -137,7 +164,42 @@ describe('PATCH /api/users/me preferences validation', () => {
     expect(publicRes.body?.user).toMatchObject({
       id: 'user-2',
       isFollowing: true,
+      followersCount: 10,
+      followingCount: 3,
       likesAndCollectionsCount: 0,
+    })
+  })
+
+  it('returns authoritative followersCount and followingCount on follow and unfollow', async () => {
+    mockTx.user.findUnique.mockResolvedValue({ id: 'user-2' })
+    mockTx.follow.create.mockResolvedValueOnce({ followingId: 'user-2' })
+    mockTx.user.update.mockResolvedValue({ id: 'user-2' })
+    mockTx.follow.count
+      .mockResolvedValueOnce(11)
+      .mockResolvedValueOnce(7)
+      .mockResolvedValueOnce(10)
+      .mockResolvedValueOnce(6)
+    mockTx.follow.deleteMany.mockResolvedValueOnce({ count: 1 })
+    mockTx.user.updateMany.mockResolvedValue({ count: 1 })
+
+    const followRes = await invokeRoute('post', '/:userId/follow', {
+      params: { userId: 'user-2' },
+    })
+    expect(followRes.next).not.toHaveBeenCalled()
+    expect(followRes.body).toEqual({
+      isFollowing: true,
+      followersCount: 11,
+      followingCount: 7,
+    })
+
+    const unfollowRes = await invokeRoute('delete', '/:userId/follow', {
+      params: { userId: 'user-2' },
+    })
+    expect(unfollowRes.next).not.toHaveBeenCalled()
+    expect(unfollowRes.body).toEqual({
+      isFollowing: false,
+      followersCount: 10,
+      followingCount: 6,
     })
   })
 

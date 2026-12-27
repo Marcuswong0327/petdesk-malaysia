@@ -223,6 +223,10 @@ export function useOptimisticSocialMutations() {
   >({
     mutationFn: ({ postId }) => api.deletePost(postId),
     onMutate: async ({ postId, onOptimisticDone }) => {
+      await Promise.all([
+        queryClient.cancelQueries({ queryKey: ['auth', 'me'] }),
+        queryClient.cancelQueries({ queryKey: ['profile', 'me'] }),
+      ])
       const snapshot = snapshotQueryCaches(queryClient, [
         ['feed'],
         ['my-posts'],
@@ -241,6 +245,7 @@ export function useOptimisticSocialMutations() {
     },
     onSuccess: () => {
       void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
+      void queryClient.invalidateQueries({ queryKey: ['profile', 'me'] })
     },
     onError: (_err, _vars, ctx) => {
       if (ctx?.snapshot) {
