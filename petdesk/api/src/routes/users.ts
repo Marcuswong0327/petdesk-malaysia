@@ -1,7 +1,7 @@
 import { Router } from 'express'
 import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
-import { requireAuth, USER_SELECT, type AuthedRequest } from '../middleware/auth.js'
+import { requireAuth, toAuthedUser, USER_SELECT, type AuthedRequest } from '../middleware/auth.js'
 import { decodeCursor, encodeCursor } from '../lib/cursor.js'
 import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
 import {
@@ -60,7 +60,7 @@ usersRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     ])
     if (!user) throw new HttpError(404, 'User not found', 'NOT_FOUND')
     res.json({
-      user: { ...user, ...socialCounts, isAdmin: req.user!.isAdmin, savedCount },
+      user: { ...toAuthedUser(user, req.user!.isAdmin), ...socialCounts, savedCount },
     })
   } catch (err) {
     next(err)
@@ -92,7 +92,7 @@ usersRouter.patch('/me', requireAuth, async (req: AuthedRequest, res, next) => {
     ])
 
     res.json({
-      user: { ...updated, ...socialCounts, isAdmin: req.user!.isAdmin, savedCount },
+      user: { ...toAuthedUser(updated, req.user!.isAdmin), ...socialCounts, savedCount },
     })
   } catch (err) {
     next(err)

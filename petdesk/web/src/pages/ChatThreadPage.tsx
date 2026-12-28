@@ -33,6 +33,7 @@ import {
 } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useToast } from '../contexts/ToastContext'
 import { useDmStream } from '../hooks/useDmStream'
@@ -755,12 +756,15 @@ export function ChatThreadPage() {
                 <div className="motion-modal-enter flex items-start justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs dark:border-amber-500/30 dark:bg-amber-500/15">
                   <div className="flex items-start gap-2">
                     <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
-                    <p className="text-amber-900 dark:text-amber-200">
-                      {t('messages.plusPhotoNote', {
-                        free: freePhotoLimit,
-                        plus: plusPhotoLimit,
-                      })}
-                    </p>
+                    <div>
+                      <p className="text-amber-900 dark:text-amber-200">
+                        {t('messages.plusPhotoNote', {
+                          free: freePhotoLimit,
+                          plus: plusPhotoLimit,
+                        })}
+                      </p>
+                      <PlusUpgradeButton compact className="mt-1.5" />
+                    </div>
                   </div>
                   <button
                     type="button"

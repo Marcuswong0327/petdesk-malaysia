@@ -24,6 +24,7 @@ import { blurActiveFormControl, useBodyScrollLock } from '../../hooks/useBodyScr
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { hasCustomPetAvatar } from '../../lib/mochiAvatar'
 import { PetAvatar } from './PetAvatar'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 
 export interface VetSummarySheetProps {
   open: boolean
@@ -287,6 +288,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                   <p className="mt-0.5 text-amber-800 dark:text-amber-200/90">
                     {t('vet.plusRangeBody', { days: quota?.freeMaxRangeDays ?? 14 })}
                   </p>
+                  <PlusUpgradeButton onNavigate={onClose} />
                 </div>
               </div>
             )}
@@ -357,6 +359,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                           plus: quota?.plusActiveLinkLimit ?? 5,
                         })}
                       </p>
+                      <PlusUpgradeButton onNavigate={onClose} />
                     </div>
                   </div>
                 ) : quota?.canCreateMoreLinks !== false ? (

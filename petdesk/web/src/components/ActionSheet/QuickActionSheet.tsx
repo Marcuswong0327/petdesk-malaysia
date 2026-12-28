@@ -22,6 +22,7 @@ import { PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 import { PetDropdownItem } from '../Pets/PetDropdownItem'
 import { MochiAvatarBuilder } from '../Pets/MochiAvatarBuilder'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 import {
   defaultEarsForSpecies,
   defaultMochiForPet,
@@ -639,6 +640,7 @@ function QuickActionSheetInner({
                       plus: petQuota.plusLimit,
                     })}
                   </p>
+                  <PlusUpgradeButton onNavigate={onClose} />
                 </div>
               </div>
               <button
@@ -866,6 +868,7 @@ function QuickActionSheetInner({
                           plus: customTypeQuota.plusLimit,
                         })}
                       </p>
+                      <PlusUpgradeButton onNavigate={onClose} />
                     </div>
                   </div>
                   <button
@@ -1012,6 +1015,7 @@ function QuickActionSheetInner({
                       <p className="mt-0.5 text-[11px] text-[var(--color-text-soft)]">
                         {t('quickAction.plusPromptBody')}
                       </p>
+                      <PlusUpgradeButton onNavigate={onClose} />
                     </div>
                     <button
                       type="button"

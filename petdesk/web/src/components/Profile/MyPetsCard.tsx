@@ -12,6 +12,7 @@ import { MochiAvatarSvg, PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 import { PetFamilySheet } from '../Pets/PetFamilySheet'
 import { VetSummarySheet } from '../Pets/VetSummarySheet'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 
 const SHOWCASE_MOCHIS: ReadonlyArray<{ id: string; config: MochiAvatarConfig }> = [
   {
@@ -175,6 +176,7 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
                   plus: petQuota.plusLimit,
                 })}
               </p>
+              <PlusUpgradeButton />
             </div>
           </div>
           <button

@@ -18,6 +18,9 @@ model User {
   followersCount   Int       @default(0) @map("followers_count")
   followingCount   Int       @default(0) @map("following_count")
   plan             String    @default("FREE")
+  planInterval     String?   @map("plan_interval")
+  planExpiresAt    DateTime? @map("plan_expires_at")
+  planExpiryReminderSentFor DateTime? @map("plan_expiry_reminder_sent_for")
   locale           String    @default("en")
   theme            String    @default("system")
   notifyLikes      Boolean   @default(true) @map("notify_likes")
@@ -74,9 +77,11 @@ model User {
   pointLedger           PointLedger[]
   rewardRedemptions     RewardRedemption[]
   appFeedbacks          AppFeedback[]
+  subscriptionOrders    SubscriptionOrder[]
 
   @@index([notifyPromotions, lastActiveAt])
   @@index([referredById, createdAt(sort: Desc)])
+  @@index([plan, planExpiresAt])
   @@map("users")
 }
 
@@ -638,4 +643,31 @@ model AppFeedback {
   @@index([category, status, createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, createdAt(sort: Desc)])
   @@map("app_feedback")
+}
+
+model SubscriptionOrder {
+  id              String    @id @default(cuid())
+  userId          String    @map("user_id")
+  planCode        String    @default("PLUS") @map("plan_code")
+  interval        String
+  amountCents     Int       @map("amount_cents")
+  currency        String    @default("MYR")
+  status          String    @default("PENDING")
+  provider        String    @default("HITPAY")
+  allowedMethods  String[]  @map("allowed_methods")
+  paymentMethod   String?   @map("payment_method")
+  hitpayRequestId String?   @unique @map("hitpay_request_id")
+  hitpayPaymentId String?   @map("hitpay_payment_id")
+  checkoutUrl     String?   @map("checkout_url")
+  periodStartAt   DateTime? @map("period_start_at")
+  periodEndAt     DateTime? @map("period_end_at")
+  paidAt          DateTime? @map("paid_at")
+  createdAt       DateTime  @default(now()) @map("created_at")
+  updatedAt       DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt(sort: Desc)])
+  @@index([status, createdAt(sort: Desc)])
+  @@map("subscription_orders")
 }

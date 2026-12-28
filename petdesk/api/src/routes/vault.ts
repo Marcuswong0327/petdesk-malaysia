@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js'
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
 import { HttpError } from '../lib/errors.js'
 import { parseCalendarDateInput } from '../lib/galleryRules.js'
+import { resolveActivePlan } from '../lib/billingRules.js'
 import { isProPlan } from '../lib/petSharingRules.js'
 import {
   assertMonthlyExpenseLimit,
@@ -117,14 +118,15 @@ vaultRouter.get('/pets/:petId/expenses', requireAuth, async (req: AuthedRequest,
       },
       select: {
         id: true,
-        user: { select: { plan: true } },
+        user: { select: { plan: true, planExpiresAt: true } },
       },
     })
     if (!pet) {
       throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
     }
 
-    const effectivePlan = resolveEffectivePlan(pet.user.plan, req.user!.plan)
+    const ownerActivePlan = resolveActivePlan(pet.user.plan, pet.user.planExpiresAt)
+    const effectivePlan = resolveEffectivePlan(ownerActivePlan, req.user!.plan)
     if (period === 'year') {
       assertYearlyExpenseInsightsAllowed(effectivePlan)
     }
@@ -218,10 +220,10 @@ vaultRouter.post('/pets/:petId/expenses', requireAuth, async (req: AuthedRequest
 
       const [owner, monthCount] = await Promise.all([
         lockedPet.user_id === userId
-          ? Promise.resolve({ plan: viewerPlan })
+          ? Promise.resolve({ plan: viewerPlan, planExpiresAt: null })
           : tx.user.findUnique({
               where: { id: lockedPet.user_id },
-              select: { plan: true },
+              select: { plan: true, planExpiresAt: true },
             }),
         tx.petExpense.count({
           where: {
@@ -232,7 +234,8 @@ vaultRouter.post('/pets/:petId/expenses', requireAuth, async (req: AuthedRequest
         }),
       ])
 
-      const effectivePlan = resolveEffectivePlan(owner?.plan, viewerPlan)
+      const ownerActivePlan = resolveActivePlan(owner?.plan, owner?.planExpiresAt)
+      const effectivePlan = resolveEffectivePlan(ownerActivePlan, viewerPlan)
       assertMonthlyExpenseLimit(monthCount, effectivePlan)
 
       return tx.petExpense.create({
@@ -293,7 +296,7 @@ vaultRouter.patch(
             pet: {
               select: {
                 userId: true,
-                user: { select: { plan: true } },
+                user: { select: { plan: true, planExpiresAt: true } },
               },
             },
           },
@@ -321,7 +324,11 @@ vaultRouter.patch(
                 spentAt: { gte: destBounds.start, lt: destBounds.end },
               },
             })
-            const effectivePlan = resolveEffectivePlan(existing.pet.user.plan, viewerPlan)
+            const ownerActivePlan = resolveActivePlan(
+              existing.pet.user.plan,
+              existing.pet.user.planExpiresAt,
+            )
+            const effectivePlan = resolveEffectivePlan(ownerActivePlan, viewerPlan)
             assertMonthlyExpenseLimit(destCount, effectivePlan)
           }
         }

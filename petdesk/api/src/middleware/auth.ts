@@ -5,6 +5,7 @@ import { isFirebaseAdminConfigured, verifyFirebaseIdToken, type VerifiedIdentity
 import { buildWelcomeNotification, isAdminEmail } from '../lib/notificationRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 import type { UserPreferencesPatch } from '../lib/userPreferences.js'
+import { resolveActivePlan } from '../lib/billingRules.js'
 
 export interface AuthedUser {
   id: string
@@ -17,6 +18,8 @@ export interface AuthedUser {
   followersCount: number
   followingCount: number
   plan: string
+  planInterval: string | null
+  planExpiresAt: string | null
   locale: string
   theme: string
   referralCode: string | null
@@ -45,6 +48,8 @@ export const USER_SELECT = {
   followersCount: true,
   followingCount: true,
   plan: true,
+  planInterval: true,
+  planExpiresAt: true,
   locale: true,
   theme: true,
   referralCode: true,
@@ -54,6 +59,43 @@ export const USER_SELECT = {
   longestStreak: true,
   lastStreakDate: true,
 } as const
+
+export function toAuthedUser(
+  row: {
+    id: string
+    firebaseUid: string
+    email: string | null
+    displayName: string
+    avatarUrl: string | null
+    bio: string | null
+    postsCount: number
+    followersCount: number
+    followingCount: number
+    plan: string
+    planInterval?: string | null
+    planExpiresAt?: Date | null
+    locale: string
+    theme: string
+    referralCode: string | null
+    referredById: string | null
+    pointsBalance: number
+    currentStreak: number
+    longestStreak: number
+    lastStreakDate: string | null
+  },
+  isAdmin: boolean,
+): AuthedUser {
+  const activePlan = resolveActivePlan(row.plan, row.planExpiresAt ?? null)
+  const isPlus = activePlan === 'PLUS'
+  return {
+    ...row,
+    plan: activePlan,
+    planInterval: isPlus ? (row.planInterval ?? null) : null,
+    planExpiresAt:
+      isPlus && row.planExpiresAt ? row.planExpiresAt.toISOString() : null,
+    isAdmin,
+  }
+}
 
 // Throttle lastActiveAt updates in-memory (at most once per 5 mins per user)
 const LAST_ACTIVE_TOUCH_TTL_MS = 5 * 60 * 1000
@@ -161,7 +203,10 @@ export async function upsertUserFromIdentity(
     })
     lastActiveTouchCache.set(updated.id, now.getTime())
     return {
-      user: { ...updated, isAdmin: req ? resolveIsAdmin(req, updated.email) : isAdminEmail(updated.email) },
+      user: toAuthedUser(
+        updated,
+        req ? resolveIsAdmin(req, updated.email) : isAdminEmail(updated.email),
+      ),
       isNewUser: false,
     }
   }
@@ -194,7 +239,10 @@ export async function upsertUserFromIdentity(
     ])
 
     return {
-      user: { ...created, isAdmin: req ? resolveIsAdmin(req, created.email) : isAdminEmail(created.email) },
+      user: toAuthedUser(
+        created,
+        req ? resolveIsAdmin(req, created.email) : isAdminEmail(created.email),
+      ),
       isNewUser: true,
     }
   } catch (err) {
@@ -206,7 +254,10 @@ export async function upsertUserFromIdentity(
       })
       if (raced) {
         return {
-          user: { ...raced, isAdmin: req ? resolveIsAdmin(req, raced.email) : isAdminEmail(raced.email) },
+          user: toAuthedUser(
+            raced,
+            req ? resolveIsAdmin(req, raced.email) : isAdminEmail(raced.email),
+          ),
           isNewUser: false,
         }
       }
@@ -234,7 +285,7 @@ export async function requireAuth(
       const result = await upsertUserFromIdentity(identity, req)
       user = result.user
     } else {
-      user = { ...existing, isAdmin: resolveIsAdmin(req, existing.email) }
+      user = toAuthedUser(existing, resolveIsAdmin(req, existing.email))
       touchUserLastActive(existing.id)
     }
 

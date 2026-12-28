@@ -31,6 +31,7 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useToast } from '../../contexts/ToastContext'
 import { getLocalizedSpeciesLabel } from '../../i18n'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 import {
   patchGalleryCache,
   restoreQueryCaches,
@@ -645,6 +646,7 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
                               plusLimit: quota.plusLimit,
                             })}
                           </p>
+                          <PlusUpgradeButton />
                         </div>
                       </div>
                       <button

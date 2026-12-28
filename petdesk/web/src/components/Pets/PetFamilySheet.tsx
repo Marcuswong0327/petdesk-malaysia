@@ -25,6 +25,7 @@ import { getLocalizedSpeciesLabel } from '../../i18n'
 import { hasCustomPetAvatar } from '../../lib/mochiAvatar'
 import { Avatar } from '../Common/Avatar'
 import { PetAvatar } from './PetAvatar'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 
 export interface PetFamilySheetProps {
   open: boolean
@@ -393,6 +394,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                               plus: data.quota.plusLimit,
                             })}
                           </p>
+                          <PlusUpgradeButton onNavigate={onClose} />
                         </div>
                       </div>
                     </div>

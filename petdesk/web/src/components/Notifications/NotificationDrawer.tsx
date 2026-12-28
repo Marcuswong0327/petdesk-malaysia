@@ -70,6 +70,13 @@ function renderTypeBadge(type: NotificationType) {
           <FollowerColorIcon className="h-4 w-4" />
         </span>
       )
+    case 'PLUS_ACTIVATED':
+    case 'PLUS_EXPIRING':
+      return (
+        <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-amber-100 dark:bg-amber-500/20">
+          <GroomingSparkleIcon className="h-6 w-6" />
+        </span>
+      )
     case 'GIFT':
       return (
         <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-rose-100">

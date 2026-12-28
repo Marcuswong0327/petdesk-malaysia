@@ -22,6 +22,7 @@ import { useSheetSwipeToDismiss } from '../hooks/useSheetSwipeToDismiss'
 import { formatRelativeTime } from '../lib/time'
 import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 
 function NewMessageSheet({
   open,
@@ -168,6 +169,7 @@ function NewMessageSheetInner({ onClose }: { onClose: () => void }) {
                   {t('messages.plusRequestsTitle')}
                 </p>
                 <p className="mt-0.5 text-amber-800 dark:text-amber-200/90">{plusLimitMsg}</p>
+                <PlusUpgradeButton onNavigate={onClose} />
               </div>
             </div>
           )}

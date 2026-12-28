@@ -32,6 +32,7 @@ import { PetAvatar } from '../components/Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
 import { PetDropdownItem } from '../components/Pets/PetDropdownItem'
 import { AddExpenseSheet } from '../components/Pets/AddExpenseSheet'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 
 const EXPENSE_BAR_COLORS: Record<ExpenseCategory, string> = {
   VET: '#F5842B',
@@ -248,6 +249,7 @@ export function VaultPage() {
                       plus: expensesQuota?.plusMonthlyLimit ?? 200,
                     })}
               </p>
+              <PlusUpgradeButton />
             </div>
           </div>
           <button

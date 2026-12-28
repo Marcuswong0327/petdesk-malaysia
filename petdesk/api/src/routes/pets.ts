@@ -26,6 +26,7 @@ import {
   type PetAccessRole,
 } from '../lib/petSharingRules.js'
 import { syncUserStarterAndReferralRewards } from '../services/rewardsService.js'
+import { resolveActivePlan } from '../lib/billingRules.js'
 import { createAndPushNotifications } from '../services/notificationService.js'
 
 const createPetSchema = z.object({
@@ -249,6 +250,7 @@ petsRouter.get('/invites/:code', requireAuth, async (req: AuthedRequest, res, ne
                 displayName: true,
                 avatarUrl: true,
                 plan: true,
+                planExpiresAt: true,
               },
             },
             _count: {
@@ -276,7 +278,8 @@ petsRouter.get('/invites/:code', requireAuth, async (req: AuthedRequest, res, ne
     const status = resolvePetInviteStatus(invite)
     const isOwner = invite.pet.userId === userId
     const alreadyMember = Boolean(existingMembership)
-    const effectiveLimit = getPetCoParentLimit(invite.pet.user.plan)
+    const ownerActivePlan = resolveActivePlan(invite.pet.user.plan, invite.pet.user.planExpiresAt)
+    const effectiveLimit = getPetCoParentLimit(ownerActivePlan)
 
     res.json({
       invite: {
@@ -384,14 +387,17 @@ petsRouter.post('/invites/:code/accept', requireAuth, async (req: AuthedRequest,
       const [owner, currentMemberCount] = await Promise.all([
         tx.user.findUnique({
           where: { id: lockedPet.user_id },
-          select: { id: true, plan: true },
+          select: { id: true, plan: true, planExpiresAt: true },
         }),
         tx.petMember.count({
           where: { petId: invite.petId },
         }),
       ])
 
-      assertPetCoParentCapacity(currentMemberCount, owner?.plan)
+      assertPetCoParentCapacity(
+        currentMemberCount,
+        resolveActivePlan(owner?.plan, owner?.planExpiresAt),
+      )
 
       const membership = await tx.petMember.create({
         data: {
@@ -491,6 +497,7 @@ petsRouter.get('/:petId/family', requireAuth, async (req: AuthedRequest, res, ne
             displayName: true,
             avatarUrl: true,
             plan: true,
+            planExpiresAt: true,
           },
         },
         members: {
@@ -538,7 +545,8 @@ petsRouter.get('/:petId/family', requireAuth, async (req: AuthedRequest, res, ne
         })
       : []
 
-    const effectiveLimit = getPetCoParentLimit(pet.user.plan)
+    const ownerActivePlan = resolveActivePlan(pet.user.plan, pet.user.planExpiresAt, now)
+    const effectiveLimit = getPetCoParentLimit(ownerActivePlan)
 
     res.json({
       pet: {
@@ -575,7 +583,7 @@ petsRouter.get('/:petId/family', requireAuth, async (req: AuthedRequest, res, ne
         freeLimit: FREE_PET_COPARENT_LIMIT,
         plusLimit: PRO_PET_COPARENT_LIMIT,
         effectiveLimit,
-        ownerPlan: pet.user.plan,
+        ownerPlan: ownerActivePlan,
         canInviteMore: pet.members.length < effectiveLimit,
       },
     })

@@ -20,6 +20,7 @@ import { useQuickAction } from '../contexts/QuickActionContext'
 import { AppShell } from '../components/Layout/AppShell'
 import { VetSummaryReport } from '../components/Pets/VetSummaryReport'
 import { VetSummarySheet } from '../components/Pets/VetSummarySheet'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 
 const RANGE_OPTIONS: readonly VetSummaryRangeDays[] = [14, 30, 90, 365]
 
@@ -150,6 +151,7 @@ export function VetSummaryPage() {
               <p className="mt-0.5 text-xs text-amber-800 dark:text-amber-200/90">
                 {t('vet.plusRangeBody', { days: maxFreeDays })}
               </p>
+              <PlusUpgradeButton />
             </div>
           </div>
         )}

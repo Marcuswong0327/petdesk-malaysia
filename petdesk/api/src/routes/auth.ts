@@ -1,6 +1,11 @@
 import { Router } from 'express'
 import { z } from 'zod'
-import { extractVerifiedIdentity, upsertUserFromIdentity, USER_SELECT } from '../middleware/auth.js'
+import {
+  extractVerifiedIdentity,
+  toAuthedUser,
+  upsertUserFromIdentity,
+  USER_SELECT,
+} from '../middleware/auth.js'
 import { prisma } from '../lib/prisma.js'
 import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRules.js'
 import { SUPPORTED_LOCALES, SUPPORTED_THEMES } from '../lib/userPreferences.js'
@@ -60,7 +65,7 @@ authRouter.post('/sync', async (req, res, next) => {
       getUserSocialCounts(user.id),
     ])
 
-    const finalUser = freshUser ? { ...freshUser, isAdmin: user.isAdmin } : user
+    const finalUser = freshUser ? toAuthedUser(freshUser, user.isAdmin) : user
     res.json({
       user: { ...finalUser, ...socialCounts, savedCount },
       isNewUser,

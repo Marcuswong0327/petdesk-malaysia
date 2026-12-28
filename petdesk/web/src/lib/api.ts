@@ -13,6 +13,8 @@ export interface UserProfile {
   followersCount: number
   followingCount: number
   plan?: string
+  planInterval?: string | null
+  planExpiresAt?: string | null
   locale?: LanguageCode
   theme?: ThemePreference
   referralCode?: string | null
@@ -313,6 +315,8 @@ export type NotificationType =
   | 'REMINDER_DUE'
   | 'PET_FAMILY_JOINED'
   | 'DIRECT_MESSAGE'
+  | 'PLUS_ACTIVATED'
+  | 'PLUS_EXPIRING'
   | 'PROMO'
   | 'GIFT'
   | 'DEAL'
@@ -1837,6 +1841,100 @@ export const api = {
         body: JSON.stringify({ status }),
       },
     ),
+
+  // PetDesk Plus Billing (HitPay Malaysia)
+  getBillingSummary: () => requestJson<BillingSummaryResponse>('/api/billing/me'),
+  createPlusCheckout: (interval: BillingInterval) =>
+    requestJson<BillingCheckoutResponse>('/api/billing/checkout', {
+      method: 'POST',
+      body: JSON.stringify({ interval }),
+    }),
+  verifyBillingOrder: (orderId: string) =>
+    requestJson<BillingVerifyResponse>(
+      `/api/billing/orders/${encodeURIComponent(orderId)}/verify`,
+      { method: 'POST' },
+    ),
+  devCompleteBillingOrder: (orderId: string, paymentMethod?: string) =>
+    requestJson<BillingVerifyResponse>(
+      `/api/billing/orders/${encodeURIComponent(orderId)}/dev-complete`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ paymentMethod }),
+      },
+    ),
+}
+
+export type BillingInterval = 'MONTHLY' | 'YEARLY'
+export type HitPayPaymentMethod =
+  | 'duitnow'
+  | 'touch_n_go'
+  | 'grabpay_direct'
+  | 'shopeepay'
+  | 'fpx'
+  | 'card'
+
+export interface BillingPlanInfo {
+  interval: BillingInterval
+  amountCents: number
+  amountDecimal: string
+  currency: 'MYR'
+  durationDays: number
+  effectiveMonthlyCents: number
+  savingsPercent: number
+  paymentMethods: HitPayPaymentMethod[]
+}
+
+export interface BillingSubscriptionStatus {
+  plan: 'FREE' | 'PLUS'
+  isPlus: boolean
+  interval: BillingInterval | null
+  expiresAt: string | null
+  daysRemaining: number | null
+}
+
+export interface BillingOrderItem {
+  id: string
+  planCode: string
+  interval: BillingInterval
+  amountCents: number
+  currency: string
+  status: string
+  provider: string
+  allowedMethods: string[]
+  paymentMethod: string | null
+  periodStartAt: string | null
+  periodEndAt: string | null
+  paidAt: string | null
+  createdAt: string
+}
+
+export interface BillingSummaryResponse {
+  subscription: BillingSubscriptionStatus
+  catalog: {
+    currency: 'MYR'
+    provider: 'HITPAY'
+    hitpayConfigured: boolean
+    hitpaySandbox: boolean
+    devSimulationAvailable: boolean
+    plans: {
+      MONTHLY: BillingPlanInfo
+      YEARLY: BillingPlanInfo
+    }
+  }
+  orders: BillingOrderItem[]
+}
+
+export interface BillingCheckoutResponse {
+  order: BillingOrderItem
+  checkoutUrl: string | null
+  devMode: boolean
+  paymentMethods: HitPayPaymentMethod[]
+}
+
+export interface BillingVerifyResponse {
+  paid: boolean
+  order: BillingOrderItem
+  subscription: BillingSubscriptionStatus
 }
 
 export interface UploadedPhotoResult {

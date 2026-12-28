@@ -27,6 +27,16 @@ const envSchema = z.object({
     .optional()
     .transform((v) => v !== 'false'),
   REMINDER_POLL_INTERVAL_MS: z.coerce.number().int().min(10_000).default(15_000),
+  API_PUBLIC_BASE_URL: z.string().optional(),
+  HITPAY_API_KEY: z.string().optional(),
+  HITPAY_WEBHOOK_SALT: z.string().optional(),
+  HITPAY_SALT: z.string().optional(),
+  HITPAY_SANDBOX: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+  HITPAY_MONTHLY_METHODS: z.string().optional(),
+  HITPAY_YEARLY_METHODS: z.string().optional(),
 })
 
 export type AppEnv = z.infer<typeof envSchema>

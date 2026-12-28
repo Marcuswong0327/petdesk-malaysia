@@ -11,6 +11,7 @@ import {
   toLocalDateInputValue,
   toMonthKeyFromDateInput,
 } from '../../lib/galleryUtils'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 
 interface PendingGalleryPhoto {
   id: string
@@ -325,6 +326,7 @@ function GalleryUploadSheetInner({
                         plusLimit: quota.plusLimit,
                       })}
                     </p>
+                    <PlusUpgradeButton onNavigate={onClose} />
                   </div>
                 </div>
                 {remainingSlots > 0 && (

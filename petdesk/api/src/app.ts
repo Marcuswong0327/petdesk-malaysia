@@ -24,6 +24,11 @@ import { rewardsRouter } from './routes/rewards.js'
 import { adminRewardsRouter } from './routes/adminRewards.js'
 import { feedbackRouter } from './routes/feedback.js'
 import { adminFeedbackRouter } from './routes/adminFeedback.js'
+import { billingRouter } from './routes/billing.js'
+
+interface RawBodyRequest extends Request {
+  rawBody?: Buffer
+}
 
 export function createApp() {
   const app = express()
@@ -57,7 +62,23 @@ export function createApp() {
       credentials: true,
     }),
   )
-  app.use(express.json({ limit: '2mb' }))
+  app.use(
+    express.json({
+      limit: '2mb',
+      verify: (req, _res, buf) => {
+        ;(req as RawBodyRequest).rawBody = buf
+      },
+    }),
+  )
+  app.use(
+    '/api/billing/hitpay/webhook',
+    express.urlencoded({
+      extended: false,
+      verify: (req, _res, buf) => {
+        ;(req as RawBodyRequest).rawBody = buf
+      },
+    }),
+  )
   app.use('/uploads', express.static(LOCAL_UPLOADS_DIR))
 
   app.use('/api/health', healthRouter)
@@ -76,6 +97,7 @@ export function createApp() {
   app.use('/api/notifications', notificationsRouter)
   app.use('/api/referrals', referralsRouter)
   app.use('/api/rewards', rewardsRouter)
+  app.use('/api/billing', billingRouter)
   app.use('/api/feedback', feedbackRouter)
   app.use('/api/admin', adminBroadcastsRouter)
   app.use('/api/admin', adminReferralsRouter)
