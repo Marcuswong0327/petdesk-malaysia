@@ -196,17 +196,17 @@ export default defineConfig(({ command, mode }) => {
 
   const firebaseAuthProxy: Record<string, ProxyOptions> = firebaseProxyTarget
     ? {
-        '/__/auth': {
-          target: firebaseProxyTarget,
-          changeOrigin: true,
-          secure: true,
-        },
-        '/__/firebase': {
-          target: firebaseProxyTarget,
-          changeOrigin: true,
-          secure: true,
-        },
-      }
+      '/__/auth': {
+        target: firebaseProxyTarget,
+        changeOrigin: true,
+        secure: true,
+      },
+      '/__/firebase': {
+        target: firebaseProxyTarget,
+        changeOrigin: true,
+        secure: true,
+      },
+    }
     : {}
 
   return {
