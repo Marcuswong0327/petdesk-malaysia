@@ -77,6 +77,7 @@ model User {
   pointLedger           PointLedger[]
   rewardRedemptions     RewardRedemption[]
   appFeedbacks          AppFeedback[]
+  plusPaymentRequests   PlusPaymentRequest[]
 
   @@index([notifyPromotions, lastActiveAt])
   @@index([referredById, createdAt(sort: Desc)])
@@ -642,4 +643,27 @@ model AppFeedback {
   @@index([category, status, createdAt(sort: Desc), id(sort: Desc)])
   @@index([userId, createdAt(sort: Desc)])
   @@map("app_feedback")
+}
+
+model PlusPaymentRequest {
+  id               String    @id @default(cuid())
+  userId           String    @map("user_id")
+  interval         String
+  amountCents      Int       @map("amount_cents")
+  currency         String    @default("MYR")
+  receiptObjectKey String    @map("receipt_object_key")
+  receiptUrl       String    @map("receipt_url")
+  note             String?
+  status           String    @default("PENDING")
+  adminNote        String?   @map("admin_note")
+  reviewedById     String?   @map("reviewed_by_id")
+  reviewedAt       DateTime? @map("reviewed_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([status, createdAt(sort: Desc), id(sort: Desc)])
+  @@index([userId, createdAt(sort: Desc)])
+  @@map("plus_payment_requests")
 }

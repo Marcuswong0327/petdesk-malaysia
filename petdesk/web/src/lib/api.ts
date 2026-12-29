@@ -1199,7 +1199,7 @@ export const api = {
   presignUpload: (
     mimeType: string,
     sizeBytes: number,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' | 'avatars' = 'posts',
+    scope: PhotoUploadScope = 'posts',
   ) =>
     requestJson<PresignResponse>('/api/uploads/presign', {
       method: 'POST',
@@ -1207,7 +1207,7 @@ export const api = {
     }),
   presignUploadBatch: (
     files: Array<{ mimeType: string; sizeBytes: number }>,
-    scope: 'posts' | 'logs' | 'gallery' | 'feedback' | 'vault' | 'messages' | 'avatars' = 'posts',
+    scope: PhotoUploadScope = 'posts',
   ) =>
     requestJson<{ items: PresignResponse[] }>('/api/uploads/presign-batch', {
       method: 'POST',
@@ -1845,6 +1845,57 @@ export const api = {
   // PetDesk Plus Billing
   getBillingSummary: () => requestJson<BillingSummaryResponse>('/api/billing/me'),
 
+  submitPlusPaymentRequest: (body: {
+    interval: BillingInterval
+    receipt: { objectKey: string; url: string }
+    note?: string | null
+  }) =>
+    requestJson<{ request: UserPaymentRequestItem }>('/api/billing/payment-requests', {
+      method: 'POST',
+      body: JSON.stringify(body),
+    }),
+
+  getAdminPlusPendingCount: () =>
+    requestJson<{ pendingCount: number }>('/api/admin/plus/pending-count'),
+
+  getAdminPlusPaymentRequests: (params?: {
+    status?: 'ALL' | PaymentRequestStatus
+    limit?: number
+  }) => {
+    const qs = new URLSearchParams()
+    if (params?.status) qs.set('status', params.status)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return requestJson<AdminPaymentRequestsResponse>(
+      `/api/admin/plus/requests${query ? `?${query}` : ''}`,
+    )
+  },
+
+  approveAdminPlusPaymentRequest: (
+    requestId: string,
+    body?: { bonusDays?: number; adminNote?: string | null },
+  ) =>
+    requestJson<{
+      request: UserPaymentRequestItem
+      user: AdminPlusUserItem
+      daysGranted: number
+    }>(`/api/admin/plus/requests/${encodeURIComponent(requestId)}/approve`, {
+      method: 'POST',
+      body: JSON.stringify(body ?? {}),
+    }),
+
+  rejectAdminPlusPaymentRequest: (
+    requestId: string,
+    body?: { adminNote?: string | null },
+  ) =>
+    requestJson<{ request: UserPaymentRequestItem }>(
+      `/api/admin/plus/requests/${encodeURIComponent(requestId)}/reject`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body ?? {}),
+      },
+    ),
+
   getAdminPlusUsers: (params?: { q?: string; filter?: 'all' | 'plus'; limit?: number }) => {
     const qs = new URLSearchParams()
     if (params?.q) qs.set('q', params.q)
@@ -1873,6 +1924,38 @@ export const api = {
 }
 
 export type BillingInterval = 'MONTHLY' | 'YEARLY'
+export type PaymentRequestStatus = 'PENDING' | 'APPROVED' | 'REJECTED'
+
+export interface UserPaymentRequestItem {
+  id: string
+  interval: BillingInterval
+  amountCents: number
+  currency: string
+  receiptUrl: string
+  note: string | null
+  status: PaymentRequestStatus
+  adminNote: string | null
+  reviewedAt: string | null
+  createdAt: string
+}
+
+export interface AdminPaymentRequestItem extends UserPaymentRequestItem {
+  user: {
+    id: string
+    displayName: string
+    email: string | null
+    avatarUrl: string | null
+    referralCode: string | null
+    plan: 'FREE' | 'PLUS'
+    isPlus: boolean
+    planExpiresAt: string | null
+  }
+}
+
+export interface AdminPaymentRequestsResponse {
+  items: AdminPaymentRequestItem[]
+  pendingCount: number
+}
 
 export interface BillingPlanInfo {
   interval: BillingInterval
@@ -1894,6 +1977,7 @@ export interface BillingSubscriptionStatus {
 
 export interface BillingSummaryResponse {
   subscription: BillingSubscriptionStatus
+  paymentRequests: UserPaymentRequestItem[]
   catalog: {
     currency: 'MYR'
     checkoutEnabled: boolean
@@ -1940,6 +2024,7 @@ export type PhotoUploadScope =
   | 'vault'
   | 'messages'
   | 'avatars'
+  | 'billing'
 
 export async function uploadPhotoFiles(
   files: File[],

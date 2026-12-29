@@ -1,8 +1,10 @@
 import { useState } from 'react'
 import {
+  AlertCircle,
   BellRing,
   Check,
   CheckCircle2,
+  Clock,
   Images,
   MessageCircle,
   PawPrint,
@@ -43,6 +45,12 @@ export function PlusPage() {
 
   const subscription = billingQuery.data?.subscription
   const isPlus = Boolean(subscription?.isPlus)
+  const paymentRequests = billingQuery.data?.paymentRequests ?? []
+  const pendingRequest = paymentRequests.find((r) => r.status === 'PENDING') ?? null
+  const latestRejected =
+    !pendingRequest && !isPlus && paymentRequests[0]?.status === 'REJECTED'
+      ? paymentRequests[0]
+      : null
 
   const ctaLabel = isPlus
     ? selectedInterval === 'YEARLY'
@@ -139,6 +147,50 @@ export function PlusPage() {
                     : t('plus.intervalMonthly')}
                 </span>
               )}
+            </div>
+          )}
+
+          {pendingRequest && (
+            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/15">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <Clock className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
+                <div className="min-w-0">
+                  <p className="font-heading text-sm font-extrabold text-amber-950 dark:text-amber-200">
+                    {t('plus.pendingReviewTitle')}
+                  </p>
+                  <p className="text-xs text-amber-800 dark:text-amber-200/90">
+                    {pendingRequest.interval === 'YEARLY'
+                      ? `${t('plus.yearlyName')} (RM 79)`
+                      : `${t('plus.monthlyName')} (RM 9.90)`}
+                  </p>
+                </div>
+              </div>
+              <a
+                href={pendingRequest.receiptUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="shrink-0 overflow-hidden rounded-xl border border-amber-200 bg-[#ffffff] dark:border-amber-500/30"
+              >
+                <img
+                  src={pendingRequest.receiptUrl}
+                  alt={t('plus.receiptAlt')}
+                  className="h-11 w-11 object-cover"
+                />
+              </a>
+            </div>
+          )}
+
+          {latestRejected && (
+            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 dark:border-red-500/30 dark:bg-red-500/15">
+              <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-red-600 dark:text-red-300" />
+              <div className="min-w-0">
+                <p className="font-heading text-sm font-extrabold text-red-900 dark:text-red-200">
+                  {t('plus.rejectedReviewTitle')}
+                </p>
+                <p className="text-xs text-red-700 dark:text-red-200/90">
+                  {latestRejected.adminNote || t('plus.rejectedReviewBody')}
+                </p>
+              </div>
             </div>
           )}
         </section>

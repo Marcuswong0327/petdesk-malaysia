@@ -110,6 +110,17 @@ export function computeGrantedPlanExpiry(
   return new Date(baseMs + safeDays * 24 * 60 * 60 * 1000)
 }
 
+export const PAYMENT_REQUEST_STATUSES = ['PENDING', 'APPROVED', 'REJECTED'] as const
+export type PaymentRequestStatus = (typeof PAYMENT_REQUEST_STATUSES)[number]
+
+export const MAX_PENDING_PAYMENT_REQUESTS_PER_USER = 3
+
+export function validateBillingReceiptKey(userId: string, objectKey: string): boolean {
+  const trimmed = objectKey.trim()
+  if (!trimmed || trimmed.includes('..')) return false
+  return trimmed.startsWith(`billing/${userId}/`)
+}
+
 export function buildPlusActivatedNotification(
   locale: string | null | undefined,
   expiresAt: Date,
