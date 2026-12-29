@@ -290,6 +290,13 @@ export function ProfilePage() {
                     Rewards Admin
                   </Link>
                   <Link
+                    to="/admin/plus"
+                    className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-gradient-to-r from-[#F5842B] to-[#E56817] px-3.5 py-1.5 text-xs font-bold text-[#ffffff] shadow-xs hover:brightness-105"
+                  >
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Plus Admin
+                  </Link>
+                  <Link
                     to="/admin/feedback"
                     className="petdesk-pill motion-press inline-flex items-center gap-1.5 bg-teal-600 px-3.5 py-1.5 text-xs font-bold text-white shadow-xs hover:bg-teal-700"
                   >

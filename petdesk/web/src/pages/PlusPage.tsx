@@ -3,10 +3,10 @@ import {
   BellRing,
   Check,
   CheckCircle2,
-  Clock,
   Images,
   MessageCircle,
   PawPrint,
+  QrCode,
   ShieldCheck,
   Sparkles,
   Stethoscope,
@@ -17,6 +17,7 @@ import { useQuery } from '@tanstack/react-query'
 import { api, type BillingInterval } from '../lib/api'
 import { useLanguage } from '../contexts/LanguageContext'
 import { AppShell } from '../components/Layout/AppShell'
+import { DuitNowCheckoutSheet } from '../components/Billing/DuitNowCheckoutSheet'
 
 function formatDate(iso: string, language: string): string {
   const date = new Date(iso)
@@ -32,6 +33,7 @@ function formatDate(iso: string, language: string): string {
 export function PlusPage() {
   const { language, t } = useLanguage()
   const [selectedInterval, setSelectedInterval] = useState<BillingInterval>('YEARLY')
+  const [qrSheetOpen, setQrSheetOpen] = useState(false)
 
   const billingQuery = useQuery({
     queryKey: ['billing', 'me'],
@@ -40,6 +42,15 @@ export function PlusPage() {
   })
 
   const subscription = billingQuery.data?.subscription
+  const isPlus = Boolean(subscription?.isPlus)
+
+  const ctaLabel = isPlus
+    ? selectedInterval === 'YEARLY'
+      ? t('plus.ctaDuitNowExtendYearly')
+      : t('plus.ctaDuitNowExtendMonthly')
+    : selectedInterval === 'YEARLY'
+      ? t('plus.ctaDuitNowYearly')
+      : t('plus.ctaDuitNowMonthly')
 
   const featureRows = [
     {
@@ -205,15 +216,19 @@ export function PlusPage() {
             </button>
           </div>
 
-          {/* Checkout Coming Soon State */}
+          {/* DuitNow QR Checkout CTA */}
           <button
             type="button"
-            disabled
-            className="petdesk-pill mt-4 flex w-full items-center justify-center gap-2 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-5 py-3.5 text-sm font-extrabold text-[var(--color-text-muted)] cursor-not-allowed"
+            onClick={() => setQrSheetOpen(true)}
+            className="petdesk-pill motion-press mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#F5842B] to-[#E56817] px-5 py-3.5 text-sm font-extrabold text-[#ffffff] shadow-sm transition hover:brightness-105 cursor-pointer"
           >
-            <Clock className="h-4 w-4" />
-            <span>{t('plus.comingSoonCta')}</span>
+            <QrCode className="h-4.5 w-4.5 shrink-0" />
+            <span>{ctaLabel}</span>
           </button>
+
+          <p className="mt-2.5 text-center text-xs font-medium text-[var(--color-text-soft)]">
+            {t('plus.whatsappPaymentNote')}
+          </p>
 
           {/* Reassurance Row */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">
@@ -267,6 +282,14 @@ export function PlusPage() {
           </div>
         </section>
       </div>
+
+      <DuitNowCheckoutSheet
+        open={qrSheetOpen}
+        interval={selectedInterval}
+        isRenewal={isPlus}
+        whatsappPhone={billingQuery.data?.catalog.whatsappPhone}
+        onClose={() => setQrSheetOpen(false)}
+      />
     </AppShell>
   )
 }

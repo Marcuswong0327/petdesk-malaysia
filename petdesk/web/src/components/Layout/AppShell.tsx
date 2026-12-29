@@ -13,6 +13,7 @@ import {
   MessageSquarePlus,
   PawPrint,
   Plus,
+  Sparkles,
   UserRound,
   X,
 } from 'lucide-react'
@@ -337,6 +338,20 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                 >
                   <Gift className="h-5 w-5 shrink-0" />
                   Rewards Admin
+                </NavLink>
+                <NavLink
+                  to="/admin/plus"
+                  onClick={(e) => handleNavClick(e, '/admin/plus')}
+                  className={({ isActive }) =>
+                    `${NAV_LINK_BASE} ${
+                      isActive
+                        ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
+                        : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
+                    }`
+                  }
+                >
+                  <Sparkles className="h-5 w-5 shrink-0" />
+                  Plus Admin
                 </NavLink>
                 <NavLink
                   to="/admin/feedback"

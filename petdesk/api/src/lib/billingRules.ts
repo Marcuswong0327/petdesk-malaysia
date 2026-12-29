@@ -94,3 +94,45 @@ export function buildPlusExpiringNotification(
     targetUrl: '/plus',
   }
 }
+
+export function computeGrantedPlanExpiry(
+  currentPlan: string | null | undefined,
+  currentExpiresAt: Date | null | undefined,
+  durationDays: number,
+  now: Date = new Date(),
+): Date {
+  const safeDays = Math.max(1, Math.floor(durationDays))
+  const isCurrentlyActive = resolveActivePlan(currentPlan, currentExpiresAt, now) === 'PLUS'
+  const baseMs =
+    isCurrentlyActive && currentExpiresAt && currentExpiresAt.getTime() > now.getTime()
+      ? currentExpiresAt.getTime()
+      : now.getTime()
+  return new Date(baseMs + safeDays * 24 * 60 * 60 * 1000)
+}
+
+export function buildPlusActivatedNotification(
+  locale: string | null | undefined,
+  expiresAt: Date,
+): { title: string; body: string; targetUrl: string } {
+  const loc = (locale ?? 'en').trim().toLowerCase()
+  const dateStr = expiresAt.toISOString().slice(0, 10)
+  if (loc === 'zh') {
+    return {
+      title: 'PetDesk Plus 已生效',
+      body: `你的 PetDesk Plus 会员已激活，有效期至 ${dateStr}。`,
+      targetUrl: '/plus',
+    }
+  }
+  if (loc === 'ms') {
+    return {
+      title: 'PetDesk Plus kini aktif',
+      body: `Pas PetDesk Plus anda aktif sehingga ${dateStr}.`,
+      targetUrl: '/plus',
+    }
+  }
+  return {
+    title: 'PetDesk Plus is active',
+    body: `Your PetDesk Plus pass is active until ${dateStr}.`,
+    targetUrl: '/plus',
+  }
+}
