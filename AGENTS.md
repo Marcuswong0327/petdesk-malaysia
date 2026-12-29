@@ -192,4 +192,18 @@ Every UI screen, card, modal, sheet, banner, badge, and interactive control MUST
 4. **Protect Intentional Pure-White Elements on Brand Gradients & Product Photos:** Remember that `html.dark .bg-white` remaps `.bg-white` to dark espresso (`--color-surface`). Whenever an element MUST stay pure white in Dark mode (e.g., progress bar fill or CTA pill on a vibrant orange gradient, or a studio white frame behind white-background product photos), use explicit `bg-[#ffffff]` instead of `bg-white`.
 5. **Audit Dark-Mode Contrast Before Finishing:** Before completing any frontend change, audit every new or modified component for unreadable light-on-light or dark-on-dark combinations (especially banners, completed/selected rows, status pills, modals, and admin badges) across Light and Dark modes.
 
+---
+
+## 7. Human-First UI Copy & Anti-AI-Slop Rules
+
+**Applies to:** `petdesk/web/src/**/*.tsx`, `petdesk/web/src/i18n/**/*.ts`
+
+Keep the interface calm, scannable, and written like a real product — never bloated with explanatory captions or telltale AI-generated formatting.
+
+1. **No Middle Dots (`·`, `•`) or AI Punctuation Separators:** Never stitch labels, stats, or metadata together with middle dots (`·`, `•`), pipes (`|`), or em-dashes (`—`) (e.g., avoid `3 pets · Gallery`, `HitPay Malaysia · MYR`, `Refresh failed — try again`). Use spacing, separate lines, typographic contrast, or plain punctuation (periods/commas) instead.
+2. **No Redundant Captions, Subtitles, or Helper Text:** Do not put a caption, tagline, eyebrow, or helper sentence under every heading, card, button, or setting. If a label is self-explanatory (`Appearance`, `Language`, `Continue with Google`), stop there — skip fluff like `"Cozy dark theme active"`, `"English is active across PetDesk"`, or `"One-click Google sign-in powered by Firebase Auth."`. Only add helper text when a user truly needs a constraint, format, or consequence explained (e.g., max upload size or an irreversible action).
+3. **Short, Plain, Natural Wording (EN / 中文 / BM):** Prefer 1–3 word labels and concise, everyday phrasing across `en.ts`, `zh.ts`, and `ms.ts`. Ban marketing fluff and AI clichés (`Unlock`, `Elevate`, `Seamlessly`, `Effortlessly`, `Delightful`, `Care Hub`, `in one click`, `furry companions`, `Ready to join?`, `Tap below to...`). Keep empty states and errors brief and direct (e.g., `"No saved posts"` / `"Refresh failed. Try again."`).
+4. **No Decorative Label Clutter:** Do not stack uppercase tracked eyebrow labels (`uppercase tracking-widest`), filler pills/badges, or decorative emojis on every card or section header. Let layout, spacing, and typography carry hierarchy instead of extra words.
+5. **Apply to New & Touched UI:** Enforce these rules for all new components and i18n keys. When editing an existing component, clean up overworded captions and middle-dot separators in the section you touch.
+
 

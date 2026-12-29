@@ -260,15 +260,12 @@ function FeedbackSheetContent({ onClose }: { onClose: () => void }) {
             <span className="flex h-9 w-9 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
               <MessageSquarePlus className="h-4.5 w-4.5" />
             </span>
-            <div>
-              <h2
-                id="feedback-sheet-title"
-                className="font-heading text-base font-extrabold leading-tight text-[var(--color-text)]"
-              >
-                {t('feedback.title')}
-              </h2>
-              <p className="text-xs text-[var(--color-text-muted)]">{t('feedback.subtitle')}</p>
-            </div>
+            <h2
+              id="feedback-sheet-title"
+              className="font-heading text-base font-extrabold leading-tight text-[var(--color-text)]"
+            >
+              {t('feedback.title')}
+            </h2>
           </div>
           <button
             type="button"

@@ -107,14 +107,9 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
             <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-sm">
               <PawPrint className="h-5 w-5" />
             </span>
-            <div>
-              <p className="font-heading text-lg font-extrabold leading-tight text-[var(--color-text)]">
-                Pet<span className="text-[var(--color-primary)]">Desk</span>
-              </p>
-              <p className="text-[11px] font-semibold text-[var(--color-text-muted)]">
-                {t('nav.tagline')}
-              </p>
-            </div>
+            <p className="font-heading text-lg font-extrabold leading-tight text-[var(--color-text)]">
+              Pet<span className="text-[var(--color-primary)]">Desk</span>
+            </p>
           </div>
 
           <nav className="space-y-1.5">

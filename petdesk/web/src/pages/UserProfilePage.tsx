@@ -265,7 +265,7 @@ export function UserProfilePage() {
               </button>
             </div>
           ) : (
-            <h3 className="my-4 font-heading text-sm font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+            <h3 className="my-4 font-heading text-sm font-bold text-[var(--color-text-soft)]">
               {t('userProfile.postsHeading', { name: profile.displayName })}
             </h3>
           )}

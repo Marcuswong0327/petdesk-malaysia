@@ -360,7 +360,7 @@ export function AdminBroadcastPage() {
       if ((t && !b) || (!t && b)) {
         setActiveLocale(loc)
         setErrorBanner(
-          `Please complete both title and body for ${loc === 'zh' ? '中文' : 'Bahasa Melayu'} — or leave both blank to fall back to English.`,
+          `Complete both title and body for ${loc === 'zh' ? '中文' : 'Bahasa Melayu'}, or leave both blank to use English.`,
         )
         return
       }
@@ -470,7 +470,7 @@ export function AdminBroadcastPage() {
             </span>
             <div>
               <h2 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-                1-Click Growth Templates (EN · 中文 · BM)
+                Templates (EN, 中文, BM)
               </h2>
               <p className="text-[11px] text-[var(--color-text-muted)]">
                 Tap a card to pre-fill all 3 languages + the right 88% sheet deep link
@@ -590,8 +590,8 @@ export function AdminBroadcastPage() {
             />
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-[11px] font-extrabold uppercase tracking-wide text-[#F26B21]">
-                  PetDesk · {category}
+                <p className="text-xs font-extrabold text-[#F26B21]">
+                  PetDesk ({category})
                 </p>
                 <span className="text-[10px] font-medium text-[#7A6A63]">now</span>
               </div>
@@ -690,7 +690,7 @@ export function AdminBroadcastPage() {
                   Push Title ({activeLocaleLabel})
                   {activeLocale !== 'en' && (
                     <span className="ml-1 font-normal text-[var(--color-text-muted)]">
-                      — optional, falls back to English if blank
+                      (optional, falls back to English)
                     </span>
                   )}
                 </label>
@@ -935,14 +935,14 @@ export function AdminBroadcastPage() {
             ) : (
               <div className="flex flex-wrap items-center gap-2 text-right">
                 <span>
-                  <strong>{previewQuery.data?.userCount ?? 0}</strong> pet parent(s) ·{' '}
-                  <strong>{previewQuery.data?.pushDeviceCount ?? 0}</strong> registered phone(s)
+                  <strong>{previewQuery.data?.userCount ?? 0}</strong> users,{' '}
+                  <strong>{previewQuery.data?.pushDeviceCount ?? 0}</strong> phones
                 </span>
                 {previewQuery.data?.localeBreakdown && (
-                  <span className="rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-text-soft)]">
-                    EN: {previewQuery.data.localeBreakdown.en} · 中文:{' '}
-                    {previewQuery.data.localeBreakdown.zh} · BM:{' '}
-                    {previewQuery.data.localeBreakdown.ms}
+                  <span className="flex items-center gap-2 rounded-full bg-[var(--color-surface)] px-2.5 py-0.5 text-[11px] font-bold text-[var(--color-text-soft)]">
+                    <span>EN {previewQuery.data.localeBreakdown.en}</span>
+                    <span>中文 {previewQuery.data.localeBreakdown.zh}</span>
+                    <span>BM {previewQuery.data.localeBreakdown.ms}</span>
                   </span>
                 )}
               </div>
@@ -1094,11 +1094,13 @@ export function AdminBroadcastPage() {
                   </div>
                   <p className="mt-1.5 text-sm font-bold text-[var(--color-text)]">{item.title}</p>
                   <p className="mt-0.5 text-xs text-[var(--color-text-soft)]">{item.body}</p>
-                  <p className="mt-2 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                    In-App: {item.recipientCount} · Phone Push: {item.pushSentCount}/
-                    {item.pushAttemptedCount} delivered
-                    {item.pushFailedCount > 0 ? ` (${item.pushFailedCount} failed)` : ''}
-                  </p>
+                  <div className="mt-2 flex flex-wrap gap-x-3 text-[11px] font-semibold text-[var(--color-text-muted)]">
+                    <span>In-App: {item.recipientCount}</span>
+                    <span>
+                      Push: {item.pushSentCount}/{item.pushAttemptedCount}
+                      {item.pushFailedCount > 0 ? ` (${item.pushFailedCount} failed)` : ''}
+                    </span>
+                  </div>
                 </div>
               )
             })}

@@ -193,14 +193,9 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
             <Gift className="h-4.5 w-4.5" />
           </span>
-          <div>
-            <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-              {t('referral.title')}
-            </h2>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {t('referral.subtitle')}
-            </p>
-          </div>
+          <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+            {t('referral.title')}
+          </h2>
         </div>
         {!hideRewardsLink && (
           <Link
@@ -253,7 +248,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                 {myLink && (
                   <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-divider)] bg-[var(--color-surface)] px-3.5 py-2.5">
                     <div className="min-w-0">
-                      <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                      <p className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
                         <Link2 className="h-3 w-3 text-[var(--color-secondary-hover)]" />
                         {t('referral.yourLink')}
                       </p>
@@ -291,7 +286,7 @@ export function ReferralSettingsCard({ hideRewardsLink = false }: { hideRewardsL
                 {/* Referral Code (Backup) */}
                 <div className="flex items-center justify-between gap-2 rounded-xl border border-[var(--color-divider)] bg-[var(--color-surface)] px-3.5 py-2">
                   <div className="min-w-0">
-                    <p className="flex items-center gap-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                    <p className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
                       <Ticket className="h-3 w-3 text-[var(--color-primary)]" />
                       {t('referral.yourCode')}
                     </p>

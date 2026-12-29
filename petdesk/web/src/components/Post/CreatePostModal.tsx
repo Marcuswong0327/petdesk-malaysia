@@ -270,7 +270,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
               {isFirstPost && (
-                <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[10px] font-extrabold tracking-wide text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-300">
+                <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-300">
                   <Sparkles className="h-2.5 w-2.5" />
                   {t('post.firstPostBadge')}
                 </span>
@@ -555,7 +555,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
                   {/* Live Assembled Caption Preview */}
                   {assembledCaption && (
                     <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-cream-soft)] p-3">
-                      <p className="mb-1 text-[10px] font-extrabold uppercase tracking-wider text-[var(--color-text-muted)]">
+                      <p className="mb-1 text-[11px] font-bold text-[var(--color-text-muted)]">
                         {t('post.firstPostPreviewLabel')}
                       </p>
                       <p className="whitespace-pre-line text-xs leading-relaxed text-[var(--color-text)]">

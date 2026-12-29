@@ -276,14 +276,9 @@ export function MessagesPage() {
       {/* Calm Header + Tabs */}
       <section className="petdesk-card overflow-hidden p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
-              {t('nav.messages')}
-            </h1>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {t('messages.subtitle')}
-            </p>
-          </div>
+          <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
+            {t('nav.messages')}
+          </h1>
 
           <button
             type="button"

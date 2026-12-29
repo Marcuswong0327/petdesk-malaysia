@@ -215,7 +215,7 @@ function GalleryUploadSheetInner({
             <div className="flex items-center justify-between gap-2">
               <label
                 htmlFor="gallery-taken-date"
-                className="flex items-center gap-1.5 font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]"
+                className="flex items-center gap-1.5 font-heading text-xs font-bold text-[var(--color-text-soft)]"
               >
                 <Calendar className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                 {t('gallery.photoDateLabel')}
@@ -254,7 +254,7 @@ function GalleryUploadSheetInner({
           {/* Photos Picker (3 Free Slots + Locked PetDesk Plus Slot) */}
           <div className="petdesk-card p-4">
             <div className="flex items-center justify-between">
-              <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+              <p className="font-heading text-xs font-bold text-[var(--color-text-soft)]">
                 {t('gallery.photosSelected', { count: pendingPhotos.length })}
               </p>
               <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
@@ -347,7 +347,7 @@ function GalleryUploadSheetInner({
           <div className="petdesk-card p-4">
             <label
               htmlFor="gallery-caption"
-              className="block font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]"
+              className="block font-heading text-xs font-bold text-[var(--color-text-soft)]"
             >
               {t('gallery.captionLabel')}
             </label>

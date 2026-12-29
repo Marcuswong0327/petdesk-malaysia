@@ -113,9 +113,6 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[var(--color-text)]/20 sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-soft)]">
-                Referred Users Checklist
-              </p>
               <h2 className="truncate font-heading text-lg font-extrabold text-[var(--color-text)]">
                 {referrer.displayName}{' '}
                 {referrer.referralCode && (
@@ -125,7 +122,7 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
                 )}
               </h2>
               <p className="mt-0.5 text-xs font-semibold text-[var(--color-text-soft)]">
-                {referrer.signupsCount} signups · {referrer.qualifiedCount} qualified for commission
+                {referrer.signupsCount} signups, {referrer.qualifiedCount} qualified
               </p>
             </div>
             <button
@@ -170,11 +167,11 @@ function ReferrerDrilldownSheet({ referrer, onClose }: DrilldownSheetProps) {
                       <p className="truncate text-sm font-bold text-[var(--color-text)]">
                         {u.displayName}
                       </p>
-                      <p className="truncate text-xs text-[var(--color-text-muted)]">
-                        {u.email ?? 'No email'} · Joined{' '}
-                        {new Date(u.createdAt).toLocaleDateString()}
-                        {u.lastClientEnv ? ` · ${u.lastClientEnv}` : ''}
-                      </p>
+                      <div className="mt-0.5 flex flex-wrap gap-x-2.5 text-xs text-[var(--color-text-muted)]">
+                        <span>{u.email ?? 'No email'}</span>
+                        <span>Joined {new Date(u.createdAt).toLocaleDateString()}</span>
+                        {u.lastClientEnv && <span>{u.lastClientEnv}</span>}
+                      </div>
                     </div>
                     <span
                       className={`rounded-full px-2.5 py-0.5 text-[11px] font-extrabold ${

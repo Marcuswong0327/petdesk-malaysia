@@ -107,9 +107,13 @@ export function VetSummaryReport({ summary, shareLabel }: VetSummaryReportProps)
               {summary.pet.name}
             </h1>
             <p className="mt-0.5 text-sm font-semibold text-[var(--color-text-soft)]">
-              {getLocalizedSpeciesLabel(language, summary.pet.species)}
-              {summary.pet.breed ? ` · ${summary.pet.breed}` : ''}
-              {ageLabel ? ` · ${ageLabel}` : ''}
+              {[
+                getLocalizedSpeciesLabel(language, summary.pet.species),
+                summary.pet.breed,
+                ageLabel,
+              ]
+                .filter(Boolean)
+                .join(', ')}
             </p>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-[var(--color-text-muted)]">
               <span>{t('vet.ownerLabel', { name: summary.pet.ownerName })}</span>
@@ -189,7 +193,7 @@ export function VetSummaryReport({ summary, shareLabel }: VetSummaryReportProps)
       {/* Activity Breakdown Pills */}
       {summary.categoryBreakdown.length > 0 && (
         <section className="vet-print-avoid-break">
-          <h2 className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+          <h2 className="text-xs font-bold text-[var(--color-text-soft)]">
             {t('vet.activityOverview')}
           </h2>
           <div className="mt-2 flex flex-wrap gap-1.5">
@@ -264,7 +268,7 @@ export function VetSummaryReport({ summary, shareLabel }: VetSummaryReportProps)
         {/* Recently Completed Reminders */}
         {summary.completedReminders.length > 0 && (
           <div className="pt-2">
-            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+            <h3 className="mb-2 flex items-center gap-1.5 text-xs font-bold text-[var(--color-text-soft)]">
               <CheckCircle2 className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
               <span>{t('vet.completedHeading', { count: summary.completedReminders.length })}</span>
             </h3>
@@ -280,7 +284,7 @@ export function VetSummaryReport({ summary, shareLabel }: VetSummaryReportProps)
                     </span>
                     <span className="font-bold text-[var(--color-text)]">{rem.title}</span>
                     {rem.note && (
-                      <span className="text-[var(--color-text-muted)]">— {rem.note}</span>
+                      <span className="text-[var(--color-text-muted)]">{rem.note}</span>
                     )}
                   </div>
                   <span className="text-[11px] text-[var(--color-text-muted)]">
@@ -338,7 +342,7 @@ export function VetSummaryReport({ summary, shareLabel }: VetSummaryReportProps)
                         {label}
                       </span>
                       {log.isSymptom && (
-                        <span className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-amber-800 dark:border-amber-400/40 dark:text-amber-300">
+                        <span className="rounded-full border border-amber-300 px-2 py-0.5 text-[10px] font-bold text-amber-800 dark:border-amber-400/40 dark:text-amber-300">
                           {t('vet.symptomTag')}
                         </span>
                       )}

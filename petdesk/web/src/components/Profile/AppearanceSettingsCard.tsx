@@ -31,9 +31,7 @@ export function AppearanceSettingsCard() {
               ? t('settings.appearance.dark')
               : t('settings.appearance.light'),
         })
-      : preference === 'dark'
-        ? t('settings.appearance.statusDark')
-        : t('settings.appearance.statusLight')
+      : null
 
   return (
     <section className="petdesk-card mt-4 p-5">
@@ -45,7 +43,9 @@ export function AppearanceSettingsCard() {
           <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
             {t('settings.appearance.title')}
           </h2>
-          <p className="text-xs text-[var(--color-text-muted)]">{statusText}</p>
+          {statusText && (
+            <p className="text-xs text-[var(--color-text-muted)]">{statusText}</p>
+          )}
         </div>
       </div>
 

@@ -111,7 +111,7 @@ export function JoinPetPage() {
 
               <p className="mt-1 text-xs font-semibold text-[var(--color-text-muted)]">
                 {getLocalizedSpeciesLabel(language, invite.pet.species)}
-                {invite.pet.breed ? ` · ${invite.pet.breed}` : ''}
+                {invite.pet.breed ? `, ${invite.pet.breed}` : ''}
               </p>
 
               {/* Invited by owner chip */}

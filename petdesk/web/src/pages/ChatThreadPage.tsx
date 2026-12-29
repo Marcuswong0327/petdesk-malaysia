@@ -612,7 +612,7 @@ export function ChatThreadPage() {
                               ring={hasCustomPetAvatar(petMeta.avatarUrl)}
                             />
                             <div className="min-w-0">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[var(--color-primary)]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)]">
                                 <PawPrint className="h-3 w-3" />
                                 {t('messages.petCardLabel')}
                               </span>
@@ -621,7 +621,7 @@ export function ChatThreadPage() {
                               </p>
                               <p className="truncate text-[11px] text-[var(--color-text-muted)]">
                                 {getLocalizedSpeciesLabel(language, petMeta.species)}
-                                {petMeta.breed ? ` · ${petMeta.breed}` : ''}
+                                {petMeta.breed ? `, ${petMeta.breed}` : ''}
                               </p>
                               {petMeta.birthdate && (
                                 <p className="text-[10px] text-[var(--color-text-muted)]">
@@ -840,7 +840,7 @@ export function ChatThreadPage() {
 
                     {petPickerOpen && (
                       <div className="motion-dropdown-enter absolute bottom-11 left-0 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
-                        <p className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+                        <p className="px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
                           {t('messages.sendPetCardHeading')}
                         </p>
                         <div className="mt-1 space-y-1">

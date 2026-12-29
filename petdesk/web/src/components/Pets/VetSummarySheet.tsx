@@ -244,7 +244,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
           {/* Range Selection */}
           <div>
             <div className="flex items-center justify-between gap-2">
-              <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+              <p className="text-xs font-bold text-[var(--color-text-soft)]">
                 {t('vet.timeRangeHeading')}
               </p>
               <span className="rounded-full bg-[var(--color-cream-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
@@ -329,7 +329,7 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
           {/* Option 2: Shareable Public Link */}
           <div className="border-t border-[var(--color-divider)] pt-4">
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+              <h3 className="text-xs font-bold text-[var(--color-text-soft)]">
                 {t('vet.publicLinkHeading')}
               </h3>
               <span className="rounded-full bg-[var(--color-cream-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
@@ -412,19 +412,17 @@ function VetSummarySheetInner({ pet, onClose }: InnerProps) {
                                   ? t('vet.range1Year')
                                   : t('vet.rangeDays', { days: link.rangeDays }))}
                             </p>
-                            <div className="mt-0.5 flex flex-wrap items-center gap-2 text-[10px] text-[var(--color-text-muted)]">
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[10px] text-[var(--color-text-muted)]">
                               <span>
                                 {link.rangeDays === 365
                                   ? t('vet.range1Year')
                                   : t('vet.rangeDays', { days: link.rangeDays })}
                               </span>
-                              <span>·</span>
                               <span>
                                 {t('vet.linkExpiresOn', {
                                   date: formatExpiry(link.expiresAt, language),
                                 })}
                               </span>
-                              <span>·</span>
                               <span className="inline-flex items-center gap-0.5">
                                 <Eye className="h-2.5 w-2.5" />
                                 {t('vet.viewedCount', { count: link.viewCount })}

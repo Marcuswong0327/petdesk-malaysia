@@ -98,15 +98,15 @@ function RedemptionCard({
             </span>
             <p className="text-sm font-extrabold text-[var(--color-text)]">{row.item.title}</p>
             <span className="text-xs font-bold text-[var(--color-text-muted)]">
-              ({row.pointsSpent} pts · RM {row.rmValue.toFixed(2)})
+              ({row.pointsSpent} pts, RM {row.rmValue.toFixed(2)})
             </span>
           </div>
-          <p className="mt-1 text-xs text-[var(--color-text-soft)]">
+          <div className="mt-1 flex flex-wrap gap-x-2.5 gap-y-0.5 text-xs text-[var(--color-text-soft)]">
             <strong className="text-[var(--color-text)]">{row.user.displayName}</strong>
-            {row.user.email ? ` · ${row.user.email}` : ''}
-            {row.user.referralCode ? ` · Code: ${row.user.referralCode}` : ''} ·{' '}
-            {new Date(row.createdAt).toLocaleString()}
-          </p>
+            {row.user.email && <span>{row.user.email}</span>}
+            {row.user.referralCode && <span>Code: {row.user.referralCode}</span>}
+            <span>{new Date(row.createdAt).toLocaleString()}</span>
+          </div>
         </div>
 
         <div className="flex items-center gap-2">

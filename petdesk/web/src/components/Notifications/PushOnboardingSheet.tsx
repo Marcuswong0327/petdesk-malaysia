@@ -129,14 +129,9 @@ export function PushOnboardingSheet() {
                 alt="PetDesk icon"
                 className="h-12 w-12 rounded-2xl shadow-sm ring-2 ring-[var(--color-cream)]"
               />
-              <div>
-                <h2 className="font-heading text-lg font-extrabold leading-tight text-[var(--color-text)]">
-                  {t('pushSetup.title')}
-                </h2>
-                <p className="text-xs font-medium text-[var(--color-text-muted)]">
-                  {t('pushSetup.subtitle')}
-                </p>
-              </div>
+              <h2 className="font-heading text-lg font-extrabold leading-tight text-[var(--color-text)]">
+                {t('pushSetup.title')}
+              </h2>
             </div>
             <button
               type="button"
@@ -175,7 +170,7 @@ export function PushOnboardingSheet() {
             <div className="mt-4 rounded-2xl border border-[var(--color-border)] bg-[var(--color-bg)] p-4">
               <div className="flex items-center gap-2">
                 <Smartphone className="h-4 w-4 text-[var(--color-primary)]" />
-                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text)]">
+                <p className="text-xs font-extrabold text-[var(--color-text)]">
                   {t('pushSetup.step1Title')}
                 </p>
               </div>
@@ -288,7 +283,7 @@ export function PushOnboardingSheet() {
           >
             {isIosBrowser ? (
               <>
-                <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text)]">
+                <p className="text-xs font-extrabold text-[var(--color-text)]">
                   {t('pushSetup.step2Title')}
                 </p>
                 <p className="mt-2 text-xs leading-relaxed text-[var(--color-text-soft)]">

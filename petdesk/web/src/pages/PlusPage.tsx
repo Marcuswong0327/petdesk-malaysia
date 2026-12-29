@@ -1,52 +1,22 @@
 import { useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
 import {
   BellRing,
   Check,
   CheckCircle2,
-  CreditCard,
+  Clock,
   Images,
-  Landmark,
-  Loader2,
   MessageCircle,
   PawPrint,
-  QrCode,
   ShieldCheck,
   Sparkles,
   Stethoscope,
   Users,
   Wallet,
 } from 'lucide-react'
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import {
-  api,
-  type BillingInterval,
-  type HitPayPaymentMethod,
-} from '../lib/api'
+import { useQuery } from '@tanstack/react-query'
+import { api, type BillingInterval } from '../lib/api'
 import { useLanguage } from '../contexts/LanguageContext'
-import { useToast } from '../contexts/ToastContext'
-import { patchAuthMe } from '../lib/optimisticCache'
 import { AppShell } from '../components/Layout/AppShell'
-
-const METHOD_META: Record<
-  HitPayPaymentMethod,
-  { labelKey: 'plus.method.duitnow' | 'plus.method.touch_n_go' | 'plus.method.grabpay_direct' | 'plus.method.shopeepay' | 'plus.method.fpx' | 'plus.method.card'; icon: typeof QrCode }
-> = {
-  duitnow: { labelKey: 'plus.method.duitnow', icon: QrCode },
-  touch_n_go: { labelKey: 'plus.method.touch_n_go', icon: Wallet },
-  grabpay_direct: { labelKey: 'plus.method.grabpay_direct', icon: Wallet },
-  shopeepay: { labelKey: 'plus.method.shopeepay', icon: Wallet },
-  fpx: { labelKey: 'plus.method.fpx', icon: Landmark },
-  card: { labelKey: 'plus.method.card', icon: CreditCard },
-}
-
-function formatRm(cents: number): string {
-  const value = cents / 100
-  return `RM ${value.toLocaleString('en-MY', {
-    minimumFractionDigits: cents % 100 === 0 ? 0 : 2,
-    maximumFractionDigits: 2,
-  })}`
-}
 
 function formatDate(iso: string, language: string): string {
   const date = new Date(iso)
@@ -61,25 +31,7 @@ function formatDate(iso: string, language: string): string {
 
 export function PlusPage() {
   const { language, t } = useLanguage()
-  const { showToast } = useToast()
-  const queryClient = useQueryClient()
-  const [searchParams, setSearchParams] = useSearchParams()
   const [selectedInterval, setSelectedInterval] = useState<BillingInterval>('YEARLY')
-  const [pendingDevOrderId, setPendingDevOrderId] = useState<string | null>(null)
-  const [pendingDevMethods, setPendingDevMethods] = useState<HitPayPaymentMethod[]>([])
-
-  const returningOrderId = searchParams.get('order')?.trim() || null
-
-  const invalidateAllPlanQueries = () => {
-    void queryClient.invalidateQueries({ queryKey: ['billing', 'me'] })
-    void queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
-    void queryClient.invalidateQueries({ queryKey: ['pets'] })
-    void queryClient.invalidateQueries({ queryKey: ['vault-expenses'] })
-    void queryClient.invalidateQueries({ queryKey: ['vet-summary'] })
-    void queryClient.invalidateQueries({ queryKey: ['gallery'] })
-    void queryClient.invalidateQueries({ queryKey: ['dm-quota'] })
-    void queryClient.invalidateQueries({ queryKey: ['care-log-types'] })
-  }
 
   const billingQuery = useQuery({
     queryKey: ['billing', 'me'],
@@ -87,76 +39,7 @@ export function PlusPage() {
     staleTime: 15_000,
   })
 
-  // Server-side HitPay return verification via TanStack Query (AGENTS.md Section 4.5 — no useEffect fetch)
-  const verifyReturnQuery = useQuery({
-    queryKey: ['billing', 'verify-return', returningOrderId],
-    queryFn: async () => {
-      const res = await api.verifyBillingOrder(returningOrderId!)
-      if (res.paid) {
-        patchAuthMe(queryClient, (me) => ({
-          ...me,
-          plan: res.subscription.plan,
-          planInterval: res.subscription.interval,
-          planExpiresAt: res.subscription.expiresAt,
-        }))
-        invalidateAllPlanQueries()
-        showToast({ message: t('plus.activatedToast'), tone: 'success' })
-        setSearchParams({}, { replace: true })
-      }
-      return res
-    },
-    enabled: Boolean(returningOrderId),
-    retry: 1,
-    staleTime: Infinity,
-  })
-
-  const checkoutMutation = useMutation({
-    mutationFn: (interval: BillingInterval) => api.createPlusCheckout(interval),
-    onSuccess: (res) => {
-      if (res.checkoutUrl) {
-        window.location.assign(res.checkoutUrl)
-        return
-      }
-      if (res.devMode) {
-        setPendingDevOrderId(res.order.id)
-        setPendingDevMethods(res.paymentMethods)
-        return
-      }
-      showToast(t('plus.checkoutUnavailable'))
-    },
-    onError: (err) => {
-      showToast(err instanceof Error ? err.message : t('plus.checkoutFailed'))
-    },
-  })
-
-  const devCompleteMutation = useMutation({
-    mutationFn: ({ orderId, method }: { orderId: string; method: HitPayPaymentMethod }) =>
-      api.devCompleteBillingOrder(orderId, method),
-    onSuccess: (res) => {
-      setPendingDevOrderId(null)
-      setPendingDevMethods([])
-      patchAuthMe(queryClient, (me) => ({
-        ...me,
-        plan: res.subscription.plan,
-        planInterval: res.subscription.interval,
-        planExpiresAt: res.subscription.expiresAt,
-      }))
-      invalidateAllPlanQueries()
-      showToast({ message: t('plus.activatedToast'), tone: 'success' })
-    },
-    onError: (err) => {
-      showToast(err instanceof Error ? err.message : t('plus.checkoutFailed'))
-    },
-  })
-
-  const summary = billingQuery.data
-  const subscription = summary?.subscription
-  const catalog = summary?.catalog
-  const activePlanInfo = catalog?.plans[selectedInterval]
-  const methodsForPlan: HitPayPaymentMethod[] = activePlanInfo?.paymentMethods ??
-    (selectedInterval === 'YEARLY'
-      ? ['duitnow', 'touch_n_go', 'grabpay_direct', 'shopeepay', 'fpx', 'card']
-      : ['duitnow', 'touch_n_go', 'grabpay_direct', 'shopeepay'])
+  const subscription = billingQuery.data?.subscription
 
   const featureRows = [
     {
@@ -210,11 +93,8 @@ export function PlusPage() {
         <section className="overflow-hidden rounded-3xl border border-amber-200/80 bg-gradient-to-br from-[#FFF6E8] via-[#FFEBD0] to-[#FFE0B5] p-5 shadow-xs dark:border-amber-500/25 dark:from-[#2C2117] dark:via-[#261D15] dark:to-[#1F1812]">
           <div className="flex items-start justify-between gap-3">
             <div>
-              <span className="inline-flex items-center gap-1.5 rounded-full bg-[#ffffff] px-3 py-1 text-[11px] font-extrabold text-[#E56817] shadow-2xs dark:bg-amber-500/20 dark:text-amber-300">
-                <Sparkles className="h-3.5 w-3.5" />
-                {t('plus.badge')}
-              </span>
-              <h1 className="mt-2.5 font-heading text-2xl font-extrabold text-[var(--color-text)]">
+              <h1 className="flex items-center gap-2 font-heading text-2xl font-extrabold text-[var(--color-text)]">
+                <Sparkles className="h-5 w-5 text-[var(--color-primary)]" />
                 {t('plus.heroTitle')}
               </h1>
               <p className="mt-1 max-w-md text-xs leading-relaxed text-[var(--color-text-soft)]">
@@ -223,7 +103,6 @@ export function PlusPage() {
             </div>
           </div>
 
-          {/* Active Membership Pill when Plus is Active */}
           {subscription?.isPlus && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-emerald-200 bg-emerald-50/90 px-4 py-3 dark:border-emerald-500/30 dark:bg-emerald-500/15">
               <div className="flex items-center gap-2.5">
@@ -243,7 +122,7 @@ export function PlusPage() {
                 </div>
               </div>
               {subscription.interval && (
-                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold text-white">
+                <span className="rounded-full bg-emerald-600 px-2.5 py-0.5 text-[10px] font-extrabold text-[#ffffff]">
                   {subscription.interval === 'YEARLY'
                     ? t('plus.intervalYearly')
                     : t('plus.intervalMonthly')}
@@ -251,40 +130,16 @@ export function PlusPage() {
               )}
             </div>
           )}
-
-          {/* HitPay Return Verifying Notice */}
-          {returningOrderId && verifyReturnQuery.isFetching && (
-            <div className="mt-3 flex items-center gap-2 rounded-2xl bg-[var(--color-surface)] px-4 py-3 text-xs font-semibold text-[var(--color-text)]">
-              <Loader2 className="h-4 w-4 animate-spin text-[var(--color-primary)]" />
-              <span>{t('plus.verifyingPayment')}</span>
-            </div>
-          )}
-
-          {returningOrderId &&
-            !verifyReturnQuery.isFetching &&
-            verifyReturnQuery.data &&
-            !verifyReturnQuery.data.paid && (
-              <div className="mt-3 flex items-center justify-between gap-2 rounded-2xl border border-amber-300 bg-amber-50 px-4 py-3 text-xs text-amber-900 dark:border-amber-500/30 dark:bg-amber-500/15 dark:text-amber-200">
-                <span>{t('plus.paymentPendingHint')}</span>
-                <button
-                  type="button"
-                  onClick={() => void verifyReturnQuery.refetch()}
-                  className="motion-press petdesk-pill shrink-0 bg-amber-600 px-3 py-1 text-[11px] font-bold text-white cursor-pointer"
-                >
-                  {t('plus.recheckStatus')}
-                </button>
-              </div>
-            )}
         </section>
 
-        {/* Plan Selector: Yearly (Recommended) vs Monthly */}
+        {/* Plan Selector: Yearly vs Monthly */}
         <section className="petdesk-card p-4 sm:p-5">
-          <p className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+          <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
             {t('plus.choosePlanHeading')}
           </p>
 
           <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {/* Yearly Card (Recommended) */}
+            {/* Yearly Card */}
             <button
               type="button"
               onClick={() => setSelectedInterval('YEARLY')}
@@ -294,7 +149,7 @@ export function PlusPage() {
                   : 'border-[var(--color-divider)] bg-[var(--color-surface)] hover:border-[var(--color-border)]'
               }`}
             >
-              <span className="absolute -top-2.5 right-3 rounded-full bg-gradient-to-r from-[#F5842B] to-[#E56817] px-2.5 py-0.5 text-[10px] font-extrabold text-white shadow-2xs">
+              <span className="absolute -top-2.5 right-3 rounded-full bg-gradient-to-r from-[#F5842B] to-[#E56817] px-2.5 py-0.5 text-[10px] font-extrabold text-[#ffffff] shadow-2xs">
                 {t('plus.saveBadge')}
               </span>
               <div>
@@ -350,102 +205,17 @@ export function PlusPage() {
             </button>
           </div>
 
-          {/* Dynamic Fee-Optimized Payment Methods for Selected Plan */}
-          <div className="mt-4 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] p-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <p className="text-[11px] font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
-                {t('plus.paymentMethodsLabel')}
-              </p>
-              <span className="text-[10px] font-bold text-[var(--color-text-muted)]">
-                HitPay Malaysia · MYR
-              </span>
-            </div>
-
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {methodsForPlan.map((methodKey) => {
-                const meta = METHOD_META[methodKey]
-                if (!meta) return null
-                const Icon = meta.icon
-                return (
-                  <span
-                    key={methodKey}
-                    className="inline-flex items-center gap-1.5 rounded-full border border-[var(--color-border)] bg-[var(--color-surface)] px-2.5 py-1 text-[11px] font-bold text-[var(--color-text)]"
-                  >
-                    <Icon className="h-3.5 w-3.5 text-[var(--color-primary)]" />
-                    {t(meta.labelKey)}
-                  </span>
-                )
-              })}
-            </div>
-
-            {selectedInterval === 'MONTHLY' && (
-              <p className="mt-2 text-[11px] text-[var(--color-text-muted)]">
-                {t('plus.monthlyMethodsHint')}
-              </p>
-            )}
-          </div>
-
-          {/* Primary Checkout CTA */}
+          {/* Checkout Coming Soon State */}
           <button
             type="button"
-            disabled={checkoutMutation.isPending || billingQuery.isLoading}
-            onClick={() => checkoutMutation.mutate(selectedInterval)}
-            className="motion-press petdesk-pill mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#F5842B] to-[#E56817] px-5 py-3.5 text-sm font-extrabold text-white shadow-sm hover:brightness-105 disabled:opacity-60 cursor-pointer"
+            disabled
+            className="petdesk-pill mt-4 flex w-full items-center justify-center gap-2 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-5 py-3.5 text-sm font-extrabold text-[var(--color-text-muted)] cursor-not-allowed"
           >
-            {checkoutMutation.isPending ? (
-              <Loader2 className="h-4 w-4 animate-spin" />
-            ) : (
-              <Sparkles className="h-4 w-4" />
-            )}
-            <span>
-              {subscription?.isPlus
-                ? selectedInterval === 'YEARLY'
-                  ? t('plus.ctaExtendYearly')
-                  : t('plus.ctaExtendMonthly')
-                : selectedInterval === 'YEARLY'
-                  ? t('plus.ctaYearly')
-                  : t('plus.ctaMonthly')}
-            </span>
+            <Clock className="h-4 w-4" />
+            <span>{t('plus.comingSoonCta')}</span>
           </button>
 
-          {/* Local Dev Checkout Simulation Box (only when HITPAY_API_KEY is unset in non-prod) */}
-          {pendingDevOrderId && catalog?.devSimulationAvailable && (
-            <div className="motion-modal-enter mt-3 rounded-2xl border border-teal-200 bg-teal-50 p-3.5 dark:border-teal-500/30 dark:bg-teal-500/15">
-              <p className="font-heading text-xs font-extrabold text-teal-900 dark:text-teal-200">
-                {t('plus.devSimTitle')}
-              </p>
-              <p className="mt-0.5 text-[11px] text-teal-800 dark:text-teal-200/90">
-                {t('plus.devSimBody')}
-              </p>
-              <div className="mt-2.5 flex flex-wrap gap-1.5">
-                {pendingDevMethods.map((method) => (
-                  <button
-                    key={method}
-                    type="button"
-                    disabled={devCompleteMutation.isPending}
-                    onClick={() =>
-                      devCompleteMutation.mutate({
-                        orderId: pendingDevOrderId,
-                        method,
-                      })
-                    }
-                    className="motion-press petdesk-pill inline-flex items-center gap-1.5 bg-teal-600 px-3 py-1.5 text-xs font-bold text-white hover:bg-teal-700 disabled:opacity-60 cursor-pointer"
-                  >
-                    {devCompleteMutation.isPending && (
-                      <Loader2 className="h-3 w-3 animate-spin" />
-                    )}
-                    <span>
-                      {t('plus.devSimPayWith', {
-                        method: t(METHOD_META[method]?.labelKey ?? 'plus.method.duitnow'),
-                      })}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Reassurance Row (No auto-charge + 3-day expiry reminder) */}
+          {/* Reassurance Row */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">
             <span className="inline-flex items-center gap-1">
               <ShieldCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
@@ -458,14 +228,11 @@ export function PlusPage() {
           </div>
         </section>
 
-        {/* All 6 Features Comparison (Spend only — no Health Records) */}
+        {/* All 6 Features Comparison */}
         <section className="petdesk-card p-4 sm:p-5">
           <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
             {t('plus.comparisonHeading')}
           </h2>
-          <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-            {t('plus.comparisonSubtitle')}
-          </p>
 
           <div className="mt-3.5 divide-y divide-[var(--color-divider)]">
             {featureRows.map((row) => {
@@ -499,57 +266,6 @@ export function PlusPage() {
             })}
           </div>
         </section>
-
-        {/* Billing History */}
-        {summary && summary.orders.length > 0 && (
-          <section className="petdesk-card p-4 sm:p-5">
-            <h2 className="font-heading text-sm font-extrabold text-[var(--color-text)]">
-              {t('plus.historyHeading')}
-            </h2>
-            <div className="mt-3 space-y-2">
-              {summary.orders.map((order) => (
-                <div
-                  key={order.id}
-                  className="flex items-center justify-between gap-3 rounded-2xl bg-[var(--color-cream-soft)] px-3.5 py-2.5 text-xs"
-                >
-                  <div className="min-w-0">
-                    <p className="font-bold text-[var(--color-text)]">
-                      {order.interval === 'YEARLY'
-                        ? t('plus.yearlyName')
-                        : t('plus.monthlyName')}
-                      <span className="ml-1.5 font-extrabold text-[var(--color-primary)]">
-                        {formatRm(order.amountCents)}
-                      </span>
-                    </p>
-                    <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                      {formatDate(order.paidAt ?? order.createdAt, language)}
-                      {order.periodEndAt
-                        ? ` · ${t('plus.validUntilShort', {
-                            date: formatDate(order.periodEndAt, language),
-                          })}`
-                        : ''}
-                    </p>
-                  </div>
-                  <span
-                    className={`shrink-0 rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${
-                      order.status === 'PAID'
-                        ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-500/15 dark:text-emerald-300'
-                        : order.status === 'FAILED'
-                          ? 'bg-red-50 text-red-600 dark:bg-red-500/15 dark:text-red-300'
-                          : 'bg-amber-50 text-amber-800 dark:bg-amber-500/15 dark:text-amber-200'
-                    }`}
-                  >
-                    {order.status === 'PAID'
-                      ? t('plus.statusPaid')
-                      : order.status === 'FAILED'
-                        ? t('plus.statusFailed')
-                        : t('plus.statusPending')}
-                  </span>
-                </div>
-              ))}
-            </div>
-          </section>
-        )}
       </div>
     </AppShell>
   )

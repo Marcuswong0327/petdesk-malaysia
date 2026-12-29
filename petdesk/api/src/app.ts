@@ -26,10 +26,6 @@ import { feedbackRouter } from './routes/feedback.js'
 import { adminFeedbackRouter } from './routes/adminFeedback.js'
 import { billingRouter } from './routes/billing.js'
 
-interface RawBodyRequest extends Request {
-  rawBody?: Buffer
-}
-
 export function createApp() {
   const app = express()
 
@@ -62,23 +58,7 @@ export function createApp() {
       credentials: true,
     }),
   )
-  app.use(
-    express.json({
-      limit: '2mb',
-      verify: (req, _res, buf) => {
-        ;(req as RawBodyRequest).rawBody = buf
-      },
-    }),
-  )
-  app.use(
-    '/api/billing/hitpay/webhook',
-    express.urlencoded({
-      extended: false,
-      verify: (req, _res, buf) => {
-        ;(req as RawBodyRequest).rawBody = buf
-      },
-    }),
-  )
+  app.use(express.json({ limit: '2mb' }))
   app.use('/uploads', express.static(LOCAL_UPLOADS_DIR))
 
   app.use('/api/health', healthRouter)

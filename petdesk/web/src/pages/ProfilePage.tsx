@@ -446,11 +446,11 @@ export function ProfilePage() {
               <p className="font-heading text-base font-extrabold text-[var(--color-text)]">
                 {t('nav.myPets')}
               </p>
-              <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
-                {pets.length > 0
-                  ? t('profile.quickNav.myPetsCount', { count: pets.length })
-                  : t('profile.quickNav.myPetsSubtitle')}
-              </p>
+              {pets.length > 0 && (
+                <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
+                  {t('profile.quickNav.myPetsCount', { count: pets.length })}
+                </p>
+              )}
             </div>
           </Link>
 
@@ -478,13 +478,13 @@ export function ProfilePage() {
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
-                {(user.pointsBalance ?? 0) > 0
-                  ? t('common.ptsValue', {
-                      count: (user.pointsBalance ?? 0).toLocaleString(intlLocale),
-                    })
-                  : t('profile.quickNav.rewardsSubtitle')}
-              </p>
+              {(user.pointsBalance ?? 0) > 0 && (
+                <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
+                  {t('common.ptsValue', {
+                    count: (user.pointsBalance ?? 0).toLocaleString(intlLocale),
+                  })}
+                </p>
+              )}
             </div>
           </Link>
 
@@ -622,13 +622,8 @@ export function ProfilePage() {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
                 <MessageSquarePlus className="h-4.5 w-4.5" />
               </span>
-              <span className="min-w-0">
-                <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
-                  {t('feedback.title')}
-                </span>
-                <span className="block truncate text-xs text-[var(--color-text-muted)]">
-                  {t('feedback.profileCta')}
-                </span>
+              <span className="min-w-0 font-heading text-sm font-extrabold text-[var(--color-text)]">
+                {t('feedback.title')}
               </span>
             </span>
             <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />

@@ -1,11 +1,16 @@
 import { initializeApp, getApps, type FirebaseApp, type FirebaseOptions } from 'firebase/app'
 import {
+  createUserWithEmailAndPassword,
   getAuth,
   getRedirectResult,
   GoogleAuthProvider,
+  sendEmailVerification,
+  sendPasswordResetEmail,
+  signInWithEmailAndPassword,
   signInWithPopup,
   signInWithRedirect,
   signOut,
+  updateProfile,
   type Auth,
   type User as FirebaseUser,
 } from 'firebase/auth'
@@ -53,15 +58,31 @@ export function formatFirebaseAuthError(err: unknown): string {
   switch (code) {
     case 'auth/popup-closed-by-user':
     case 'auth/cancelled-popup-request':
-      return 'Sign-in popup was closed before completing. Please try again.'
+      return 'Sign-in popup was closed. Try again.'
     case 'auth/unauthorized-domain':
-      return 'This domain is not authorized in Firebase Auth. Add it under Firebase Console → Authentication → Settings → Authorized domains.'
+      return 'This domain is not authorized in Firebase Auth.'
     case 'auth/operation-not-allowed':
-      return 'Google Sign-In is not enabled yet in Firebase Console → Authentication → Sign-in method.'
+      return 'This sign-in method is not enabled in Firebase Auth.'
+    case 'auth/invalid-credential':
+    case 'auth/wrong-password':
+    case 'auth/user-not-found':
+      return 'Incorrect email or password.'
+    case 'auth/invalid-email':
+      return 'Enter a valid email address.'
+    case 'auth/email-already-in-use':
+      return 'This email is already registered. Sign in with your password or Google instead.'
+    case 'auth/weak-password':
+      return 'Password must be at least 6 characters.'
+    case 'auth/too-many-requests':
+      return 'Too many attempts. Wait a moment and try again.'
+    case 'auth/user-disabled':
+      return 'This account has been disabled.'
+    case 'auth/account-exists-with-different-credential':
+      return 'An account already exists with this email. Sign in with your existing method.'
     case 'auth/network-request-failed':
-      return 'Network error while contacting Firebase Auth. Check your connection and try again.'
+      return 'Network error. Check your connection and try again.'
     default:
-      return err instanceof Error ? err.message : 'Google Sign-In failed. Please try again.'
+      return err instanceof Error ? err.message : 'Sign-in failed. Try again.'
   }
 }
 
@@ -132,6 +153,66 @@ export async function signInWithGoogleOneClick(): Promise<void> {
       await signInWithRedirect(auth, provider)
       return
     }
+    throw new Error(formatFirebaseAuthError(err))
+  }
+}
+
+export async function signInWithEmailPassword(email: string, password: string): Promise<void> {
+  const auth = getFirebaseAuth()
+  if (!auth) {
+    throw new Error('Firebase Auth environment variables are not configured yet.')
+  }
+  const cleanEmail = email.trim()
+  if (!cleanEmail || !password) {
+    throw new Error('Enter your email and password.')
+  }
+  try {
+    await signInWithEmailAndPassword(auth, cleanEmail, password)
+  } catch (err) {
+    throw new Error(formatFirebaseAuthError(err))
+  }
+}
+
+export async function signUpWithEmailPassword(input: {
+  name: string
+  email: string
+  password: string
+}): Promise<void> {
+  const auth = getFirebaseAuth()
+  if (!auth) {
+    throw new Error('Firebase Auth environment variables are not configured yet.')
+  }
+  const cleanName = input.name.trim()
+  const cleanEmail = input.email.trim()
+  if (!cleanEmail || !input.password) {
+    throw new Error('Enter your email and password.')
+  }
+  try {
+    const credential = await createUserWithEmailAndPassword(auth, cleanEmail, input.password)
+    if (cleanName) {
+      await updateProfile(credential.user, { displayName: cleanName })
+      await credential.user.getIdToken(true)
+    }
+    void sendEmailVerification(credential.user).catch(() => {
+      // Non-blocking verification email
+    })
+  } catch (err) {
+    throw new Error(formatFirebaseAuthError(err))
+  }
+}
+
+export async function sendPasswordReset(email: string): Promise<void> {
+  const auth = getFirebaseAuth()
+  if (!auth) {
+    throw new Error('Firebase Auth environment variables are not configured yet.')
+  }
+  const cleanEmail = email.trim()
+  if (!cleanEmail) {
+    throw new Error('Enter your email address.')
+  }
+  try {
+    await sendPasswordResetEmail(auth, cleanEmail)
+  } catch (err) {
     throw new Error(formatFirebaseAuthError(err))
   }
 }

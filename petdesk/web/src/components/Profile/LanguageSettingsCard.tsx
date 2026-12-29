@@ -8,25 +8,15 @@ export function LanguageSettingsCard() {
   const { language, t } = useLanguage()
   const { selectLanguage } = usePreferenceSync()
 
-  const statusText =
-    language === 'zh'
-      ? t('settings.language.statusZh')
-      : language === 'ms'
-        ? t('settings.language.statusMs')
-        : t('settings.language.statusEn')
-
   return (
     <section className="petdesk-card mt-4 p-5">
       <div className="flex items-center gap-2.5">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-secondary-soft)]">
           <GlobeColorIcon className="h-6 w-6" />
         </span>
-        <div className="min-w-0">
-          <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-            {t('settings.language.title')}
-          </h2>
-          <p className="text-xs text-[var(--color-text-muted)]">{statusText}</p>
-        </div>
+        <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+          {t('settings.language.title')}
+        </h2>
       </div>
 
       <div

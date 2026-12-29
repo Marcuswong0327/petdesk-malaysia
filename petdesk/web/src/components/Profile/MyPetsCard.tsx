@@ -116,21 +116,16 @@ export function MyPetsCard({ className = 'mt-4' }: MyPetsCardProps = {}) {
   return (
     <section className={`petdesk-card p-5 ${className}`}>
       <div className="flex flex-wrap items-center justify-between gap-2.5">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-              {t('pets.title')}
-            </h2>
-            <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
-              {t('pets.quotaBadge', {
-                used: petQuota.ownedCount,
-                limit: petQuota.effectiveLimit,
-              })}
-            </span>
-          </div>
-          <p className="text-xs text-[var(--color-text-muted)]">
-            {t('pets.subtitle')}
-          </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+            {t('pets.title')}
+          </h2>
+          <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
+            {t('pets.quotaBadge', {
+              used: petQuota.ownedCount,
+              limit: petQuota.effectiveLimit,
+            })}
+          </span>
         </div>
 
         <div className="flex items-center gap-1.5">
