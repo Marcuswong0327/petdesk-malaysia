@@ -3,7 +3,7 @@ import {
   BellRing,
   Check,
   CheckCircle2,
-  Clock,
+  ExternalLink,
   Images,
   MessageCircle,
   PawPrint,
@@ -15,7 +15,9 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type BillingInterval } from '../lib/api'
+import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { buildPlusUpgradeWhatsAppUrl } from '../lib/plusWhatsapp'
 import { AppShell } from '../components/Layout/AppShell'
 
 function formatDate(iso: string, language: string): string {
@@ -30,6 +32,7 @@ function formatDate(iso: string, language: string): string {
 }
 
 export function PlusPage() {
+  const { user } = useAuth()
   const { language, t } = useLanguage()
   const [selectedInterval, setSelectedInterval] = useState<BillingInterval>('YEARLY')
 
@@ -40,6 +43,26 @@ export function PlusPage() {
   })
 
   const subscription = billingQuery.data?.subscription
+  const isPlus = Boolean(subscription?.isPlus)
+
+  const whatsappUrl = buildPlusUpgradeWhatsAppUrl({
+    interval: selectedInterval,
+    isRenewal: isPlus,
+    language,
+    displayName: user?.displayName,
+    email: user?.email,
+    userId: user?.id,
+    referralCode: user?.referralCode,
+    phone: billingQuery.data?.catalog.whatsappPhone,
+  })
+
+  const ctaLabel = isPlus
+    ? selectedInterval === 'YEARLY'
+      ? t('plus.ctaWhatsappExtendYearly')
+      : t('plus.ctaWhatsappExtendMonthly')
+    : selectedInterval === 'YEARLY'
+      ? t('plus.ctaWhatsappYearly')
+      : t('plus.ctaWhatsappMonthly')
 
   const featureRows = [
     {
@@ -205,15 +228,21 @@ export function PlusPage() {
             </button>
           </div>
 
-          {/* Checkout Coming Soon State */}
-          <button
-            type="button"
-            disabled
-            className="petdesk-pill mt-4 flex w-full items-center justify-center gap-2 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-5 py-3.5 text-sm font-extrabold text-[var(--color-text-muted)] cursor-not-allowed"
+          {/* 1-Tap WhatsApp Checkout CTA */}
+          <a
+            href={whatsappUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="petdesk-pill motion-press mt-4 flex w-full items-center justify-center gap-2 bg-[#25D366] px-5 py-3.5 text-sm font-extrabold text-[#ffffff] shadow-sm transition hover:brightness-95"
           >
-            <Clock className="h-4 w-4" />
-            <span>{t('plus.comingSoonCta')}</span>
-          </button>
+            <MessageCircle className="h-4.5 w-4.5 shrink-0" />
+            <span>{ctaLabel}</span>
+            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-90" />
+          </a>
+
+          <p className="mt-2.5 text-center text-xs font-medium text-[var(--color-text-soft)]">
+            {t('plus.whatsappPaymentNote')}
+          </p>
 
           {/* Reassurance Row */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">

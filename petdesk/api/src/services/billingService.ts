@@ -6,11 +6,13 @@ import {
   resolveActivePlan,
   type BillingInterval,
 } from '../lib/billingRules.js'
+import { WHATSAPP_ADMIN_PHONE } from '../lib/rewardRules.js'
 
 export function getPlansCatalog() {
   return {
     currency: 'MYR' as const,
     checkoutEnabled: false,
+    whatsappPhone: WHATSAPP_ADMIN_PHONE,
     plans: {
       MONTHLY: PLUS_PLANS.MONTHLY,
       YEARLY: PLUS_PLANS.YEARLY,

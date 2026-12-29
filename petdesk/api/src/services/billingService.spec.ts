@@ -20,10 +20,11 @@ describe('billingService', () => {
     vi.clearAllMocks()
   })
 
-  it('returns plans catalog with checkout disabled', () => {
+  it('returns plans catalog with WhatsApp checkout phone', () => {
     const catalog = getPlansCatalog()
     expect(catalog.currency).toBe('MYR')
     expect(catalog.checkoutEnabled).toBe(false)
+    expect(catalog.whatsappPhone).toBe('601116190327')
     expect(catalog.plans.MONTHLY.amountCents).toBe(990)
     expect(catalog.plans.YEARLY.amountCents).toBe(7900)
   })

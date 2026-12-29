@@ -1871,6 +1871,7 @@ export interface BillingSummaryResponse {
   catalog: {
     currency: 'MYR'
     checkoutEnabled: boolean
+    whatsappPhone?: string
     plans: {
       MONTHLY: BillingPlanInfo
       YEARLY: BillingPlanInfo
