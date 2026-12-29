@@ -193,4 +193,26 @@ describe('POST /api/auth/sync pending referral attribution', () => {
       undefined,
     )
   })
+
+  it('defers client status and starter reward sync via post-response task for returning users', async () => {
+    mockUpsertUserFromIdentity.mockResolvedValueOnce({
+      user: BASE_USER,
+      isNewUser: false,
+    })
+
+    const { body, next } = await invokeSyncHandler({
+      isStandalone: true,
+      clientEnv: 'ios-pwa',
+      pushPermission: 'granted',
+    })
+
+    expect(next).not.toHaveBeenCalled()
+    expect(body.isNewUser).toBe(false)
+    expect(mockRecordUserClientStatus).toHaveBeenCalledWith('user-1', {
+      isStandalone: true,
+      clientEnv: 'ios-pwa',
+      pushPermission: 'granted',
+    })
+    expect(mockSyncUserStarterAndReferralRewards).toHaveBeenCalledWith('user-1')
+  })
 })

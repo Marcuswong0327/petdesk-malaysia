@@ -1,19 +1,135 @@
-/* PetDesk Standalone PWA Push Service Worker (FCM Web Push compatible) */
+/* PetDesk Standalone PWA Push & App-Shell Cache Service Worker (FCM Web Push compatible) */
+
+const STATIC_CACHE = 'petdesk-static-v1'
+const SHELL_CACHE = 'petdesk-shell-v1'
+const ACTIVE_CACHES = new Set([STATIC_CACHE, SHELL_CACHE])
+const SHELL_CACHE_KEY = '/'
 
 const PENDING_NAV_TTL_MS = 10_000
 let pendingNavigation = null
+let bypassShellCacheUntil = 0
 
 self.addEventListener('install', (event) => {
   event.waitUntil(self.skipWaiting())
 })
 
 self.addEventListener('activate', (event) => {
-  event.waitUntil(self.clients.claim())
+  event.waitUntil(
+    (async () => {
+      try {
+        const keys = await caches.keys()
+        await Promise.all(
+          keys.filter((key) => !ACTIVE_CACHES.has(key)).map((key) => caches.delete(key)),
+        )
+      } catch {
+        // Ignore cache cleanup errors in restricted storage modes
+      }
+      await self.clients.claim()
+    })(),
+  )
+})
+
+function isNetworkOnlyPath(pathname) {
+  return (
+    pathname.startsWith('/api/') ||
+    pathname.startsWith('/__/') ||
+    pathname.startsWith('/uploads/') ||
+    pathname === '/version.json' ||
+    pathname === '/petdesk-sw.js' ||
+    pathname.startsWith('/manifest.webmanifest')
+  )
+}
+
+function isImmutableStaticAsset(pathname) {
+  return (
+    pathname.startsWith('/assets/') ||
+    pathname.startsWith('/icons/') ||
+    pathname.startsWith('/rewards/') ||
+    pathname === '/duitnow-plus-qr.png'
+  )
+}
+
+function isReferralDocumentUrl(url) {
+  return url.pathname.startsWith('/r/') || url.searchParams.has('ref')
+}
+
+async function handleCacheFirstStatic(request) {
+  try {
+    const cache = await caches.open(STATIC_CACHE)
+    const cached = await cache.match(request)
+    if (cached) return cached
+
+    const response = await fetch(request)
+    if (response && response.ok && response.type === 'basic') {
+      void cache.put(request, response.clone()).catch(() => {})
+    }
+    return response
+  } catch {
+    return fetch(request)
+  }
+}
+
+self.addEventListener('fetch', (event) => {
+  const { request } = event
+  if (request.method !== 'GET') return
+
+  let url
+  try {
+    url = new URL(request.url)
+  } catch {
+    return
+  }
+
+  if (url.origin !== self.location.origin) return
+  if (isNetworkOnlyPath(url.pathname)) return
+
+  if (isImmutableStaticAsset(url.pathname)) {
+    event.respondWith(handleCacheFirstStatic(request))
+    return
+  }
+
+  if (request.mode === 'navigate' && !isReferralDocumentUrl(url)) {
+    event.respondWith(
+      (async () => {
+        const cache = await caches.open(SHELL_CACHE).catch(() => null)
+        const shouldBypass = Date.now() < bypassShellCacheUntil
+        const cached = !shouldBypass && cache ? await cache.match(SHELL_CACHE_KEY) : null
+
+        const networkFetch = fetch(request)
+          .then((response) => {
+            if (cache && response && response.ok && response.type === 'basic') {
+              void cache.put(SHELL_CACHE_KEY, response.clone()).catch(() => {})
+            }
+            return response
+          })
+          .catch(() => null)
+
+        if (cached) {
+          event.waitUntil(networkFetch)
+          return cached
+        }
+
+        const fresh = await networkFetch
+        if (fresh) return fresh
+        if (cache) {
+          const fallback = await cache.match(SHELL_CACHE_KEY)
+          if (fallback) return fallback
+        }
+        return fetch(request)
+      })(),
+    )
+  }
 })
 
 self.addEventListener('message', (event) => {
   const data = event.data
   if (!data || typeof data !== 'object') return
+
+  if (data.type === 'PETDESK_CLEAR_SHELL_CACHE') {
+    bypassShellCacheUntil = Date.now() + 10_000
+    event.waitUntil(caches.delete(SHELL_CACHE).catch(() => {}))
+    return
+  }
 
   if (data.type === 'PETDESK_NAV_ACK') {
     if (pendingNavigation && (!data.navId || pendingNavigation.id === data.navId)) {

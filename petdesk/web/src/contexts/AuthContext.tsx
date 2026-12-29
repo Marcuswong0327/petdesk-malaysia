@@ -24,6 +24,13 @@ import {
 } from '../lib/referral'
 import { readStoredLanguage } from '../lib/i18n'
 import { readStoredThemePreference } from '../lib/theme'
+import {
+  clearAuthRedirectPending,
+  clearCachedUserProfile,
+  hasAuthRedirectPending,
+  readCachedUserProfile,
+  writeCachedUserProfile,
+} from '../lib/authBootCache'
 import { useLanguage } from './LanguageContext'
 import { useTheme } from './ThemeContext'
 
@@ -79,7 +86,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     if (!auth) return
     let active = true
     let authStateSettled = false
-    let redirectSettled = false
+    const needsRedirectCheck = hasAuthRedirectPending()
+    let redirectSettled = !needsRedirectCheck
 
     const markReadyIfSettled = () => {
       if (active && authStateSettled && redirectSettled) {
@@ -87,17 +95,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
     }
 
-    void resolveFirebaseRedirectResult().then(({ user: redirectUser, error }) => {
-      if (!active) return
-      if (redirectUser) {
-        setFirebaseUser(redirectUser)
-      }
-      if (error) {
-        setRedirectError(error)
-      }
-      redirectSettled = true
-      markReadyIfSettled()
-    })
+    if (needsRedirectCheck) {
+      void resolveFirebaseRedirectResult().then(({ user: redirectUser, error }) => {
+        if (!active) return
+        if (redirectUser) {
+          setFirebaseUser(redirectUser)
+        }
+        if (error) {
+          setRedirectError(error)
+        }
+        redirectSettled = true
+        markReadyIfSettled()
+      })
+    }
 
     const unsubscribe = onAuthStateChanged(auth, (fbUser) => {
       if (!active) return
@@ -130,6 +140,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return {}
   })
 
+  const cachedProfile = readCachedUserProfile(sessionKey)
+
   const profileQuery = useQuery({
     queryKey: ['auth', 'me', sessionKey],
     queryFn: async () => {
@@ -155,8 +167,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       if (res.user.theme) {
         hydrateTheme(res.user.theme)
       }
+      if (sessionKey) {
+        writeCachedUserProfile(sessionKey, res.user)
+      }
       return res.user
     },
+    initialData: cachedProfile,
+    initialDataUpdatedAt: cachedProfile ? 0 : undefined,
     enabled: Boolean(sessionKey) && firebaseReady && !isUpdatingProfile,
     staleTime: 60_000,
     retry: 1,
@@ -230,6 +247,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
     await signOutFirebase()
     localStorage.removeItem(DEV_STORAGE_KEY)
+    clearCachedUserProfile()
+    clearAuthRedirectPending()
     setDevSession(null)
     setFirebaseUser(null)
     setRedirectError(null)

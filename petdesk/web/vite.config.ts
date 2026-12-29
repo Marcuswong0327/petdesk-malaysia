@@ -86,6 +86,14 @@ function appVersionManifestPlugin(buildId: string): Plugin {
           res.setHeader('Cache-Control', NO_STORE_CACHE_CONTROL)
           res.setHeader('Pragma', 'no-cache')
           res.setHeader('Expires', '0')
+        } else if (pathname.startsWith('/assets/')) {
+          res.setHeader('Cache-Control', 'public, max-age=31536000, immutable')
+        } else if (
+          pathname.startsWith('/icons/') ||
+          pathname.startsWith('/rewards/') ||
+          pathname === '/duitnow-plus-qr.png'
+        ) {
+          res.setHeader('Cache-Control', 'public, max-age=86400')
         }
         next()
       })

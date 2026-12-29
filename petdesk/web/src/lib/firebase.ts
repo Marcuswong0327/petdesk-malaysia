@@ -19,6 +19,10 @@ import {
   shouldFallbackToRedirectOnPopupError,
   shouldPreferRedirectAuth,
 } from './authFlow'
+import {
+  clearAuthRedirectPending,
+  markAuthRedirectPending,
+} from './authBootCache'
 
 const firebaseConfig: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY || undefined,
@@ -106,6 +110,8 @@ export async function resolveFirebaseRedirectResult(): Promise<{
     return { user: credential?.user ?? null, error: null }
   } catch (err) {
     return { user: null, error: formatFirebaseAuthError(err) }
+  } finally {
+    clearAuthRedirectPending()
   }
 }
 
@@ -132,6 +138,7 @@ export async function signInWithGoogleOneClick(): Promise<void> {
       authDomain: firebaseConfig.authDomain,
     })
   ) {
+    markAuthRedirectPending()
     await signInWithRedirect(auth, provider)
     return
   }
@@ -150,6 +157,7 @@ export async function signInWithGoogleOneClick(): Promise<void> {
         elapsedMs,
       })
     ) {
+      markAuthRedirectPending()
       await signInWithRedirect(auth, provider)
       return
     }

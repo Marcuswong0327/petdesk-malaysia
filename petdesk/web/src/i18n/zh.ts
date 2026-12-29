@@ -1086,6 +1086,8 @@ export const zh: Record<TranslationKey, string> = {
   'plus.qrAccountLabel': '开通账号',
   'plus.qrSaveButton': '保存二维码',
   'plus.qrSaved': '已保存二维码',
+  'plus.qrSavedToast': '二维码已保存到手机。',
+  'plus.qrLongPressHint': '请长按上方二维码并选择“存储到照片”。',
   'plus.qrSupportedBanks': "支持 Maybank MAE、CIMB、Public Bank、Touch 'n Go 及 GrabPay。",
   'plus.qrGuide1': '保存或使用银行/电子钱包应用扫描此二维码。',
   'plus.qrGuide2': '转账 {{amount}}。',

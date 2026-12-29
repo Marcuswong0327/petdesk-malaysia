@@ -6,6 +6,7 @@ import {
   upsertUserFromIdentity,
   USER_SELECT,
 } from '../middleware/auth.js'
+import { runPostResponseTask } from '../lib/backgroundTasks.js'
 import { prisma } from '../lib/prisma.js'
 import { CLIENT_ENVIRONMENTS, PUSH_PERMISSION_STATES } from '../lib/referralRules.js'
 import { SUPPORTED_LOCALES, SUPPORTED_THEMES } from '../lib/userPreferences.js'
@@ -33,23 +34,66 @@ authRouter.post('/sync', async (req, res, next) => {
   try {
     const identity = await extractVerifiedIdentity(req)
     const parsedBody = syncBodySchema.safeParse(req.body)
-    const initialPreferences =
-      parsedBody.success && parsedBody.data
-        ? {
-            locale: parsedBody.data.preferredLocale,
-            theme: parsedBody.data.preferredTheme,
-          }
-        : undefined
+    const bodyData = parsedBody.success ? parsedBody.data : undefined
+    const initialPreferences = bodyData
+      ? {
+          locale: bodyData.preferredLocale,
+          theme: bodyData.preferredTheme,
+        }
+      : undefined
     const { user, isNewUser } = await upsertUserFromIdentity(identity, req, initialPreferences)
 
+    const hasClientStatus = Boolean(
+      bodyData &&
+        (bodyData.isStandalone !== undefined ||
+          bodyData.clientEnv !== undefined ||
+          bodyData.pushPermission !== undefined),
+    )
+
+    if (!isNewUser) {
+      // Fast path for returning users: respond immediately with fresh social counts
+      // and run client status + starter reward checks asynchronously after flush.
+      const [savedCount, socialCounts] = await Promise.all([
+        prisma.postStar.count({
+          where: { userId: user.id, post: { deletedAt: null } },
+        }),
+        getUserSocialCounts(user.id),
+      ])
+
+      res.json({
+        user: { ...user, ...socialCounts, savedCount },
+        isNewUser: false,
+        referralApplied: false,
+        starterPointsAwarded: 0,
+      })
+
+      void runPostResponseTask('auth.sync.returning', async () => {
+        if (hasClientStatus && bodyData) {
+          await recordUserClientStatus(user.id, {
+            isStandalone: bodyData.isStandalone,
+            clientEnv: bodyData.clientEnv,
+            pushPermission: bodyData.pushPermission,
+          })
+        }
+        await syncUserStarterAndReferralRewards(user.id)
+      })
+      return
+    }
+
     let referralApplied = false
-    if (parsedBody.success && parsedBody.data) {
-      const { isStandalone, clientEnv, pushPermission, pendingReferralCode } = parsedBody.data
-      if (isStandalone !== undefined || clientEnv !== undefined || pushPermission !== undefined) {
-        await recordUserClientStatus(user.id, { isStandalone, clientEnv, pushPermission })
+    if (bodyData) {
+      if (hasClientStatus) {
+        await recordUserClientStatus(user.id, {
+          isStandalone: bodyData.isStandalone,
+          clientEnv: bodyData.clientEnv,
+          pushPermission: bodyData.pushPermission,
+        })
       }
-      if (pendingReferralCode && isNewUser) {
-        referralApplied = await tryAutoApplyPendingReferral(user.id, pendingReferralCode)
+      if (bodyData.pendingReferralCode) {
+        referralApplied = await tryAutoApplyPendingReferral(
+          user.id,
+          bodyData.pendingReferralCode,
+        )
       }
     }
 

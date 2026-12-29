@@ -255,6 +255,21 @@ export function createAppUpdateController(deps: AppUpdateControllerDeps = {}) {
     return inFlightCheck
   }
 
+  const clearShellCache = () => {
+    try {
+      if (typeof window !== 'undefined' && 'caches' in window) {
+        void window.caches.delete('petdesk-shell-v1').catch(() => {})
+      }
+      if (typeof navigator !== 'undefined' && navigator.serviceWorker?.controller) {
+        navigator.serviceWorker.controller.postMessage({
+          type: 'PETDESK_CLEAR_SHELL_CACHE',
+        })
+      }
+    } catch {
+      // Ignore cache API errors in restricted contexts
+    }
+  }
+
   const executeReload = (
     targetBuildId: string,
     cooldownMs: number,
@@ -273,6 +288,7 @@ export function createAppUpdateController(deps: AppUpdateControllerDeps = {}) {
       return false
     }
     recordReloadForBuild(storage, targetBuildId, currentTime)
+    clearShellCache()
     if (targetUrl) {
       navigate(targetUrl)
     } else {

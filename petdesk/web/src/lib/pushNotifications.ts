@@ -74,8 +74,6 @@ export async function registerPetDeskServiceWorker(): Promise<ServiceWorkerRegis
   if (typeof navigator === 'undefined' || !('serviceWorker' in navigator)) {
     return null
   }
-  const existing = await navigator.serviceWorker.getRegistration('/petdesk-sw.js')
-  if (existing) return existing
   return navigator.serviceWorker.register('/petdesk-sw.js', { scope: '/' })
 }
 

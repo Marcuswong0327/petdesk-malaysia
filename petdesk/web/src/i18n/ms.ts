@@ -1091,6 +1091,8 @@ export const ms: Record<TranslationKey, string> = {
   'plus.qrAccountLabel': 'Akaun',
   'plus.qrSaveButton': 'Simpan QR',
   'plus.qrSaved': 'QR disimpan',
+  'plus.qrSavedToast': 'QR disimpan ke telefon anda.',
+  'plus.qrLongPressHint': 'Tekan dan tahan gambar QR, kemudian pilih Simpan ke Foto.',
   'plus.qrSupportedBanks': "Diterima oleh Maybank MAE, CIMB, Public Bank, Touch 'n Go dan GrabPay.",
   'plus.qrGuide1': 'Simpan atau imbas kod QR dalam aplikasi bank atau e-dompet anda.',
   'plus.qrGuide2': 'Pindahkan {{amount}}.',
