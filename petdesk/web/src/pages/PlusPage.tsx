@@ -3,10 +3,10 @@ import {
   BellRing,
   Check,
   CheckCircle2,
-  ExternalLink,
   Images,
   MessageCircle,
   PawPrint,
+  QrCode,
   ShieldCheck,
   Sparkles,
   Stethoscope,
@@ -15,10 +15,9 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type BillingInterval } from '../lib/api'
-import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
-import { buildPlusUpgradeWhatsAppUrl } from '../lib/plusWhatsapp'
 import { AppShell } from '../components/Layout/AppShell'
+import { DuitNowCheckoutSheet } from '../components/Billing/DuitNowCheckoutSheet'
 
 function formatDate(iso: string, language: string): string {
   const date = new Date(iso)
@@ -32,9 +31,9 @@ function formatDate(iso: string, language: string): string {
 }
 
 export function PlusPage() {
-  const { user } = useAuth()
   const { language, t } = useLanguage()
   const [selectedInterval, setSelectedInterval] = useState<BillingInterval>('YEARLY')
+  const [qrSheetOpen, setQrSheetOpen] = useState(false)
 
   const billingQuery = useQuery({
     queryKey: ['billing', 'me'],
@@ -45,24 +44,13 @@ export function PlusPage() {
   const subscription = billingQuery.data?.subscription
   const isPlus = Boolean(subscription?.isPlus)
 
-  const whatsappUrl = buildPlusUpgradeWhatsAppUrl({
-    interval: selectedInterval,
-    isRenewal: isPlus,
-    language,
-    displayName: user?.displayName,
-    email: user?.email,
-    userId: user?.id,
-    referralCode: user?.referralCode,
-    phone: billingQuery.data?.catalog.whatsappPhone,
-  })
-
   const ctaLabel = isPlus
     ? selectedInterval === 'YEARLY'
-      ? t('plus.ctaWhatsappExtendYearly')
-      : t('plus.ctaWhatsappExtendMonthly')
+      ? t('plus.ctaDuitNowExtendYearly')
+      : t('plus.ctaDuitNowExtendMonthly')
     : selectedInterval === 'YEARLY'
-      ? t('plus.ctaWhatsappYearly')
-      : t('plus.ctaWhatsappMonthly')
+      ? t('plus.ctaDuitNowYearly')
+      : t('plus.ctaDuitNowMonthly')
 
   const featureRows = [
     {
@@ -228,17 +216,15 @@ export function PlusPage() {
             </button>
           </div>
 
-          {/* 1-Tap WhatsApp Checkout CTA */}
-          <a
-            href={whatsappUrl}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="petdesk-pill motion-press mt-4 flex w-full items-center justify-center gap-2 bg-[#25D366] px-5 py-3.5 text-sm font-extrabold text-[#ffffff] shadow-sm transition hover:brightness-95"
+          {/* DuitNow QR Checkout CTA */}
+          <button
+            type="button"
+            onClick={() => setQrSheetOpen(true)}
+            className="petdesk-pill motion-press mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#F5842B] to-[#E56817] px-5 py-3.5 text-sm font-extrabold text-[#ffffff] shadow-sm transition hover:brightness-105 cursor-pointer"
           >
-            <MessageCircle className="h-4.5 w-4.5 shrink-0" />
+            <QrCode className="h-4.5 w-4.5 shrink-0" />
             <span>{ctaLabel}</span>
-            <ExternalLink className="h-3.5 w-3.5 shrink-0 opacity-90" />
-          </a>
+          </button>
 
           <p className="mt-2.5 text-center text-xs font-medium text-[var(--color-text-soft)]">
             {t('plus.whatsappPaymentNote')}
@@ -296,6 +282,14 @@ export function PlusPage() {
           </div>
         </section>
       </div>
+
+      <DuitNowCheckoutSheet
+        open={qrSheetOpen}
+        interval={selectedInterval}
+        isRenewal={isPlus}
+        whatsappPhone={billingQuery.data?.catalog.whatsappPhone}
+        onClose={() => setQrSheetOpen(false)}
+      />
     </AppShell>
   )
 }

@@ -1844,6 +1844,32 @@ export const api = {
 
   // PetDesk Plus Billing
   getBillingSummary: () => requestJson<BillingSummaryResponse>('/api/billing/me'),
+
+  getAdminPlusUsers: (params?: { q?: string; filter?: 'all' | 'plus'; limit?: number }) => {
+    const qs = new URLSearchParams()
+    if (params?.q) qs.set('q', params.q)
+    if (params?.filter) qs.set('filter', params.filter)
+    if (params?.limit) qs.set('limit', String(params.limit))
+    const query = qs.toString()
+    return requestJson<AdminPlusUsersResponse>(`/api/admin/plus/users${query ? `?${query}` : ''}`)
+  },
+
+  grantAdminPlus: (userId: string, body: { interval: BillingInterval; bonusDays?: number }) =>
+    requestJson<{ user: AdminPlusUserItem; daysGranted: number }>(
+      `/api/admin/plus/users/${encodeURIComponent(userId)}/grant`,
+      {
+        method: 'POST',
+        body: JSON.stringify(body),
+      },
+    ),
+
+  revokeAdminPlus: (userId: string) =>
+    requestJson<{ user: AdminPlusUserItem }>(
+      `/api/admin/plus/users/${encodeURIComponent(userId)}/revoke`,
+      {
+        method: 'POST',
+      },
+    ),
 }
 
 export type BillingInterval = 'MONTHLY' | 'YEARLY'
@@ -1877,6 +1903,26 @@ export interface BillingSummaryResponse {
       YEARLY: BillingPlanInfo
     }
   }
+}
+
+export interface AdminPlusUserItem {
+  id: string
+  displayName: string
+  email: string | null
+  avatarUrl: string | null
+  referralCode: string | null
+  plan: 'FREE' | 'PLUS'
+  isPlus: boolean
+  planInterval: BillingInterval | null
+  planExpiresAt: string | null
+  daysRemaining: number | null
+  createdAt: string
+  lastActiveAt: string | null
+}
+
+export interface AdminPlusUsersResponse {
+  items: AdminPlusUserItem[]
+  activePlusCount: number
 }
 
 export interface UploadedPhotoResult {

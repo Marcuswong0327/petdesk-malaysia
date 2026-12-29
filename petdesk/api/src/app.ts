@@ -24,6 +24,7 @@ import { rewardsRouter } from './routes/rewards.js'
 import { adminRewardsRouter } from './routes/adminRewards.js'
 import { feedbackRouter } from './routes/feedback.js'
 import { adminFeedbackRouter } from './routes/adminFeedback.js'
+import { adminPlusRouter } from './routes/adminPlus.js'
 import { billingRouter } from './routes/billing.js'
 
 export function createApp() {
@@ -83,6 +84,7 @@ export function createApp() {
   app.use('/api/admin', adminReferralsRouter)
   app.use('/api/admin', adminRewardsRouter)
   app.use('/api/admin', adminFeedbackRouter)
+  app.use('/api/admin', adminPlusRouter)
   app.use('/api', commentsRouter)
 
   app.use((_req, res) => {

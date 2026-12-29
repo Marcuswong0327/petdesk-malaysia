@@ -16,6 +16,7 @@ describe('plusWhatsapp helpers', () => {
 
     expect(url.startsWith(`https://wa.me/${DEFAULT_PLUS_WHATSAPP_PHONE}?text=`)).toBe(true)
     const decoded = decodeURIComponent(url.split('?text=')[1] ?? '')
+    expect(decoded).toContain('DuitNow QR')
     expect(decoded).toContain('upgrade to PetDesk Plus')
     expect(decoded).toContain('Yearly Pass (RM 79 / year)')
     expect(decoded).toContain('Marcus Wong (marcus@example.com)')
@@ -30,7 +31,7 @@ describe('plusWhatsapp helpers', () => {
       referralCode: 'AINA88',
     })
 
-    expect(msg).toContain('extend my PetDesk Plus pass')
+    expect(msg).toContain('extend PetDesk Plus')
     expect(msg).toContain('Monthly Pass (RM 9.90 / month)')
     expect(msg).toContain('Aina (Code: AINA88)')
   })
@@ -42,7 +43,7 @@ describe('plusWhatsapp helpers', () => {
       displayName: '小明',
       userId: 'usr_123',
     })
-    expect(zh).toContain('升级到 PetDesk Plus')
+    expect(zh).toContain('升级 PetDesk Plus')
     expect(zh).toContain('RM 79')
     expect(zh).toContain('小明 (ID: usr_123)')
 
