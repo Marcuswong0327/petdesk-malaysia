@@ -3,18 +3,22 @@ import { createPortal } from 'react-dom'
 import {
   CheckCircle2,
   Download,
+  Loader2,
   Lock,
   MessageCircle,
   QrCode,
   ShieldCheck,
   X,
 } from 'lucide-react'
+import { useQuery } from '@tanstack/react-query'
 import type { BillingInterval } from '../../lib/api'
 import { useAuth } from '../../contexts/AuthContext'
 import { useLanguage } from '../../contexts/LanguageContext'
+import { useToast } from '../../contexts/ToastContext'
 import { useBodyScrollLock } from '../../hooks/useBodyScrollLock'
 import { useSheetSwipeToDismiss } from '../../hooks/useSheetSwipeToDismiss'
 import { buildPlusUpgradeWhatsAppUrl } from '../../lib/plusWhatsapp'
+import { preloadQrImageBlob, saveQrImageToDevice } from '../../lib/saveQrImage'
 
 interface DuitNowCheckoutSheetProps {
   open: boolean
@@ -37,8 +41,11 @@ function DuitNowCheckoutSheetInner({
 }: Omit<DuitNowCheckoutSheetProps, 'open'>) {
   const { user } = useAuth()
   const { language, t } = useLanguage()
+  const { showToast } = useToast()
   const [closing, setClosing] = useState(false)
+  const [savingQr, setSavingQr] = useState(false)
   const [savedQr, setSavedQr] = useState(false)
+  const [showLongPressHint, setShowLongPressHint] = useState(false)
 
   useBodyScrollLock(true)
 
@@ -57,6 +64,35 @@ function DuitNowCheckoutSheetInner({
   }, [])
 
   const requestClose = () => setClosing(true)
+
+  const qrBlobQuery = useQuery({
+    queryKey: ['duitnow-qr-blob'],
+    queryFn: () => preloadQrImageBlob('/duitnow-plus-qr.png'),
+    staleTime: Infinity,
+  })
+
+  const handleSaveQr = async () => {
+    if (savingQr) return
+    setSavingQr(true)
+    try {
+      const result = await saveQrImageToDevice('/duitnow-plus-qr.png', 'petdesk-duitnow-qr.png', {
+        preloadedBlob: qrBlobQuery.data ?? null,
+      })
+      if (result === 'downloaded' || result === 'shared') {
+        setSavedQr(true)
+        setShowLongPressHint(false)
+        if (result === 'downloaded') {
+          showToast({ message: t('plus.qrSavedToast'), tone: 'success' })
+        }
+      } else if (result === 'fallback-longpress') {
+        setShowLongPressHint(true)
+      }
+    } catch {
+      setShowLongPressHint(true)
+    } finally {
+      setSavingQr(false)
+    }
+  }
 
   const isYearly = interval === 'YEARLY'
   const amountLabel = isYearly ? 'RM 79.00' : 'RM 9.90'
@@ -163,25 +199,34 @@ function DuitNowCheckoutSheetInner({
               <img
                 src="/duitnow-plus-qr.png"
                 alt="DuitNow QR"
-                className="h-auto w-full rounded-xl object-contain"
+                className="h-auto w-full select-auto rounded-xl object-contain"
+                style={{ WebkitTouchCallout: 'default' }}
               />
             </div>
 
             <div className="mt-3 flex justify-center">
-              <a
-                href="/duitnow-plus-qr.png"
-                download="petdesk-duitnow-qr.png"
-                onClick={() => setSavedQr(true)}
-                className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-4 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)]"
+              <button
+                type="button"
+                disabled={savingQr}
+                onClick={() => void handleSaveQr()}
+                className="petdesk-pill motion-press inline-flex items-center gap-1.5 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-4 py-2 text-xs font-bold text-[var(--color-text)] hover:border-[var(--color-primary)] disabled:opacity-60 cursor-pointer"
               >
-                {savedQr ? (
+                {savingQr ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin text-[var(--color-primary)]" />
+                ) : savedQr ? (
                   <CheckCircle2 className="motion-pop h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                 ) : (
                   <Download className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                 )}
                 {savedQr ? t('plus.qrSaved') : t('plus.qrSaveButton')}
-              </a>
+              </button>
             </div>
+
+            {showLongPressHint && (
+              <p className="mt-2 text-xs font-semibold text-[var(--color-primary)]">
+                {t('plus.qrLongPressHint')}
+              </p>
+            )}
 
             <p className="mt-2.5 text-[11px] text-[var(--color-text-muted)]">
               {t('plus.qrSupportedBanks')}

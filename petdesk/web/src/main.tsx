@@ -11,8 +11,19 @@ import { NotificationProvider } from './contexts/NotificationContext'
 import { ToastProvider } from './contexts/ToastContext'
 import { UploadQueueProvider } from './contexts/UploadQueueContext'
 import { AppErrorBoundary } from './components/Common/AppErrorBoundary'
+import { registerPetDeskServiceWorker } from './lib/pushNotifications'
 import App from './App'
 import './index.css'
+
+if (import.meta.env.PROD && typeof window !== 'undefined') {
+  window.addEventListener(
+    'load',
+    () => {
+      void registerPetDeskServiceWorker().catch(() => {})
+    },
+    { once: true },
+  )
+}
 
 const queryClient = new QueryClient({
   defaultOptions: {

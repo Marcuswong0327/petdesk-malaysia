@@ -1089,6 +1089,8 @@ export const en = {
   'plus.qrAccountLabel': 'Account',
   'plus.qrSaveButton': 'Save QR',
   'plus.qrSaved': 'QR saved',
+  'plus.qrSavedToast': 'QR saved to your phone.',
+  'plus.qrLongPressHint': 'Press and hold the QR image, then tap Save to Photos.',
   'plus.qrSupportedBanks': "Accepted by Maybank MAE, CIMB, Public Bank, Touch 'n Go, and GrabPay.",
   'plus.qrGuide1': 'Save or scan the QR code in your banking app or e-wallet.',
   'plus.qrGuide2': 'Transfer {{amount}}.',
