@@ -33,6 +33,7 @@ import {
 } from '../lib/api'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useToast } from '../contexts/ToastContext'
 import { useDmStream } from '../hooks/useDmStream'
@@ -611,7 +612,7 @@ export function ChatThreadPage() {
                               ring={hasCustomPetAvatar(petMeta.avatarUrl)}
                             />
                             <div className="min-w-0">
-                              <span className="inline-flex items-center gap-1 text-[10px] font-extrabold uppercase tracking-wide text-[var(--color-primary)]">
+                              <span className="inline-flex items-center gap-1 text-[11px] font-bold text-[var(--color-primary)]">
                                 <PawPrint className="h-3 w-3" />
                                 {t('messages.petCardLabel')}
                               </span>
@@ -620,7 +621,7 @@ export function ChatThreadPage() {
                               </p>
                               <p className="truncate text-[11px] text-[var(--color-text-muted)]">
                                 {getLocalizedSpeciesLabel(language, petMeta.species)}
-                                {petMeta.breed ? ` · ${petMeta.breed}` : ''}
+                                {petMeta.breed ? `, ${petMeta.breed}` : ''}
                               </p>
                               {petMeta.birthdate && (
                                 <p className="text-[10px] text-[var(--color-text-muted)]">
@@ -755,12 +756,15 @@ export function ChatThreadPage() {
                 <div className="motion-modal-enter flex items-start justify-between gap-2 rounded-2xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs dark:border-amber-500/30 dark:bg-amber-500/15">
                   <div className="flex items-start gap-2">
                     <Sparkles className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-300" />
-                    <p className="text-amber-900 dark:text-amber-200">
-                      {t('messages.plusPhotoNote', {
-                        free: freePhotoLimit,
-                        plus: plusPhotoLimit,
-                      })}
-                    </p>
+                    <div>
+                      <p className="text-amber-900 dark:text-amber-200">
+                        {t('messages.plusPhotoNote', {
+                          free: freePhotoLimit,
+                          plus: plusPhotoLimit,
+                        })}
+                      </p>
+                      <PlusUpgradeButton compact className="mt-1.5" />
+                    </div>
                   </div>
                   <button
                     type="button"
@@ -836,7 +840,7 @@ export function ChatThreadPage() {
 
                     {petPickerOpen && (
                       <div className="motion-dropdown-enter absolute bottom-11 left-0 z-30 w-56 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl">
-                        <p className="px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+                        <p className="px-2 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
                           {t('messages.sendPetCardHeading')}
                         </p>
                         <div className="mt-1 space-y-1">

@@ -3,6 +3,11 @@ import { prisma } from '../lib/prisma.js'
 import { HttpError } from '../lib/errors.js'
 import { sendMulticastPush } from '../lib/firebaseAdmin.js'
 import {
+  buildPlusExpiringNotification,
+  getDaysRemaining,
+  PLUS_EXPIRY_REMINDER_LEAD_MS,
+} from '../lib/billingRules.js'
+import {
   buildReminderDueNotification,
   chunkArray,
   getInactiveCutoffDate,
@@ -43,6 +48,8 @@ function isTypeAllowedByPreference(type: NotificationType, prefs: RecipientPrefe
   switch (type) {
     case 'WELCOME':
     case 'PET_FAMILY_JOINED':
+    case 'PLUS_ACTIVATED':
+    case 'PLUS_EXPIRING':
       return true
     case 'POST_LIKE':
     case 'COMMENT_LIKE':
@@ -697,8 +704,155 @@ export async function dispatchDueReminders(now: Date = new Date()): Promise<Disp
   }
 }
 
+/**
+ * Atomically claims active PetDesk Plus users expiring within 3 days who have not yet
+ * been reminded for their current `planExpiresAt` cycle, creates localized in-app
+ * notifications, and dispatches FCM push notifications post-commit.
+ */
+export async function dispatchExpiringPlusReminders(now: Date = new Date()): Promise<{
+  claimedCount: number
+  notifiedCount: number
+  pushAttemptedCount: number
+  pushSentCount: number
+}> {
+  const windowEnd = new Date(now.getTime() + PLUS_EXPIRY_REMINDER_LEAD_MS)
+
+  const claimed = await prisma.$transaction(async (tx) => {
+    const users = await tx.$queryRaw<
+      Array<{ id: string; locale: string; plan_expires_at: Date }>
+    >`
+      SELECT id, locale, plan_expires_at
+      FROM "users"
+      WHERE UPPER(plan) IN ('PLUS', 'PRO')
+        AND plan_expires_at IS NOT NULL
+        AND plan_expires_at > ${now}
+        AND plan_expires_at <= ${windowEnd}
+        AND (
+          plan_expiry_reminder_sent_for IS NULL
+          OR plan_expiry_reminder_sent_for < plan_expires_at
+        )
+      ORDER BY plan_expires_at ASC
+      LIMIT 50
+      FOR UPDATE SKIP LOCKED
+    `
+
+    if (users.length === 0) {
+      return [] as Array<{
+        id: string
+        userId: string
+        type: string
+        title: string
+        body: string
+        targetUrl: string
+      }>
+    }
+
+    const created: Array<{
+      id: string
+      userId: string
+      type: string
+      title: string
+      body: string
+      targetUrl: string
+    }> = []
+
+    for (const user of users) {
+      const daysLeft = getDaysRemaining(user.plan_expires_at, now) ?? 1
+      const copy = buildPlusExpiringNotification(user.locale, daysLeft, user.plan_expires_at)
+
+      await tx.user.update({
+        where: { id: user.id },
+        data: { planExpiryReminderSentFor: user.plan_expires_at },
+        select: { id: true },
+      })
+
+      const notif = await tx.notification.create({
+        data: {
+          userId: user.id,
+          actorId: null,
+          type: 'PLUS_EXPIRING',
+          title: copy.title,
+          body: copy.body,
+          targetUrl: copy.targetUrl,
+        },
+        select: {
+          id: true,
+          userId: true,
+          type: true,
+          title: true,
+          body: true,
+          targetUrl: true,
+        },
+      })
+      created.push(notif)
+    }
+
+    return created
+  })
+
+  // Post-commit FCM push dispatch (strictly outside $transaction per AGENTS.md Section 2.3)
+  let pushAttemptedCount = 0
+  let pushSentCount = 0
+
+  if (claimed.length > 0) {
+    const userIds = claimed.map((c) => c.userId)
+    const [devices, unreadGroups] = await Promise.all([
+      prisma.pushDevice.findMany({
+        where: { userId: { in: userIds } },
+        select: { userId: true, token: true },
+      }),
+      prisma.notification.groupBy({
+        by: ['userId'],
+        where: { userId: { in: userIds }, readAt: null },
+        _count: { _all: true },
+      }),
+    ])
+
+    const tokensByUser = new Map<string, string[]>()
+    for (const d of devices) {
+      const list = tokensByUser.get(d.userId) ?? []
+      list.push(d.token)
+      tokensByUser.set(d.userId, list)
+    }
+
+    const unreadByUser = new Map<string, number>()
+    for (const g of unreadGroups) {
+      unreadByUser.set(g.userId, g._count._all)
+    }
+
+    const invalidTokens: string[] = []
+    for (const notif of claimed) {
+      const tokens = tokensByUser.get(notif.userId)
+      if (!tokens || tokens.length === 0) continue
+      const pushRes = await sendMulticastPush(tokens, {
+        title: notif.title,
+        body: notif.body,
+        targetUrl: notif.targetUrl,
+        type: notif.type,
+        notificationId: notif.id,
+        unreadCount: unreadByUser.get(notif.userId),
+      })
+      pushAttemptedCount += pushRes.attempted
+      pushSentCount += pushRes.sent
+      invalidTokens.push(...pushRes.invalidTokens)
+    }
+
+    await pruneInvalidPushTokens(invalidTokens)
+  }
+
+  return {
+    claimedCount: claimed.length,
+    notifiedCount: claimed.length,
+    pushAttemptedCount,
+    pushSentCount,
+  }
+}
+
+const PLUS_EXPIRY_CHECK_INTERVAL_MS = 5 * 60 * 1000
+
 export function startReminderScheduler(intervalMs: number): () => void {
   let running = false
+  let lastPlusExpiryCheckAt = 0
 
   const tick = async () => {
     if (running) return
@@ -709,6 +863,17 @@ export function startReminderScheduler(intervalMs: number): () => void {
         console.log(
           `[petdesk-api] dispatched ${result.notifiedCount} due reminder notification(s) (${result.pushSentCount}/${result.pushAttemptedCount} pushes sent)`,
         )
+      }
+
+      const nowMs = Date.now()
+      if (nowMs - lastPlusExpiryCheckAt >= PLUS_EXPIRY_CHECK_INTERVAL_MS) {
+        lastPlusExpiryCheckAt = nowMs
+        const plusResult = await dispatchExpiringPlusReminders(new Date(nowMs))
+        if (plusResult.notifiedCount > 0) {
+          console.log(
+            `[petdesk-api] dispatched ${plusResult.notifiedCount} PetDesk Plus 3-day expiry reminder(s) (${plusResult.pushSentCount}/${plusResult.pushAttemptedCount} pushes sent)`,
+          )
+        }
       }
     } catch (err) {
       console.warn(

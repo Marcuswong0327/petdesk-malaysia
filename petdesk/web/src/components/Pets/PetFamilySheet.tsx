@@ -25,6 +25,7 @@ import { getLocalizedSpeciesLabel } from '../../i18n'
 import { hasCustomPetAvatar } from '../../lib/mochiAvatar'
 import { Avatar } from '../Common/Avatar'
 import { PetAvatar } from './PetAvatar'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 
 export interface PetFamilySheetProps {
   open: boolean
@@ -214,15 +215,17 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                     {t('family.sheetTitle', { name: pet.name })}
                   </h2>
                 </div>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  {getLocalizedSpeciesLabel(language, pet.species)}
-                  {quota
-                    ? ` · ${t('family.coParentCount', {
+                <div className="flex flex-wrap items-center gap-x-2 text-xs text-[var(--color-text-muted)]">
+                  <span>{getLocalizedSpeciesLabel(language, pet.species)}</span>
+                  {quota && (
+                    <span>
+                      {t('family.coParentCount', {
                         count: quota.currentCoParents,
                         limit: quota.effectiveLimit,
-                      })}`
-                    : ''}
-                </p>
+                      })}
+                    </span>
+                  )}
+                </div>
               </div>
             </div>
 
@@ -262,7 +265,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
               {/* Members Section */}
               <div>
                 <div className="mb-2 flex items-center justify-between">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  <h3 className="text-xs font-bold text-[var(--color-text-soft)]">
                     {t('family.membersHeading', { count: data.members.length + 1 })}
                   </h3>
                   <span className="rounded-full bg-[var(--color-cream-soft)] px-2.5 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
@@ -375,7 +378,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
               {/* Owner Invite Section */}
               {isOwner && (
                 <div className="border-t border-[var(--color-divider)] pt-4">
-                  <h3 className="text-xs font-extrabold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  <h3 className="text-xs font-bold text-[var(--color-text-soft)]">
                     {t('family.inviteHeading')}
                   </h3>
 
@@ -393,6 +396,7 @@ function PetFamilySheetInner({ pet, onClose, onLeftPet }: InnerProps) {
                               plus: data.quota.plusLimit,
                             })}
                           </p>
+                          <PlusUpgradeButton onNavigate={onClose} />
                         </div>
                       </div>
                     </div>

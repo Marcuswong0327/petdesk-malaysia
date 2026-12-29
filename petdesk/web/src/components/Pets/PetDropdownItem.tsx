@@ -58,12 +58,16 @@ export function PetDropdownItem({
               {pet.name}
             </span>
             <span
-              className={`block font-medium text-[var(--color-text-muted)] ${
+              className={`flex items-center gap-1.5 font-medium text-[var(--color-text-muted)] ${
                 avatarSize === 'md' ? 'text-[11px]' : 'text-[10px]'
               }`}
             >
-              {getLocalizedSpeciesLabel(language, pet.species)}
-              {isShared ? ` · ${t('family.sharedBadge')}` : ''}
+              <span>{getLocalizedSpeciesLabel(language, pet.species)}</span>
+              {isShared && (
+                <span className="rounded-full bg-[var(--color-secondary-soft)] px-1.5 py-0.2 text-[9px] font-bold text-[var(--color-secondary-hover)]">
+                  {t('family.sharedBadge')}
+                </span>
+              )}
             </span>
           </span>
         </span>

@@ -13,6 +13,8 @@ export interface UserProfile {
   followersCount: number
   followingCount: number
   plan?: string
+  planInterval?: string | null
+  planExpiresAt?: string | null
   locale?: LanguageCode
   theme?: ThemePreference
   referralCode?: string | null
@@ -313,6 +315,8 @@ export type NotificationType =
   | 'REMINDER_DUE'
   | 'PET_FAMILY_JOINED'
   | 'DIRECT_MESSAGE'
+  | 'PLUS_ACTIVATED'
+  | 'PLUS_EXPIRING'
   | 'PROMO'
   | 'GIFT'
   | 'DEAL'
@@ -1837,6 +1841,41 @@ export const api = {
         body: JSON.stringify({ status }),
       },
     ),
+
+  // PetDesk Plus Billing
+  getBillingSummary: () => requestJson<BillingSummaryResponse>('/api/billing/me'),
+}
+
+export type BillingInterval = 'MONTHLY' | 'YEARLY'
+
+export interface BillingPlanInfo {
+  interval: BillingInterval
+  amountCents: number
+  amountDecimal: string
+  currency: 'MYR'
+  durationDays: number
+  effectiveMonthlyCents: number
+  savingsPercent: number
+}
+
+export interface BillingSubscriptionStatus {
+  plan: 'FREE' | 'PLUS'
+  isPlus: boolean
+  interval: BillingInterval | null
+  expiresAt: string | null
+  daysRemaining: number | null
+}
+
+export interface BillingSummaryResponse {
+  subscription: BillingSubscriptionStatus
+  catalog: {
+    currency: 'MYR'
+    checkoutEnabled: boolean
+    plans: {
+      MONTHLY: BillingPlanInfo
+      YEARLY: BillingPlanInfo
+    }
+  }
 }
 
 export interface UploadedPhotoResult {

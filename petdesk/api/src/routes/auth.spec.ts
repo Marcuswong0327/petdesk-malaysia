@@ -25,6 +25,7 @@ const {
 vi.mock('../middleware/auth.js', () => ({
   extractVerifiedIdentity: mockExtractVerifiedIdentity,
   upsertUserFromIdentity: mockUpsertUserFromIdentity,
+  toAuthedUser: (row: Record<string, unknown>, isAdmin: boolean) => ({ ...row, isAdmin }),
   USER_SELECT: { id: true },
 }))
 

@@ -22,6 +22,7 @@ import { useSheetSwipeToDismiss } from '../hooks/useSheetSwipeToDismiss'
 import { formatRelativeTime } from '../lib/time'
 import { AppShell } from '../components/Layout/AppShell'
 import { Avatar } from '../components/Common/Avatar'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 
 function NewMessageSheet({
   open,
@@ -168,6 +169,7 @@ function NewMessageSheetInner({ onClose }: { onClose: () => void }) {
                   {t('messages.plusRequestsTitle')}
                 </p>
                 <p className="mt-0.5 text-amber-800 dark:text-amber-200/90">{plusLimitMsg}</p>
+                <PlusUpgradeButton onNavigate={onClose} />
               </div>
             </div>
           )}
@@ -274,14 +276,9 @@ export function MessagesPage() {
       {/* Calm Header + Tabs */}
       <section className="petdesk-card overflow-hidden p-4 sm:p-5">
         <div className="flex items-center justify-between gap-2">
-          <div>
-            <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
-              {t('nav.messages')}
-            </h1>
-            <p className="text-xs text-[var(--color-text-muted)]">
-              {t('messages.subtitle')}
-            </p>
-          </div>
+          <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
+            {t('nav.messages')}
+          </h1>
 
           <button
             type="button"

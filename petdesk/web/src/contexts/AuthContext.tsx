@@ -5,8 +5,11 @@ import {
   getFirebaseAuth,
   isFirebaseConfigured,
   resolveFirebaseRedirectResult,
+  sendPasswordReset as sendFirebasePasswordReset,
+  signInWithEmailPassword,
   signInWithGoogleOneClick,
   signOutFirebase,
+  signUpWithEmailPassword,
 } from '../lib/firebase'
 import { api, setAuthHeaderProvider, type UserProfile } from '../lib/api'
 import {
@@ -48,6 +51,9 @@ interface AuthContextValue {
   authMode: 'firebase' | 'dev-demo'
   authError: string | null
   signInWithGoogle: () => Promise<void>
+  signInWithEmail: (email: string, password: string) => Promise<void>
+  signUpWithEmail: (input: { name: string; email: string; password: string }) => Promise<void>
+  sendPasswordReset: (email: string) => Promise<void>
   signInDemo: () => Promise<void>
   signOut: () => Promise<void>
   refreshUser: () => Promise<void>
@@ -61,6 +67,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const { hydrateFromAccount: hydrateTheme } = useTheme()
   const [firebaseUser, setFirebaseUser] = useState<FirebaseUser | null>(null)
   const [firebaseReady, setFirebaseReady] = useState<boolean>(() => !isFirebaseConfigured)
+  const [isUpdatingProfile, setIsUpdatingProfile] = useState(false)
   const [redirectError, setRedirectError] = useState<string | null>(null)
   const [devSession, setDevSession] = useState<DevSession | null>(() =>
     isFirebaseConfigured ? null : readDevSession(),
@@ -150,7 +157,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       }
       return res.user
     },
-    enabled: Boolean(sessionKey) && firebaseReady,
+    enabled: Boolean(sessionKey) && firebaseReady && !isUpdatingProfile,
     staleTime: 60_000,
     retry: 1,
   })
@@ -178,6 +185,26 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const signInWithGoogle = async () => {
     setRedirectError(null)
     await signInWithGoogleOneClick()
+  }
+
+  const signInWithEmail = async (email: string, password: string) => {
+    setRedirectError(null)
+    await signInWithEmailPassword(email, password)
+  }
+
+  const signUpWithEmail = async (input: { name: string; email: string; password: string }) => {
+    setRedirectError(null)
+    setIsUpdatingProfile(true)
+    try {
+      await signUpWithEmailPassword(input)
+    } finally {
+      setIsUpdatingProfile(false)
+    }
+  }
+
+  const sendPasswordReset = async (email: string) => {
+    setRedirectError(null)
+    await sendFirebasePasswordReset(email)
   }
 
   const signInDemo = async () => {
@@ -213,7 +240,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await queryClient.invalidateQueries({ queryKey: ['auth', 'me'] })
   }
 
-  const isLoading = !firebaseReady || (Boolean(sessionKey) && profileQuery.isLoading)
+  const isLoading =
+    !firebaseReady || isUpdatingProfile || (Boolean(sessionKey) && profileQuery.isLoading)
   const user = sessionKey ? (profileQuery.data ?? null) : null
   const syncError =
     sessionKey && profileQuery.error instanceof Error ? profileQuery.error.message : null
@@ -228,6 +256,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         authMode: isFirebaseConfigured ? 'firebase' : 'dev-demo',
         authError,
         signInWithGoogle,
+        signInWithEmail,
+        signUpWithEmail,
+        sendPasswordReset,
         signInDemo,
         signOut,
         refreshUser,

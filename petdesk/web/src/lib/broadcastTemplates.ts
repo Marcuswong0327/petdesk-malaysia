@@ -167,7 +167,7 @@ export const BROADCAST_TEMPLATES: readonly BroadcastTemplate[] = [
     copy: {
       en: {
         title: 'Show off your furbaby today 📸',
-        body: 'Malaysia pet parents are sharing cute weekend moments in Community—post a photo and say hi!',
+        body: 'Pet parents in Malaysia are sharing weekend moments in Community. Post a photo and say hi.',
       },
       zh: {
         title: '周末来晒晒你的毛孩吧 📸',
@@ -175,7 +175,7 @@ export const BROADCAST_TEMPLATES: readonly BroadcastTemplate[] = [
       },
       ms: {
         title: 'Jom kongsi gambar comel si bulus 📸',
-        body: 'Ramai pencinta haiwan di Malaysia sedang kongsi momen hujung minggu—muat naik foto anda hari ini!',
+        body: 'Ramai pemilik haiwan di Malaysia berkongsi momen hujung minggu. Muat naik foto anda hari ini.',
       },
     },
   },
@@ -189,7 +189,7 @@ export const BROADCAST_TEMPLATES: readonly BroadcastTemplate[] = [
     copy: {
       en: {
         title: 'Got a pet care question? 💬',
-        body: 'Ask fellow Malaysia dog & cat parents about food, grooming, or vet tips—someone has been through it too!',
+        body: 'Ask dog and cat owners in Malaysia about food, grooming, or vet tips.',
       },
       zh: {
         title: '养宠遇到小难题了吗？💬',

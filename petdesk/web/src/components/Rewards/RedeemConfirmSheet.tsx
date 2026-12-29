@@ -107,7 +107,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-black/15 sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-soft)]">
+              <p className="text-xs font-semibold text-[var(--color-text-soft)]">
                 {completedRedemption
                   ? t('redeemSheet.pointsRedeemed')
                   : t('redeemSheet.confirmExchange')}
@@ -178,7 +178,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
 
               <div className="grid grid-cols-3 gap-2 rounded-2xl bg-[var(--color-cream-soft)] p-3 text-center">
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">
+                  <p className="text-[11px] font-semibold text-[var(--color-text-muted)]">
                     {t('redeemSheet.current')}
                   </p>
                   <p className="font-heading text-sm font-extrabold text-[var(--color-text)]">
@@ -186,7 +186,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">
+                  <p className="text-[11px] font-semibold text-[var(--color-text-muted)]">
                     {t('redeemSheet.giftCost')}
                   </p>
                   <p className="font-heading text-sm font-extrabold text-[var(--color-primary)]">
@@ -194,7 +194,7 @@ export function RedeemConfirmSheet({ item, currentPoints, onClose }: RedeemConfi
                   </p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-bold uppercase text-[var(--color-text-muted)]">
+                  <p className="text-[11px] font-semibold text-[var(--color-text-muted)]">
                     {t('redeemSheet.after')}
                   </p>
                   <p className="font-heading text-sm font-extrabold text-emerald-700 dark:text-emerald-400">

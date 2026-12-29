@@ -59,7 +59,7 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <div className="flex items-center gap-3.5 min-w-0">
           <Avatar name={user.displayName} src={user.avatarUrl} size="lg" />
           <div className="min-w-0">
-            <p className="text-xs font-semibold uppercase tracking-wide text-[var(--color-text-muted)]">
+            <p className="text-xs font-medium text-[var(--color-text-muted)]">
               {greeting}
             </p>
             <h2 className="truncate font-heading text-xl font-bold text-[var(--color-text)]">
@@ -71,13 +71,16 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
         <Link
           to="/rewards"
           aria-label={t('dashboard.openRewardsAria')}
-          className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-1.5 border border-orange-200 bg-gradient-to-r from-[#FFF6EB] to-[#FFEDD8] px-2.5 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] shadow-2xs hover:border-[var(--color-primary)] dark:border-orange-500/35 dark:from-[#33241B] dark:to-[#2B1F18]"
+          className="petdesk-pill motion-press inline-flex shrink-0 items-center gap-2.5 border border-orange-200 bg-gradient-to-r from-[#FFF6EB] to-[#FFEDD8] px-3 py-1.5 text-[11px] font-extrabold text-[var(--color-primary)] shadow-2xs hover:border-[var(--color-primary)] dark:border-orange-500/35 dark:from-[#33241B] dark:to-[#2B1F18]"
         >
-          <Gift className="h-3.5 w-3.5 shrink-0" />
-          <span>{t('common.ptsValue', { count: points })}</span>
-          <span className="text-orange-300 dark:text-orange-500/50">·</span>
-          <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
-          <span>{t('dashboard.streakDaysShort', { count: streak })}</span>
+          <span className="inline-flex items-center gap-1">
+            <Gift className="h-3.5 w-3.5 shrink-0" />
+            <span>{t('common.ptsValue', { count: points })}</span>
+          </span>
+          <span className="inline-flex items-center gap-1">
+            <Flame className="h-3.5 w-3.5 shrink-0 text-amber-500 dark:text-amber-400" />
+            <span>{t('dashboard.streakDaysShort', { count: streak })}</span>
+          </span>
         </Link>
       </div>
 
@@ -97,9 +100,6 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
                 <div className="min-w-0">
                   <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
                     {t('dashboard.createPetAvatarTitle')}
-                  </p>
-                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
-                    {t('dashboard.createPetAvatarBody')}
                   </p>
                 </div>
               </div>
@@ -121,9 +121,6 @@ export function DashboardCard({ user, onOpenCompose, onOpenReminder }: Dashboard
                 <div className="min-w-0">
                   <p className="font-heading text-xs font-extrabold text-[var(--color-text)]">
                     {t('dashboard.createNamedPetAvatarTitle', { name: pets[0].name })}
-                  </p>
-                  <p className="truncate text-[11px] text-[var(--color-text-muted)]">
-                    {t('dashboard.createNamedPetAvatarBody')}
                   </p>
                 </div>
               </div>

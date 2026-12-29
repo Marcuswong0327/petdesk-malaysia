@@ -31,6 +31,7 @@ import { useLanguage } from '../../contexts/LanguageContext'
 import { useUploadQueue } from '../../contexts/UploadQueueContext'
 import { useToast } from '../../contexts/ToastContext'
 import { getLocalizedSpeciesLabel } from '../../i18n'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 import {
   patchGalleryCache,
   restoreQueryCaches,
@@ -288,7 +289,7 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
                     data-no-pull-refresh
                     className="motion-dropdown-enter absolute left-0 top-11 z-40 max-h-[min(60dvh,22rem)] w-72 max-w-[calc(100vw-3.5rem)] space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl"
                   >
-                    <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                    <p className="px-2.5 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
                       {t('pets.switchPet')}
                     </p>
                     {pets.map((pet) => (
@@ -645,6 +646,7 @@ export function GallerySection({ className = '', headingTag = 'h2' }: GallerySec
                               plusLimit: quota.plusLimit,
                             })}
                           </p>
+                          <PlusUpgradeButton />
                         </div>
                       </div>
                       <button

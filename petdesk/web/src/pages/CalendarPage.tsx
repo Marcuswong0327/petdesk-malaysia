@@ -512,7 +512,7 @@ export function CalendarPage() {
       {/* Live Due-Today Notification Banner (Action + Pet Name) */}
       {dueTodayPending.length > 0 && (
         <section className="mt-4 rounded-2xl border border-[var(--color-primary)]/30 bg-[var(--color-primary-soft)] p-3.5">
-          <div className="flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-[var(--color-primary)]">
+          <div className="flex items-center gap-2 text-xs font-bold text-[var(--color-primary)]">
             <BellRing className="h-4 w-4" />
             <span>{t('calendar.dueTodayHeading', { count: dueTodayPending.length })}</span>
           </div>
@@ -613,7 +613,7 @@ export function CalendarPage() {
             {/* Reminders List */}
             {selectedReminders.length > 0 && (
               <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <p className="text-xs font-bold text-[var(--color-text-soft)]">
                   {t('calendar.remindersHeading', { count: selectedReminders.length })}
                 </p>
                 {selectedReminders.map((rem) => {
@@ -712,7 +712,7 @@ export function CalendarPage() {
             {/* Quick Logs List */}
             {selectedLogs.length > 0 && (
               <div className="space-y-2.5">
-                <p className="text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <p className="text-xs font-bold text-[var(--color-text-soft)]">
                   {t('calendar.quickLogsHeading', { count: selectedLogs.length })}
                 </p>
                 {selectedLogs.map((log) => {

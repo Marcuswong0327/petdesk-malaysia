@@ -19,7 +19,7 @@ export const LANGUAGE_OPTIONS: readonly LanguageOptionMeta[] = [
     shortLabel: 'EN',
     htmlLang: 'en',
     intlLocale: 'en-MY',
-    documentTitle: 'PetDesk — Pet Parents Community',
+    documentTitle: 'PetDesk',
   },
   {
     value: 'zh',
@@ -27,7 +27,7 @@ export const LANGUAGE_OPTIONS: readonly LanguageOptionMeta[] = [
     shortLabel: '中文',
     htmlLang: 'zh-Hans',
     intlLocale: 'zh-CN',
-    documentTitle: 'PetDesk — 宠物家长社区',
+    documentTitle: 'PetDesk',
   },
   {
     value: 'ms',
@@ -35,7 +35,7 @@ export const LANGUAGE_OPTIONS: readonly LanguageOptionMeta[] = [
     shortLabel: 'BM',
     htmlLang: 'ms',
     intlLocale: 'ms-MY',
-    documentTitle: 'PetDesk — Komuniti Ibu Bapa Haiwan',
+    documentTitle: 'PetDesk',
   },
 ] as const
 

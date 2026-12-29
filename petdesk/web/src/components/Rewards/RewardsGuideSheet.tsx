@@ -93,15 +93,10 @@ export function RewardsGuideSheet({ open, onClose }: RewardsGuideSheetProps) {
           className="shrink-0 touch-none select-none bg-gradient-to-r from-[#FFA84C] to-[#F26B21] px-5 py-4 text-white"
         >
           <div className="mx-auto mb-2 h-1 w-10 rounded-full bg-[#ffffff]/40 sm:hidden" />
-          <div className="flex items-start justify-between gap-3">
-            <div>
-              <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
-                {t('rewardsGuide.kicker')}
-              </p>
-              <h2 className="mt-0.5 font-heading text-lg font-extrabold">
-                {t('rewardsGuide.title')}
-              </h2>
-            </div>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="font-heading text-lg font-extrabold">
+              {t('rewardsGuide.title')}
+            </h2>
             <button
               type="button"
               onClick={requestClose}

@@ -228,7 +228,7 @@ export function RewardsPage() {
           <section className="overflow-hidden rounded-3xl bg-gradient-to-br from-[#FFA84C] via-[#F5842B] to-[#E65C1A] p-5 text-white shadow-md">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <p className="text-[11px] font-extrabold uppercase tracking-wider text-white/85">
+                <p className="text-xs font-bold text-white/85">
                   {t('rewards.yourPoints')}
                 </p>
                 <div className="mt-1 flex items-baseline gap-2.5">
@@ -443,9 +443,10 @@ export function RewardsPage() {
                           {habit.completedToday ? (
                             <CheckCircle2 className="motion-pop mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           ) : (
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[var(--color-border)] text-[10px] font-bold text-[var(--color-text-muted)]">
-                              •
-                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="mt-0.5 block h-5 w-5 shrink-0 rounded-full border-2 border-[var(--color-border)]"
+                            />
                           )}
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -547,9 +548,10 @@ export function RewardsPage() {
                           {task.completed ? (
                             <CheckCircle2 className="motion-pop mt-0.5 h-5 w-5 shrink-0 text-emerald-600 dark:text-emerald-400" />
                           ) : (
-                            <span className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-2 border-[var(--color-border)] text-[10px] font-bold text-[var(--color-text-muted)]">
-                              •
-                            </span>
+                            <span
+                              aria-hidden="true"
+                              className="mt-0.5 block h-5 w-5 shrink-0 rounded-full border-2 border-[var(--color-border)]"
+                            />
                           )}
                           <div className="min-w-0">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -622,11 +624,7 @@ export function RewardsPage() {
               <section className="petdesk-card p-5">
                 <div className="flex items-start justify-between gap-3">
                   <div>
-                    <span className="inline-flex items-center gap-1 rounded-full bg-teal-50 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wide text-teal-700 dark:bg-teal-500/20 dark:text-teal-300">
-                      <Users className="h-3 w-3" />
-                      {t('rewards.fastestWayBadge')}
-                    </span>
-                    <h2 className="mt-1.5 font-heading text-base font-extrabold text-[var(--color-text)]">
+                    <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
                       {t('rewards.inviteTenTitle')}
                     </h2>
                     <p className="mt-1 text-xs leading-relaxed text-[var(--color-text-soft)]">
@@ -869,12 +867,14 @@ export function RewardsPage() {
                             <p className="text-xs font-extrabold text-[var(--color-text)]">
                               {r.item.title}
                             </p>
-                            <p className="mt-0.5 text-[11px] text-[var(--color-text-muted)]">
-                              {t('rewards.codeLabel')}{' '}
-                              <strong className="text-[var(--color-text)]">{r.code}</strong> · -
-                              {t('common.ptsValue', { count: r.pointsSpent })} ·{' '}
-                              {new Date(r.createdAt).toLocaleDateString(intlLocale)}
-                            </p>
+                            <div className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--color-text-muted)]">
+                              <span>
+                                {t('rewards.codeLabel')}{' '}
+                                <strong className="text-[var(--color-text)]">{r.code}</strong>
+                              </span>
+                              <span>-{t('common.ptsValue', { count: r.pointsSpent })}</span>
+                              <span>{new Date(r.createdAt).toLocaleDateString(intlLocale)}</span>
+                            </div>
                           </div>
                           <span
                             className={`rounded-full px-2.5 py-0.5 text-[10px] font-extrabold ${redemptionStatusBadge(

@@ -21,6 +21,7 @@ const { mockPrisma, mockTx } = vi.hoisted(() => {
 
 vi.mock('../middleware/auth.js', () => ({
   requireAuth: (_req: Request, _res: Response, next: NextFunction) => next(),
+  toAuthedUser: (row: Record<string, unknown>, isAdmin: boolean) => ({ ...row, isAdmin }),
   USER_SELECT: { id: true, locale: true, theme: true },
 }))
 

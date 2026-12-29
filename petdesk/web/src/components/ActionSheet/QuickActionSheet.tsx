@@ -22,6 +22,7 @@ import { PetAvatar } from '../Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../Pets/PetAvatarEditorSheet'
 import { PetDropdownItem } from '../Pets/PetDropdownItem'
 import { MochiAvatarBuilder } from '../Pets/MochiAvatarBuilder'
+import { PlusUpgradeButton } from '../Billing/PlusUpgradeButton'
 import {
   defaultEarsForSpecies,
   defaultMochiForPet,
@@ -568,7 +569,7 @@ function QuickActionSheetInner({
                       data-sheet-no-drag
                       className="motion-dropdown-enter absolute left-0 top-11 z-40 max-h-[min(55dvh,22rem)] w-72 max-w-[calc(100vw-3.5rem)] touch-pan-y space-y-1 overflow-y-auto overscroll-contain rounded-2xl border border-[var(--color-divider)] bg-[var(--color-surface)] p-2 shadow-xl"
                     >
-                      <p className="px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                      <p className="px-2.5 py-1 text-[11px] font-bold text-[var(--color-text-muted)]">
                         {t('pets.switchPet')}
                       </p>
                       {pets.map((pet) => (
@@ -639,6 +640,7 @@ function QuickActionSheetInner({
                       plus: petQuota.plusLimit,
                     })}
                   </p>
+                  <PlusUpgradeButton onNavigate={onClose} />
                 </div>
               </div>
               <button
@@ -866,6 +868,7 @@ function QuickActionSheetInner({
                           plus: customTypeQuota.plusLimit,
                         })}
                       </p>
+                      <PlusUpgradeButton onNavigate={onClose} />
                     </div>
                   </div>
                   <button
@@ -904,21 +907,25 @@ function QuickActionSheetInner({
                     <h3 className="font-heading text-lg font-bold text-[var(--color-text)]">
                       {t('quickAction.titleCreateLog')}
                     </h3>
-                    <p className="text-xs text-[var(--color-text-muted)]">
-                      {getLocalizedCareCategoryLabel(
-                        language,
-                        selectedLog.categoryKey,
-                        selectedLog.label,
+                    <div className="flex flex-wrap gap-x-2 text-xs text-[var(--color-text-muted)]">
+                      <span>
+                        {getLocalizedCareCategoryLabel(
+                          language,
+                          selectedLog.categoryKey,
+                          selectedLog.label,
+                        )}
+                      </span>
+                      {selectedPet && (
+                        <span>{t('quickAction.dedicatedTo', { name: selectedPet.name })}</span>
                       )}
-                      {selectedPet ? ` · ${t('quickAction.dedicatedTo', { name: selectedPet.name })}` : ''}
-                    </p>
+                    </div>
                   </div>
                 </div>
               </div>
 
               {/* General: Date & Time */}
               <div className="petdesk-card p-4">
-                <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <p className="font-heading text-xs font-bold text-[var(--color-text-soft)]">
                   {t('quickAction.sectionGeneral')}
                 </p>
                 <label className="mt-2.5 block text-xs font-semibold text-[var(--color-text-soft)]">
@@ -935,7 +942,7 @@ function QuickActionSheetInner({
 
               {/* Note */}
               <div className="petdesk-card p-4">
-                <label className="block font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <label className="block font-heading text-xs font-bold text-[var(--color-text-soft)]">
                   {t('quickAction.sectionNote')}
                 </label>
                 <textarea
@@ -951,7 +958,7 @@ function QuickActionSheetInner({
               {/* Upload Image (optional): 1 Free Slot + 3 Locked Paid Slots */}
               <div className="petdesk-card p-4">
                 <div className="flex items-center justify-between">
-                  <p className="font-heading text-xs font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  <p className="font-heading text-xs font-bold text-[var(--color-text-soft)]">
                     {t('quickAction.uploadImageOptional')}
                   </p>
                   <span className="rounded-full bg-[var(--color-cream-soft)] px-2 py-0.5 text-[10px] font-bold text-[var(--color-text-soft)]">
@@ -1012,6 +1019,7 @@ function QuickActionSheetInner({
                       <p className="mt-0.5 text-[11px] text-[var(--color-text-soft)]">
                         {t('quickAction.plusPromptBody')}
                       </p>
+                      <PlusUpgradeButton onNavigate={onClose} />
                     </div>
                     <button
                       type="button"
@@ -1171,7 +1179,7 @@ function QuickActionSheetInner({
               <div className="flex items-center gap-3 rounded-2xl bg-[var(--color-cream-soft)] p-3.5">
                 <BellColorIcon className="h-7 w-7 shrink-0" />
                 <div className="min-w-0">
-                  <p className="text-[10px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                  <p className="text-[11px] font-semibold text-[var(--color-text-muted)]">
                     {t('quickAction.notificationPreview')}
                   </p>
                   <p className="truncate text-sm font-bold text-[var(--color-text)]">

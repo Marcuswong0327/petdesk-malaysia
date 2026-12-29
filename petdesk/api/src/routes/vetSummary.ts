@@ -3,6 +3,7 @@ import { z } from 'zod'
 import { prisma } from '../lib/prisma.js'
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
 import { HttpError, isPrismaErrorCode } from '../lib/errors.js'
+import { resolveActivePlan } from '../lib/billingRules.js'
 import { isProPlan } from '../lib/petSharingRules.js'
 import {
   assertVetShareLinkCapacity,
@@ -63,6 +64,7 @@ async function buildVetSummaryDocument(opts: BuildSummaryOptions) {
         select: {
           displayName: true,
           plan: true,
+          planExpiresAt: true,
         },
       },
       _count: {
@@ -174,7 +176,7 @@ async function buildVetSummaryDocument(opts: BuildSummaryOptions) {
   const categoryBreakdown = buildCategoryBreakdown(serializedLogs)
 
   return {
-    ownerPlan: pet.user.plan,
+    ownerPlan: resolveActivePlan(pet.user.plan, pet.user.planExpiresAt, now),
     summary: {
       generatedAt: now.toISOString(),
       rangeDays: opts.rangeDays,
@@ -287,7 +289,7 @@ vetSummaryRouter.get('/pets/:petId', requireAuth, async (req: AuthedRequest, res
       select: {
         id: true,
         userId: true,
-        user: { select: { plan: true } },
+        user: { select: { plan: true, planExpiresAt: true } },
       },
     })
 
@@ -295,7 +297,12 @@ vetSummaryRouter.get('/pets/:petId', requireAuth, async (req: AuthedRequest, res
       throw new HttpError(404, 'Pet not found', 'NOT_FOUND')
     }
 
-    const effectivePlan = resolveEffectivePlan(petAccess.user.plan, req.user!.plan)
+    const ownerActivePlan = resolveActivePlan(
+      petAccess.user.plan,
+      petAccess.user.planExpiresAt,
+      now,
+    )
+    const effectivePlan = resolveEffectivePlan(ownerActivePlan, req.user!.plan)
     assertVetSummaryRangeAllowed(rangeDays, effectivePlan)
 
     const [{ summary }, activeLinks] = await Promise.all([
@@ -398,10 +405,10 @@ vetSummaryRouter.post('/pets/:petId/links', requireAuth, async (req: AuthedReque
 
       const [owner, activeCount] = await Promise.all([
         lockedPet.user_id === userId
-          ? Promise.resolve({ plan: viewerPlan })
+          ? Promise.resolve({ plan: viewerPlan, planExpiresAt: null })
           : tx.user.findUnique({
               where: { id: lockedPet.user_id },
-              select: { plan: true },
+              select: { plan: true, planExpiresAt: true },
             }),
         tx.vetShareLink.count({
           where: {
@@ -412,7 +419,8 @@ vetSummaryRouter.post('/pets/:petId/links', requireAuth, async (req: AuthedReque
         }),
       ])
 
-      const effectivePlan = resolveEffectivePlan(owner?.plan, viewerPlan)
+      const ownerActivePlan = resolveActivePlan(owner?.plan, owner?.planExpiresAt, now)
+      const effectivePlan = resolveEffectivePlan(ownerActivePlan, viewerPlan)
       assertVetSummaryRangeAllowed(parsed.data.rangeDays, effectivePlan)
       assertVetShareLinkCapacity(activeCount, effectivePlan)
 

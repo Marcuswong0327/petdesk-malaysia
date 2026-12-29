@@ -32,6 +32,7 @@ import { PetAvatar } from '../components/Pets/PetAvatar'
 import { PetAvatarEditorSheet } from '../components/Pets/PetAvatarEditorSheet'
 import { PetDropdownItem } from '../components/Pets/PetDropdownItem'
 import { AddExpenseSheet } from '../components/Pets/AddExpenseSheet'
+import { PlusUpgradeButton } from '../components/Billing/PlusUpgradeButton'
 
 const EXPENSE_BAR_COLORS: Record<ExpenseCategory, string> = {
   VET: '#F5842B',
@@ -149,14 +150,9 @@ export function VaultPage() {
       <section className="overflow-visible rounded-3xl border border-[var(--color-divider)] bg-[var(--color-surface)] shadow-xs">
         <div className="rounded-3xl bg-[var(--color-accent)] px-4 pb-4 pt-4 sm:px-5">
           <div className="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
-                {t('vault.title')}
-              </h1>
-              <p className="text-xs font-medium text-[var(--color-text-soft)]">
-                {t('vault.subtitle')}
-              </p>
-            </div>
+            <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
+              {t('vault.title')}
+            </h1>
 
             {selectedPet && (
               <button
@@ -248,6 +244,7 @@ export function VaultPage() {
                       plus: expensesQuota?.plusMonthlyLimit ?? 200,
                     })}
               </p>
+              <PlusUpgradeButton />
             </div>
           </div>
           <button
@@ -351,7 +348,7 @@ export function VaultPage() {
             {/* Total Spend Readout */}
             <div className="mt-4 flex flex-wrap items-end justify-between gap-2">
               <div>
-                <p className="text-[11px] font-bold uppercase tracking-wide text-[var(--color-text-muted)]">
+                <p className="text-xs font-semibold text-[var(--color-text-muted)]">
                   {t('vault.totalSpend')}
                 </p>
                 <p className="font-heading text-2xl font-extrabold text-[var(--color-text)]">
@@ -445,11 +442,15 @@ export function VaultPage() {
                         </p>
                       </div>
 
-                      <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-[var(--color-text-muted)]">
+                      <div className="mt-1 flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] text-[var(--color-text-muted)]">
                         <span>{formatShortDate(exp.spentAt, language)}</span>
-                        {exp.vendorName && <span>· {exp.vendorName}</span>}
+                        {exp.vendorName && (
+                          <span className="font-medium text-[var(--color-text-soft)]">
+                            {exp.vendorName}
+                          </span>
+                        )}
                         {exp.createdBy.id !== user?.id && (
-                          <span>· {t('family.byMember', { name: exp.createdBy.displayName })}</span>
+                          <span>{t('family.byMember', { name: exp.createdBy.displayName })}</span>
                         )}
                       </div>
 

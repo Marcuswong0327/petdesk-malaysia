@@ -14,6 +14,7 @@ import {
   MessageSquarePlus,
   PawPrint,
   Pencil,
+  Sparkles,
   Trash2,
 } from 'lucide-react'
 import { PostNoteColorIcon, StarCollectionIcon } from '../components/Icons/PetColorIcons'
@@ -244,9 +245,17 @@ export function ProfilePage() {
                 </button>
               </div>
               <div>
-                <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
-                  {user.displayName}
-                </h1>
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <h1 className="font-heading text-xl font-extrabold text-[var(--color-text)]">
+                    {user.displayName}
+                  </h1>
+                  {(user.plan === 'PLUS' || user.plan === 'PRO') && (
+                    <span className="inline-flex items-center gap-1 rounded-full bg-gradient-to-r from-[#F5842B] to-[#E56817] px-2 py-0.5 text-[10px] font-extrabold text-white shadow-2xs">
+                      <Sparkles className="h-2.5 w-2.5" />
+                      Plus
+                    </span>
+                  )}
+                </div>
                 {user.email && (
                   <p className="text-xs text-[var(--color-text-muted)]">{user.email}</p>
                 )}
@@ -437,11 +446,11 @@ export function ProfilePage() {
               <p className="font-heading text-base font-extrabold text-[var(--color-text)]">
                 {t('nav.myPets')}
               </p>
-              <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
-                {pets.length > 0
-                  ? t('profile.quickNav.myPetsCount', { count: pets.length })
-                  : t('profile.quickNav.myPetsSubtitle')}
-              </p>
+              {pets.length > 0 && (
+                <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
+                  {t('profile.quickNav.myPetsCount', { count: pets.length })}
+                </p>
+              )}
             </div>
           </Link>
 
@@ -469,14 +478,57 @@ export function ProfilePage() {
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
-                {(user.pointsBalance ?? 0) > 0
-                  ? t('common.ptsValue', {
-                      count: (user.pointsBalance ?? 0).toLocaleString(intlLocale),
-                    })
-                  : t('profile.quickNav.rewardsSubtitle')}
-              </p>
+              {(user.pointsBalance ?? 0) > 0 && (
+                <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-muted)]">
+                  {t('common.ptsValue', {
+                    count: (user.pointsBalance ?? 0).toLocaleString(intlLocale),
+                  })}
+                </p>
+              )}
             </div>
+          </Link>
+
+          <Link
+            to="/plus"
+            className="petdesk-card motion-press group col-span-2 flex items-center justify-between gap-3 border-amber-200/80 bg-gradient-to-r from-[#FFF8EE] to-[#FFF0DB] p-4 text-left transition hover:border-[var(--color-primary)] dark:border-amber-500/25 dark:from-[#2A2016] dark:to-[#221A12]"
+          >
+            <div className="flex min-w-0 items-center gap-3">
+              <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#F5842B] to-[#E56817] text-white shadow-xs">
+                <Sparkles className="h-5 w-5" />
+              </span>
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <p className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                    {t('plus.profileCardTitle')}
+                  </p>
+                  {user.plan === 'PLUS' || user.plan === 'PRO' ? (
+                    <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-extrabold text-emerald-800 dark:bg-emerald-500/20 dark:text-emerald-300">
+                      {t('plus.activeTitle')}
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                      {t('plus.saveBadge')}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 truncate text-xs font-medium text-[var(--color-text-soft)]">
+                  {user.plan === 'PLUS' || user.plan === 'PRO'
+                    ? user.planExpiresAt
+                      ? t('plus.profileCardActive', {
+                          date: new Intl.DateTimeFormat(intlLocale, {
+                            day: 'numeric',
+                            month: 'short',
+                            year: 'numeric',
+                          }).format(new Date(user.planExpiresAt)),
+                        })
+                      : t('plus.profileCardLifetime')
+                    : t('plus.profileCardSubtitle')}
+                </p>
+              </div>
+            </div>
+            <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--color-surface)] text-[var(--color-text-muted)] shadow-2xs transition group-hover:text-[var(--color-primary)]">
+              <ChevronRight className="h-4 w-4" />
+            </span>
           </Link>
         </div>
       )}
@@ -570,13 +622,8 @@ export function ProfilePage() {
               <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-2xl bg-[var(--color-primary-soft)] text-[var(--color-primary)]">
                 <MessageSquarePlus className="h-4.5 w-4.5" />
               </span>
-              <span className="min-w-0">
-                <span className="block font-heading text-sm font-extrabold text-[var(--color-text)]">
-                  {t('feedback.title')}
-                </span>
-                <span className="block truncate text-xs text-[var(--color-text-muted)]">
-                  {t('feedback.profileCta')}
-                </span>
+              <span className="min-w-0 font-heading text-sm font-extrabold text-[var(--color-text)]">
+                {t('feedback.title')}
               </span>
             </span>
             <ChevronRight className="h-4.5 w-4.5 shrink-0 text-[var(--color-text-muted)]" />

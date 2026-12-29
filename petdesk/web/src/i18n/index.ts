@@ -141,72 +141,72 @@ const STARTER_TASK_TEXT: Record<
 > = {
   ADD_HOMESCREEN: {
     en: {
-      title: 'Add PetDesk to Home Screen',
-      description: 'Install PetDesk as an app on your phone for instant one-tap access.',
+      title: 'Add to Home Screen',
+      description: 'Install PetDesk on your Home Screen.',
     },
     zh: {
-      title: '将 PetDesk 添加到主屏幕',
-      description: '将 PetDesk 安装到手机主屏幕，一键快速打开使用。',
+      title: '添加到主屏幕',
+      description: '将 PetDesk 安装到手机主屏幕。',
     },
     ms: {
-      title: 'Tambah PetDesk ke Skrin Utama',
-      description: 'Pasang PetDesk sebagai aplikasi di telefon untuk akses pantas satu ketikan.',
+      title: 'Tambah ke Skrin Utama',
+      description: 'Pasang PetDesk pada Skrin Utama telefon anda.',
     },
   },
   ENABLE_NOTIFICATIONS: {
     en: {
-      title: 'Enable Push Notifications',
-      description: 'Turn on care reminder and community alerts on your device.',
+      title: 'Enable Push Alerts',
+      description: 'Turn on care reminders and community alerts.',
     },
     zh: {
       title: '开启推送通知',
-      description: '在设备上开启护理提醒和社区互动通知。',
+      description: '接收护理提醒和社区通知。',
     },
     ms: {
-      title: 'Aktifkan Notifikasi Tolak',
-      description: 'Hidupkan peringatan penjagaan dan makluman komuniti pada peranti anda.',
+      title: 'Aktifkan Notifikasi',
+      description: 'Terima peringatan penjagaan dan makluman komuniti.',
     },
   },
   CREATE_PET: {
     en: {
-      title: 'Create Your First Pet Profile',
-      description: 'Add your dog, cat, or furry buddy under Calendar or Gallery.',
+      title: 'Add Your First Pet',
+      description: 'Create a pet profile in My Pets or Calendar.',
     },
     zh: {
-      title: '创建第一只宠物档案',
-      description: '在日历、相册或个人主页添加你的狗狗、猫咪或小宠伙伴。',
+      title: '添加第一只宠物',
+      description: '在“我的宠物”或日历创建宠物档案。',
     },
     ms: {
-      title: 'Cipta Profil Haiwan Pertama Anda',
-      description: 'Tambah anjing, kucing, atau rakan berbulu anda di Kalendar atau Galeri.',
+      title: 'Tambah Haiwan Pertama',
+      description: 'Cipta profil haiwan di Haiwan Saya atau Kalendar.',
     },
   },
   FIRST_PHOTO_POST: {
     en: {
       title: 'Share Your First Post',
-      description: 'Publish your first post to the PetDesk Community feed.',
+      description: 'Publish a post in Community.',
     },
     zh: {
       title: '发布第一条动态',
-      description: '在 PetDesk 社区发布你的第一条动态。',
+      description: '在社区发布一条动态。',
     },
     ms: {
-      title: 'Kongsi Kiriman Pertama Anda',
-      description: 'Terbitkan kiriman pertama anda ke suapan Komuniti PetDesk.',
+      title: 'Kongsi Kiriman Pertama',
+      description: 'Terbitkan kiriman di Komuniti.',
     },
   },
   FIRST_LIKE: {
     en: {
-      title: 'Comment & Like a Community Post',
-      description: 'Leave a comment and tap the heart on a community post to connect with fellow pet parents.',
+      title: 'Comment & Like a Post',
+      description: 'Leave a comment and like a post in Community.',
     },
     zh: {
-      title: '评论并点赞一条社区动态',
-      description: '在社区动态下留言并点赞，与其他宠友互动交流。',
+      title: '评论并点赞动态',
+      description: '在社区动态下留言并点赞。',
     },
     ms: {
-      title: 'Komen & Sukai Kiriman Komuniti',
-      description: 'Tinggalkan komen dan ketik butang hati pada kiriman komuniti untuk berinteraksi dengan pemilik haiwan lain.',
+      title: 'Komen & Sukai Kiriman',
+      description: 'Komen dan sukai satu kiriman di Komuniti.',
     },
   },
 }
@@ -226,30 +226,30 @@ const DAILY_HABIT_TEXT: Record<
 > = {
   CARE_LOG: {
     en: {
-      title: 'Log a Pet Care Entry',
-      description: 'Record a meal, walk, medicine, or care moment in Calendar.',
+      title: 'Log Pet Care',
+      description: 'Log a meal, walk, or medicine in Calendar.',
     },
     zh: {
-      title: '记录一次宠物护理',
-      description: '在日历中记录喂食、遛弯、喂药或日常护理时刻。',
+      title: '记录宠物护理',
+      description: '在日历记录喂食、遛弯或喂药。',
     },
     ms: {
-      title: 'Rekod Log Penjagaan Haiwan',
-      description: 'Catat makanan, bersiar, ubat, atau detik penjagaan di Kalendar.',
+      title: 'Rekod Log Penjagaan',
+      description: 'Catat makanan, jalan atau ubat di Kalendar.',
     },
   },
   REMINDER: {
     en: {
       title: 'Add or Complete a Reminder',
-      description: 'Schedule a new care reminder or check off a due one.',
+      description: 'Schedule a reminder or check one off.',
     },
     zh: {
-      title: '添加或完成一条提醒',
-      description: '创建新的护理提醒，或勾选完成已到期的提醒。',
+      title: '添加或完成提醒',
+      description: '创建新提醒或勾选完成到期提醒。',
     },
     ms: {
-      title: 'Tambah atau Selesaikan Peringatan',
-      description: 'Jadualkan peringatan penjagaan baharu atau tandakan yang telah selesai.',
+      title: 'Tambah atau Selesai Peringatan',
+      description: 'Jadualkan peringatan atau tandakan selesai.',
     },
   },
 }

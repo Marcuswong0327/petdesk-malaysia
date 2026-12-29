@@ -35,19 +35,14 @@ export function RewardsEntryCard({ user }: RewardsEntryCardProps) {
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-[#FFA84C] to-[#F26B21] text-white shadow-xs">
               <Gift className="h-5 w-5" />
             </span>
-            <div className="min-w-0">
-              <div className="flex flex-wrap items-center gap-2">
-                <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
-                  {t('rewardsEntry.title')}
-                </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
-                  <Flame className="h-3 w-3 text-amber-600 dark:text-amber-400" />
-                  {t('rewardsEntry.streak', { count: streak })}
-                </span>
-              </div>
-              <p className="mt-0.5 text-xs text-[var(--color-text-muted)]">
-                {t('rewardsEntry.subtitle')}
-              </p>
+            <div className="flex flex-wrap items-center gap-2 min-w-0">
+              <h2 className="font-heading text-base font-extrabold text-[var(--color-text)]">
+                {t('rewardsEntry.title')}
+              </h2>
+              <span className="inline-flex items-center gap-1 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-extrabold text-amber-800 dark:bg-amber-500/20 dark:text-amber-300">
+                <Flame className="h-3 w-3 text-amber-600 dark:text-amber-400" />
+                {t('rewardsEntry.streak', { count: streak })}
+              </span>
             </div>
           </div>
 

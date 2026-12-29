@@ -56,6 +56,9 @@ const PublicPetGalleryPage = lazy(() =>
 const VaultPage = lazy(() =>
   import('./pages/VaultPage').then((m) => ({ default: m.VaultPage })),
 )
+const PlusPage = lazy(() =>
+  import('./pages/PlusPage').then((m) => ({ default: m.PlusPage })),
+)
 const AdminBroadcastPage = lazy(() =>
   import('./pages/AdminBroadcastPage').then((m) => ({ default: m.AdminBroadcastPage })),
 )
@@ -273,6 +276,14 @@ export default function App() {
           element={
             <ProtectedRoute>
               <VaultPage />
+            </ProtectedRoute>
+          }
+        />
+        <Route
+          path="/plus"
+          element={
+            <ProtectedRoute>
+              <PlusPage />
             </ProtectedRoute>
           }
         />

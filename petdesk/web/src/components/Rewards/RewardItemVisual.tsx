@@ -67,7 +67,7 @@ export function RewardItemVisual({
       >
         <div className="pointer-events-none absolute -right-6 -top-6 h-24 w-24 rounded-full bg-white/10" />
         <div className="pointer-events-none absolute -bottom-8 -left-6 h-24 w-24 rounded-full bg-[#FFD200]/20" />
-        <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[10px] font-extrabold uppercase tracking-wider">
+        <span className="inline-flex items-center gap-1 rounded-full bg-white/20 px-2.5 py-0.5 text-[11px] font-bold">
           <Wallet className="h-3 w-3" />
           Touch &apos;n Go eWallet
         </span>
@@ -75,7 +75,7 @@ export function RewardItemVisual({
           RM 15
         </p>
         <p className="mt-0.5 text-[11px] font-bold text-white/90">
-          Reload PIN e-Voucher · Sent via WhatsApp
+          Reload PIN via WhatsApp
         </p>
       </div>
     )

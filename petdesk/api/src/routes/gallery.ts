@@ -4,6 +4,7 @@ import { prisma } from '../lib/prisma.js'
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
 import { HttpError } from '../lib/errors.js'
 import { decodeCursor, encodeCursor } from '../lib/cursor.js'
+import { resolveActivePlan } from '../lib/billingRules.js'
 import {
   assertGalleryMonthlyQuota,
   FREE_GALLERY_MONTHLY_LIMIT,
@@ -228,7 +229,7 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
         avatarUrl: true,
         isGalleryPublic: true,
         user: {
-          select: { plan: true },
+          select: { plan: true, planExpiresAt: true },
         },
       },
     })
@@ -276,7 +277,8 @@ galleryRouter.get('/', requireAuth, async (req: AuthedRequest, res, next) => {
       countsByMonth[bucket.monthKey] = bucket._count.id
     }
 
-    const plan = resolveEffectiveGalleryPlan(pet.user.plan, req.user!.plan)
+    const ownerActivePlan = resolveActivePlan(pet.user.plan, pet.user.planExpiresAt)
+    const plan = resolveEffectiveGalleryPlan(ownerActivePlan, req.user!.plan)
     res.json({
       pet: {
         id: pet.id,
@@ -336,12 +338,13 @@ galleryRouter.post('/', requireAuth, async (req: AuthedRequest, res, next) => {
 
       const owner =
         lockedPet.user_id === userId
-          ? { plan }
+          ? { plan, planExpiresAt: null }
           : await tx.user.findUnique({
               where: { id: lockedPet.user_id },
-              select: { plan: true },
+              select: { plan: true, planExpiresAt: true },
             })
-      const effectivePlan = resolveEffectiveGalleryPlan(owner?.plan, plan)
+      const ownerActivePlan = resolveActivePlan(owner?.plan, owner?.planExpiresAt)
+      const effectivePlan = resolveEffectiveGalleryPlan(ownerActivePlan, plan)
 
       const existingCount = await tx.galleryPhoto.count({
         where: {
@@ -408,7 +411,7 @@ galleryRouter.patch('/:photoId', requireAuth, async (req: AuthedRequest, res, ne
           caption: true,
           pet: {
             select: {
-              user: { select: { plan: true } },
+              user: { select: { plan: true, planExpiresAt: true } },
             },
           },
         },
@@ -437,7 +440,11 @@ galleryRouter.patch('/:photoId', requireAuth, async (req: AuthedRequest, res, ne
             deletedAt: null,
           },
         })
-        const effectivePlan = resolveEffectiveGalleryPlan(existing.pet.user.plan, plan)
+        const ownerActivePlan = resolveActivePlan(
+          existing.pet.user.plan,
+          existing.pet.user.planExpiresAt,
+        )
+        const effectivePlan = resolveEffectiveGalleryPlan(ownerActivePlan, plan)
         assertGalleryMonthlyQuota(destCount, 1, effectivePlan)
       }
 

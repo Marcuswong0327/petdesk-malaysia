@@ -199,14 +199,9 @@ function GalleryShareSheetInner({ pet, isPublic, onClose }: InnerProps) {
           <div className="flex items-center justify-between gap-3">
             <div className="flex min-w-0 items-center gap-3">
               <PetAvatar pet={pet} size="md" shape="squircle" fallback="emoji" ring={hasCustom} />
-              <div className="min-w-0">
-                <h2 className="truncate font-heading text-base font-extrabold text-[var(--color-text)]">
-                  {t('gallery.shareSheetTitle', { name: pet.name })}
-                </h2>
-                <p className="text-xs text-[var(--color-text-muted)]">
-                  {t('gallery.shareSheetSubtitle', { name: pet.name })}
-                </p>
-              </div>
+              <h2 className="truncate font-heading text-base font-extrabold text-[var(--color-text)]">
+                {t('gallery.shareSheetTitle', { name: pet.name })}
+              </h2>
             </div>
 
             <button
