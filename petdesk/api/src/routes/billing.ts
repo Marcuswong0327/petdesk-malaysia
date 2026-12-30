@@ -1,6 +1,10 @@
 import { Router } from 'express'
 import { requireAuth, type AuthedRequest } from '../middleware/auth.js'
-import { getBillingSummaryForUser, getPlansCatalog } from '../services/billingService.js'
+import { HttpError } from '../lib/errors.js'
+import {
+  getBillingSummaryForUser,
+  getPlansCatalog,
+} from '../services/billingService.js'
 
 export const billingRouter = Router()
 
@@ -15,4 +19,14 @@ billingRouter.get('/me', requireAuth, async (req: AuthedRequest, res, next) => {
   } catch (err) {
     next(err)
   }
+})
+
+billingRouter.post('/payment-requests', requireAuth, (_req: AuthedRequest, _res, next) => {
+  next(
+    new HttpError(
+      503,
+      'Online checkout is coming soon. Please contact the founder on WhatsApp to upgrade.',
+      'CHECKOUT_DISABLED',
+    ),
+  )
 })

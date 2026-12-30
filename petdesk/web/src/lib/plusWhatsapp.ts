@@ -33,32 +33,29 @@ export function buildPlusUpgradeWhatsAppMessage(input: PlusWhatsAppMessageInput)
   if (input.language === 'zh') {
     const planLabel = isYearly ? '年付通行证 (RM 79 / 年)' : '月付通行证 (RM 9.90 / 月)'
     const greeting = input.isRenewal
-      ? '你好 PetDesk，我已通过 DuitNow QR 付款续费 PetDesk Plus。'
-      : '你好 PetDesk，我已通过 DuitNow QR 付款升级 PetDesk Plus。'
+      ? '你好，我想续费 PetDesk Plus。'
+      : '你好，我想提前升级 PetDesk Plus。'
     const lines = [greeting, '', `方案：${planLabel}`]
     if (account) lines.push(`账号：${account}`)
-    lines.push('', '以下是我的付款收据，请帮忙开通，谢谢！')
     return lines.join('\n')
   }
 
   if (input.language === 'ms') {
     const planLabel = isYearly ? 'Pas Tahunan (RM 79 / tahun)' : 'Pas Bulanan (RM 9.90 / bulan)'
     const greeting = input.isRenewal
-      ? 'Hai PetDesk, saya telah bayar melalui DuitNow QR untuk menyambung PetDesk Plus.'
-      : 'Hai PetDesk, saya telah bayar melalui DuitNow QR untuk naik taraf ke PetDesk Plus.'
+      ? 'Hai, saya ingin menyambung pas PetDesk Plus saya.'
+      : 'Hai, saya berminat untuk naik taraf awal ke PetDesk Plus.'
     const lines = [greeting, '', `Pelan: ${planLabel}`]
     if (account) lines.push(`Akaun: ${account}`)
-    lines.push('', 'Saya lampirkan resit bayaran di bawah. Terima kasih!')
     return lines.join('\n')
   }
 
   const planLabel = isYearly ? 'Yearly Pass (RM 79 / year)' : 'Monthly Pass (RM 9.90 / month)'
   const greeting = input.isRenewal
-    ? "Hi PetDesk, I've paid via DuitNow QR to extend PetDesk Plus."
-    : "Hi PetDesk, I've paid via DuitNow QR to upgrade to PetDesk Plus."
+    ? "Hi, I'd like to extend my PetDesk Plus pass."
+    : "Hi, I'm interested in upgrading to PetDesk Plus."
   const lines = [greeting, '', `Plan: ${planLabel}`]
   if (account) lines.push(`Account: ${account}`)
-  lines.push('', 'Attaching my payment receipt below.')
   return lines.join('\n')
 }
 

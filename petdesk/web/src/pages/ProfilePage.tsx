@@ -26,6 +26,7 @@ import { useFeedback } from '../contexts/FeedbackContext'
 import { useQuickAction } from '../contexts/QuickActionContext'
 import { useToast } from '../contexts/ToastContext'
 import { useAdminFeedbackUnreadCount } from '../hooks/useAdminFeedbackUnreadCount'
+import { useAdminPlusPendingCount } from '../hooks/useAdminPlusPendingCount'
 import { api, uploadPhotoFile } from '../lib/api'
 import { preloadImageUrl } from '../lib/imageCompression'
 import {
@@ -49,6 +50,7 @@ export function ProfilePage() {
   const { openFeedback } = useFeedback()
   const { pets } = useQuickAction()
   const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
+  const adminPlusPendingCount = useAdminPlusPendingCount()
   const queryClient = useQueryClient()
   const { showToast } = useToast()
   const { toggleLike, toggleStar, deletePost } = useOptimisticSocialMutations()
@@ -295,6 +297,11 @@ export function ProfilePage() {
                   >
                     <Sparkles className="h-3.5 w-3.5" />
                     Plus Admin
+                    {adminPlusPendingCount > 0 && (
+                      <span className="rounded-full bg-[#ffffff] px-1.5 py-0.2 text-[10px] font-extrabold text-[#E56817]">
+                        {adminPlusPendingCount > 99 ? '99+' : adminPlusPendingCount}
+                      </span>
+                    )}
                   </Link>
                   <Link
                     to="/admin/feedback"

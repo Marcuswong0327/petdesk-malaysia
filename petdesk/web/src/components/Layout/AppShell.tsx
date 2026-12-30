@@ -31,6 +31,7 @@ import { useQuickAction } from '../../contexts/QuickActionContext'
 import { useFeedback } from '../../contexts/FeedbackContext'
 import { useNotifications } from '../../contexts/NotificationContext'
 import { useAdminFeedbackUnreadCount } from '../../hooks/useAdminFeedbackUnreadCount'
+import { useAdminPlusPendingCount } from '../../hooks/useAdminPlusPendingCount'
 import { useDmUnreadCount } from '../../hooks/useDmStream'
 import { normalizeNotificationTargetUrl } from '../../lib/quickActionDeepLink'
 import { appUpdater, MANUAL_RELOAD_COOLDOWN_MS } from '../../lib/appUpdate'
@@ -56,6 +57,7 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
   const { unreadCount, openDrawer, closeDrawer, foregroundToast, dismissForegroundToast } =
     useNotifications()
   const adminFeedbackUnreadCount = useAdminFeedbackUnreadCount()
+  const adminPlusPendingCount = useAdminPlusPendingCount()
   const { totalBadgeCount: dmBadgeCount } = useDmUnreadCount()
   const location = useLocation()
   const navigate = useNavigate()
@@ -343,15 +345,22 @@ export function AppShell({ children, hideMobileNav = false }: AppShellProps) {
                   to="/admin/plus"
                   onClick={(e) => handleNavClick(e, '/admin/plus')}
                   className={({ isActive }) =>
-                    `${NAV_LINK_BASE} ${
+                    `${NAV_LINK_BASE} justify-between ${
                       isActive
                         ? 'bg-[var(--color-primary-soft)] text-[var(--color-primary)]'
                         : 'text-[var(--color-text-soft)] hover:bg-[var(--color-bg)] hover:text-[var(--color-text)]'
                     }`
                   }
                 >
-                  <Sparkles className="h-5 w-5 shrink-0" />
-                  Plus Admin
+                  <span className="flex items-center gap-3">
+                    <Sparkles className="h-5 w-5 shrink-0" />
+                    Plus Admin
+                  </span>
+                  {adminPlusPendingCount > 0 && (
+                    <span className="rounded-full bg-[var(--color-primary)] px-2 py-0.5 text-[11px] font-extrabold text-[#ffffff]">
+                      {adminPlusPendingCount > 99 ? '99+' : adminPlusPendingCount}
+                    </span>
+                  )}
                 </NavLink>
                 <NavLink
                   to="/admin/feedback"
