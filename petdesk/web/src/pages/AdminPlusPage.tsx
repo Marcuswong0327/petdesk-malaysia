@@ -61,7 +61,7 @@ export function AdminPlusPage() {
   const { showToast } = useToast()
   const queryClient = useQueryClient()
 
-  const [activeTab, setActiveTab] = useState<'approvals' | 'users'>('approvals')
+  const [activeTab, setActiveTab] = useState<'approvals' | 'users'>('users')
   const [requestStatusFilter, setRequestStatusFilter] = useState<'ALL' | PaymentRequestStatus>(
     'PENDING',
   )

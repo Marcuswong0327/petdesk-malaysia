@@ -16,8 +16,8 @@ describe('plusWhatsapp helpers', () => {
 
     expect(url.startsWith(`https://wa.me/${DEFAULT_PLUS_WHATSAPP_PHONE}?text=`)).toBe(true)
     const decoded = decodeURIComponent(url.split('?text=')[1] ?? '')
-    expect(decoded).toContain('DuitNow QR')
-    expect(decoded).toContain('upgrade to PetDesk Plus')
+    expect(decoded).not.toContain('DuitNow')
+    expect(decoded).toContain('upgrading to PetDesk Plus')
     expect(decoded).toContain('Yearly Pass (RM 79 / year)')
     expect(decoded).toContain('Marcus Wong (marcus@example.com)')
   })
@@ -31,7 +31,7 @@ describe('plusWhatsapp helpers', () => {
       referralCode: 'AINA88',
     })
 
-    expect(msg).toContain('extend PetDesk Plus')
+    expect(msg).toContain('extend my PetDesk Plus pass')
     expect(msg).toContain('Monthly Pass (RM 9.90 / month)')
     expect(msg).toContain('Aina (Code: AINA88)')
   })
@@ -53,7 +53,7 @@ describe('plusWhatsapp helpers', () => {
       displayName: 'Siti',
       email: 'siti@example.com',
     })
-    expect(ms).toContain('naik taraf ke PetDesk Plus')
+    expect(ms).toContain('naik taraf awal ke PetDesk Plus')
     expect(ms).toContain('RM 9.90')
     expect(ms).toContain('Siti (siti@example.com)')
   })

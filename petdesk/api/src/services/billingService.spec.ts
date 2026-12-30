@@ -60,10 +60,10 @@ describe('billingService', () => {
     )
   })
 
-  it('returns plans catalog with WhatsApp phone and checkout enabled', () => {
+  it('returns plans catalog with WhatsApp phone and checkout disabled', () => {
     const catalog = getPlansCatalog()
     expect(catalog.currency).toBe('MYR')
-    expect(catalog.checkoutEnabled).toBe(true)
+    expect(catalog.checkoutEnabled).toBe(false)
     expect(catalog.whatsappPhone).toBe('601116190327')
     expect(catalog.plans.MONTHLY.amountCents).toBe(990)
     expect(catalog.plans.YEARLY.amountCents).toBe(7900)

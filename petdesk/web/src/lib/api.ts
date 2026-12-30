@@ -1845,16 +1845,6 @@ export const api = {
   // PetDesk Plus Billing
   getBillingSummary: () => requestJson<BillingSummaryResponse>('/api/billing/me'),
 
-  submitPlusPaymentRequest: (body: {
-    interval: BillingInterval
-    receipt: { objectKey: string; url: string }
-    note?: string | null
-  }) =>
-    requestJson<{ request: UserPaymentRequestItem }>('/api/billing/payment-requests', {
-      method: 'POST',
-      body: JSON.stringify(body),
-    }),
-
   getAdminPlusPendingCount: () =>
     requestJson<{ pendingCount: number }>('/api/admin/plus/pending-count'),
 

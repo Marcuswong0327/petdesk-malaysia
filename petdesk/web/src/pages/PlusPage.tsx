@@ -1,6 +1,5 @@
 import { useState } from 'react'
 import {
-  AlertCircle,
   BellRing,
   Check,
   CheckCircle2,
@@ -8,7 +7,6 @@ import {
   Images,
   MessageCircle,
   PawPrint,
-  QrCode,
   ShieldCheck,
   Sparkles,
   Stethoscope,
@@ -17,9 +15,10 @@ import {
 } from 'lucide-react'
 import { useQuery } from '@tanstack/react-query'
 import { api, type BillingInterval } from '../lib/api'
+import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
 import { AppShell } from '../components/Layout/AppShell'
-import { DuitNowCheckoutSheet } from '../components/Billing/DuitNowCheckoutSheet'
+import { buildPlusUpgradeWhatsAppUrl } from '../lib/plusWhatsapp'
 
 function formatDate(iso: string, language: string): string {
   const date = new Date(iso)
@@ -33,9 +32,9 @@ function formatDate(iso: string, language: string): string {
 }
 
 export function PlusPage() {
+  const { user } = useAuth()
   const { language, t } = useLanguage()
   const [selectedInterval, setSelectedInterval] = useState<BillingInterval>('YEARLY')
-  const [qrSheetOpen, setQrSheetOpen] = useState(false)
 
   const billingQuery = useQuery({
     queryKey: ['billing', 'me'],
@@ -45,20 +44,17 @@ export function PlusPage() {
 
   const subscription = billingQuery.data?.subscription
   const isPlus = Boolean(subscription?.isPlus)
-  const paymentRequests = billingQuery.data?.paymentRequests ?? []
-  const pendingRequest = paymentRequests.find((r) => r.status === 'PENDING') ?? null
-  const latestRejected =
-    !pendingRequest && !isPlus && paymentRequests[0]?.status === 'REJECTED'
-      ? paymentRequests[0]
-      : null
 
-  const ctaLabel = isPlus
-    ? selectedInterval === 'YEARLY'
-      ? t('plus.ctaDuitNowExtendYearly')
-      : t('plus.ctaDuitNowExtendMonthly')
-    : selectedInterval === 'YEARLY'
-      ? t('plus.ctaDuitNowYearly')
-      : t('plus.ctaDuitNowMonthly')
+  const founderWhatsappUrl = buildPlusUpgradeWhatsAppUrl({
+    interval: selectedInterval,
+    isRenewal: isPlus,
+    language,
+    displayName: user?.displayName,
+    email: user?.email,
+    userId: user?.id,
+    referralCode: user?.referralCode,
+    phone: billingQuery.data?.catalog.whatsappPhone,
+  })
 
   const featureRows = [
     {
@@ -149,50 +145,6 @@ export function PlusPage() {
               )}
             </div>
           )}
-
-          {pendingRequest && (
-            <div className="mt-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-200 bg-amber-50/90 px-4 py-3 dark:border-amber-500/30 dark:bg-amber-500/15">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <Clock className="h-5 w-5 shrink-0 text-amber-600 dark:text-amber-300" />
-                <div className="min-w-0">
-                  <p className="font-heading text-sm font-extrabold text-amber-950 dark:text-amber-200">
-                    {t('plus.pendingReviewTitle')}
-                  </p>
-                  <p className="text-xs text-amber-800 dark:text-amber-200/90">
-                    {pendingRequest.interval === 'YEARLY'
-                      ? `${t('plus.yearlyName')} (RM 79)`
-                      : `${t('plus.monthlyName')} (RM 9.90)`}
-                  </p>
-                </div>
-              </div>
-              <a
-                href={pendingRequest.receiptUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="shrink-0 overflow-hidden rounded-xl border border-amber-200 bg-[#ffffff] dark:border-amber-500/30"
-              >
-                <img
-                  src={pendingRequest.receiptUrl}
-                  alt={t('plus.receiptAlt')}
-                  className="h-11 w-11 object-cover"
-                />
-              </a>
-            </div>
-          )}
-
-          {latestRejected && (
-            <div className="mt-4 flex items-start gap-2.5 rounded-2xl border border-red-200 bg-red-50/90 px-4 py-3 dark:border-red-500/30 dark:bg-red-500/15">
-              <AlertCircle className="mt-0.5 h-4.5 w-4.5 shrink-0 text-red-600 dark:text-red-300" />
-              <div className="min-w-0">
-                <p className="font-heading text-sm font-extrabold text-red-900 dark:text-red-200">
-                  {t('plus.rejectedReviewTitle')}
-                </p>
-                <p className="text-xs text-red-700 dark:text-red-200/90">
-                  {latestRejected.adminNote || t('plus.rejectedReviewBody')}
-                </p>
-              </div>
-            </div>
-          )}
         </section>
 
         {/* Plan Selector: Yearly vs Monthly */}
@@ -268,19 +220,33 @@ export function PlusPage() {
             </button>
           </div>
 
-          {/* DuitNow QR Checkout CTA */}
+          {/* Checkout Coming Soon Status */}
           <button
             type="button"
-            onClick={() => setQrSheetOpen(true)}
-            className="petdesk-pill motion-press mt-4 flex w-full items-center justify-center gap-2 bg-gradient-to-r from-[#F5842B] to-[#E56817] px-5 py-3.5 text-sm font-extrabold text-[#ffffff] shadow-sm transition hover:brightness-105 cursor-pointer"
+            disabled
+            className="petdesk-pill mt-4 flex w-full items-center justify-center gap-2 border border-[var(--color-border)] bg-[var(--color-cream-soft)] px-5 py-3 text-sm font-extrabold text-[var(--color-text-muted)] cursor-not-allowed"
           >
-            <QrCode className="h-4.5 w-4.5 shrink-0" />
-            <span>{ctaLabel}</span>
+            <Clock className="h-4 w-4 shrink-0" />
+            <span>{t('plus.comingSoonCta')}</span>
           </button>
 
-          <p className="mt-2.5 text-center text-xs font-medium text-[var(--color-text-soft)]">
-            {t('plus.whatsappPaymentNote')}
-          </p>
+          {/* Direct Founder WhatsApp Contact for Early Upgrade */}
+          <div className="mt-3 rounded-2xl border border-[var(--color-divider)] bg-[var(--color-cream-soft)] p-3.5 text-center">
+            <p className="text-xs font-medium text-[var(--color-text-soft)]">
+              {t('plus.founderContactNote')}
+            </p>
+            <a
+              href={founderWhatsappUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="petdesk-pill motion-press mt-2.5 inline-flex w-full items-center justify-center gap-2 bg-[#25D366] px-5 py-3 text-sm font-extrabold text-[#ffffff] shadow-xs transition hover:bg-[#1FB858] cursor-pointer"
+            >
+              <MessageCircle className="h-4.5 w-4.5 shrink-0" />
+              <span>
+                {isPlus ? t('plus.founderRenewCta') : t('plus.founderContactCta')}
+              </span>
+            </a>
+          </div>
 
           {/* Reassurance Row */}
           <div className="mt-3 flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 text-[11px] font-medium text-[var(--color-text-muted)]">
@@ -334,14 +300,6 @@ export function PlusPage() {
           </div>
         </section>
       </div>
-
-      <DuitNowCheckoutSheet
-        open={qrSheetOpen}
-        interval={selectedInterval}
-        isRenewal={isPlus}
-        whatsappPhone={billingQuery.data?.catalog.whatsappPhone}
-        onClose={() => setQrSheetOpen(false)}
-      />
     </AppShell>
   )
 }

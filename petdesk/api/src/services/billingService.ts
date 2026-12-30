@@ -20,7 +20,7 @@ import { createAndPushNotifications } from './notificationService.js'
 export function getPlansCatalog() {
   return {
     currency: 'MYR' as const,
-    checkoutEnabled: true,
+    checkoutEnabled: false,
     whatsappPhone: WHATSAPP_ADMIN_PHONE,
     plans: {
       MONTHLY: PLUS_PLANS.MONTHLY,

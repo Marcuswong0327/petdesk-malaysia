@@ -44,8 +44,7 @@ function isImmutableStaticAsset(pathname) {
   return (
     pathname.startsWith('/assets/') ||
     pathname.startsWith('/icons/') ||
-    pathname.startsWith('/rewards/') ||
-    pathname === '/duitnow-plus-qr.png'
+    pathname.startsWith('/rewards/')
   )
 }
 
