@@ -1,5 +1,13 @@
 import type { PetItem } from './api'
 
+export type ComposerMode = 'free' | 'guided'
+
+export const DEFAULT_COMPOSER_MODE: ComposerMode = 'free'
+
+export function getDefaultComposerMode(): ComposerMode {
+  return DEFAULT_COMPOSER_MODE
+}
+
 export interface FirstPostLines {
   intro: string
   moment: string

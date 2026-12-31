@@ -147,7 +147,7 @@ export function AdminBroadcastPage() {
   const { user } = useAuth()
   const queryClient = useQueryClient()
 
-  const [templatePhase, setTemplatePhase] = useState<BroadcastTemplatePhase>('habit')
+  const [templatePhase, setTemplatePhase] = useState<BroadcastTemplatePhase>('community')
   const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null)
   const [activeLocale, setActiveLocale] = useState<BroadcastLocale>('en')
   const [category, setCategory] = useState<BroadcastCategory>('NEWS')
