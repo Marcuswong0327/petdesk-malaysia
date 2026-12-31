@@ -1,6 +1,6 @@
 /* PetDesk Standalone PWA Push & App-Shell Cache Service Worker (FCM Web Push compatible) */
 
-const STATIC_CACHE = 'petdesk-static-v1'
+const STATIC_CACHE = 'petdesk-static-v2'
 const SHELL_CACHE = 'petdesk-shell-v1'
 const ACTIVE_CACHES = new Set([STATIC_CACHE, SHELL_CACHE])
 const SHELL_CACHE_KEY = '/'
