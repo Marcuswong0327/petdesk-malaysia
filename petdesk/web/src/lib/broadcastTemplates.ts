@@ -57,6 +57,13 @@ export const BROADCAST_DESTINATIONS: readonly BroadcastDestinationPreset[] = [
     hint: 'Opens Malaysia pet parents feed for photos & Q&A',
   },
   {
+    id: 'compose',
+    label: 'New Community Post',
+    shortBadge: 'New Post',
+    url: '/feed?compose=1',
+    hint: 'Opens Community & pulls up the Write freely post composer',
+  },
+  {
     id: 'gallery',
     label: 'Growth Gallery',
     shortBadge: 'Gallery',
@@ -157,6 +164,28 @@ export const BROADCAST_TEMPLATES: readonly BroadcastTemplate[] = [
   },
 
   // Phase 2: Graduate habitual users into Community photos & Q&A
+  {
+    id: 'nye-2026-fireworks-celebrate',
+    phase: 'community',
+    name: 'NYE 2026 Fireworks Safety & Countdown Share',
+    recommendedTimeMyt: 'Best: 31 Dec 6:00–9:00 PM MYT',
+    category: 'NEWS',
+    targetUrl: '/feed?compose=1',
+    copy: {
+      en: {
+        title: 'Last day of 2026! Keep pets safe tonight 🎆',
+        body: "Lots of fireworks tonight, so keep your pets cosy indoors. Share how you're celebrating into 2027 in Community!",
+      },
+      zh: {
+        title: '2026 最后一天！今晚记得安抚毛孩 🎆',
+        body: '今晚烟花很多，记得关好门窗陪伴毛孩。也欢迎到社区发帖分享你们怎么一起跨年迎 2027！',
+      },
+      ms: {
+        title: 'Hari terakhir 2026! Jaga haiwan malam ini 🎆',
+        body: 'Banyak bunga api malam ini, pastikan haiwan anda selesa di dalam rumah. Kongsi sambutan 2027 anda di Komuniti!',
+      },
+    },
+  },
   {
     id: 'phase2-weekend-photo',
     phase: 'community',

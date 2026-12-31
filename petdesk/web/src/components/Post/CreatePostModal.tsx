@@ -12,7 +12,9 @@ import {
   assembleFirstPostCaption,
   buildPetIntroLine,
   countFilledFirstPostLines,
+  getDefaultComposerMode,
   isEligibleForFirstPostGuide,
+  type ComposerMode,
 } from '../../lib/firstPostComposer'
 import type { TranslationKey } from '../../i18n'
 
@@ -26,8 +28,6 @@ interface PendingPhoto {
   file: File
   previewUrl: string
 }
-
-type ComposerMode = 'guided' | 'free'
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp'])
 const MAX_PHOTOS = 6
@@ -61,7 +61,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
 
   const isFirstPost = isEligibleForFirstPostGuide(user?.postsCount)
 
-  const [composerMode, setComposerMode] = useState<ComposerMode>('guided')
+  const [composerMode, setComposerMode] = useState<ComposerMode>(() => getDefaultComposerMode())
   const [content, setContent] = useState('')
   const [selectedPetId, setSelectedPetId] = useState<string | null>(null)
   const [introDraft, setIntroDraft] = useState<string | null>(null)
@@ -227,7 +227,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
     setIntroDraft(null)
     setMoment('')
     setQuestion('')
-    setComposerMode('guided')
+    setComposerMode(getDefaultComposerMode())
     setPhotos([])
     setErrorMsg(null)
     requestClose()
@@ -264,17 +264,22 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
         {/* Sticky Drag Handle + Modal Header */}
         <div
           data-sheet-drag-handle
-          className="shrink-0 touch-none select-none border-b border-[var(--color-divider)] px-5 pt-3.5 pb-3"
+          className="relative shrink-0 touch-none select-none overflow-hidden border-b border-[var(--color-divider)] bg-gradient-to-r from-[#FFF9EE] via-[var(--color-surface)] to-[#FFF4E8] px-5 pt-3.5 pb-3 dark:from-[#292017] dark:via-[var(--color-surface)] dark:to-[#241B19]"
         >
           <div className="mx-auto mb-2.5 h-1 w-10 rounded-full bg-[var(--color-border)] sm:hidden" />
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0">
-              {isFirstPost && (
-                <span className="mb-1 inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-300">
+              <div className="mb-1 flex flex-wrap items-center gap-1.5">
+                <span className="inline-flex items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 text-[11px] font-extrabold text-amber-900 dark:border-amber-500/35 dark:bg-amber-500/20 dark:text-amber-300">
                   <Sparkles className="h-2.5 w-2.5" />
-                  {t('post.firstPostBadge')}
+                  {t('newYear2027.title')}
                 </span>
-              )}
+                {isFirstPost && (
+                  <span className="inline-flex items-center gap-1 rounded-full border border-orange-200 bg-orange-50 px-2 py-0.5 text-[11px] font-bold text-orange-700 dark:border-orange-500/30 dark:bg-orange-500/15 dark:text-orange-300">
+                    {t('post.firstPostBadge')}
+                  </span>
+                )}
+              </div>
               <h2
                 id="create-post-modal-title"
                 className="font-heading text-lg font-bold text-[var(--color-text)]"
@@ -303,19 +308,6 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
               <button
                 type="button"
                 role="tab"
-                aria-selected={effectiveMode === 'guided'}
-                onClick={() => handleSwitchMode('guided')}
-                className={`motion-press rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
-                  effectiveMode === 'guided'
-                    ? 'bg-[var(--color-primary)] text-[#ffffff] shadow-xs'
-                    : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
-                }`}
-              >
-                {t('post.firstPostModeGuided')}
-              </button>
-              <button
-                type="button"
-                role="tab"
                 aria-selected={effectiveMode === 'free'}
                 onClick={() => handleSwitchMode('free')}
                 className={`motion-press rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
@@ -325,6 +317,19 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
                 }`}
               >
                 {t('post.firstPostModeFree')}
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={effectiveMode === 'guided'}
+                onClick={() => handleSwitchMode('guided')}
+                className={`motion-press rounded-xl px-3 py-1.5 text-xs font-bold cursor-pointer ${
+                  effectiveMode === 'guided'
+                    ? 'bg-[var(--color-primary)] text-[#ffffff] shadow-xs'
+                    : 'text-[var(--color-text-soft)] hover:text-[var(--color-text)]'
+                }`}
+              >
+                {t('post.firstPostModeGuided')}
               </button>
             </div>
           )}
@@ -337,9 +342,9 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
               key={effectiveMode}
               className={
                 isFirstPost
-                  ? effectiveMode === 'guided'
-                    ? 'motion-step-back space-y-3.5'
-                    : 'motion-step-forward space-y-4'
+                  ? effectiveMode === 'free'
+                    ? 'motion-step-back space-y-4'
+                    : 'motion-step-forward space-y-3.5'
                   : 'space-y-4'
               }
             >
@@ -585,9 +590,9 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
                   />
 
                   {/* Quick-tap caption ideas */}
-                  <div className="space-y-1.5">
-                    <p className="flex items-center gap-1 text-[11px] font-semibold text-[var(--color-text-muted)]">
-                      <Sparkles className="h-3 w-3 text-[var(--color-primary)]" />
+                  <div className="space-y-2 rounded-2xl border border-amber-200/80 bg-gradient-to-br from-[#FFF9EE] to-[#FFFDF8] p-3 dark:border-amber-500/25 dark:from-[#282017] dark:to-[#221C18]">
+                    <p className="flex items-center gap-1.5 text-[11px] font-bold text-amber-900 dark:text-amber-300">
+                      <Sparkles className="h-3.5 w-3.5 text-[var(--color-primary)]" />
                       {t('post.captionIdeasPrompt')}
                     </p>
                     <div className="flex flex-wrap gap-1.5">
@@ -603,7 +608,7 @@ export function CreatePostModal({ open, onClose }: CreatePostModalProps) {
                               )
                               textareaRef.current?.focus()
                             }}
-                            className="motion-press petdesk-pill border border-[var(--color-divider)] bg-[var(--color-cream-soft)] px-2.5 py-1 text-[11px] font-semibold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] cursor-pointer"
+                            className="motion-press petdesk-pill border border-amber-300/70 bg-[var(--color-surface)] px-3 py-1 text-[11px] font-semibold text-[var(--color-text-soft)] hover:border-[var(--color-primary)] hover:text-[var(--color-primary)] dark:border-amber-500/30 dark:bg-[#2F2620] dark:text-[var(--color-text)] cursor-pointer"
                           >
                             {promptText}
                           </button>

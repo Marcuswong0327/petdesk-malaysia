@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest'
-import { parseBroadcastEmailInput } from './broadcastTemplates'
+import {
+  BROADCAST_DESTINATIONS,
+  BROADCAST_TEMPLATES,
+  getDestinationBadgeForUrl,
+  parseBroadcastEmailInput,
+} from './broadcastTemplates'
 
 describe('parseBroadcastEmailInput', () => {
   it('parses comma, space, semicolon, and newline separated emails and separates invalid tokens', () => {
@@ -21,5 +26,27 @@ describe('parseBroadcastEmailInput', () => {
     const res = parseBroadcastEmailInput(raw, [], 5)
     expect(res.validEmails).toHaveLength(5)
     expect(res.truncatedCount).toBe(5)
+  })
+})
+
+describe('BROADCAST_TEMPLATES & BROADCAST_DESTINATIONS', () => {
+  it('includes the NYE 2026 fireworks safety & celebration template with EN, ZH, and MS copy within API limits', () => {
+    const nye = BROADCAST_TEMPLATES.find((tpl) => tpl.id === 'nye-2026-fireworks-celebrate')
+    expect(nye).toBeDefined()
+    expect(nye?.targetUrl).toBe('/feed?compose=1')
+    expect(getDestinationBadgeForUrl('/feed?compose=1')).toBe('New Post')
+
+    for (const tpl of BROADCAST_TEMPLATES) {
+      expect(tpl.targetUrl.startsWith('/')).toBe(true)
+      for (const locale of ['en', 'zh', 'ms'] as const) {
+        const copy = tpl.copy[locale]
+        expect(copy.title.trim().length, `${tpl.id} ${locale} title min`).toBeGreaterThanOrEqual(2)
+        expect(copy.title.trim().length, `${tpl.id} ${locale} title max`).toBeLessThanOrEqual(80)
+        expect(copy.body.trim().length, `${tpl.id} ${locale} body min`).toBeGreaterThanOrEqual(2)
+        expect(copy.body.trim().length, `${tpl.id} ${locale} body max`).toBeLessThanOrEqual(240)
+      }
+    }
+
+    expect(BROADCAST_DESTINATIONS.some((d) => d.url === '/feed?compose=1')).toBe(true)
   })
 })

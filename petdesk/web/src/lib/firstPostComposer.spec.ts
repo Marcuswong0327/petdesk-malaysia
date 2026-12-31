@@ -3,10 +3,17 @@ import {
   assembleFirstPostCaption,
   buildPetIntroLine,
   countFilledFirstPostLines,
+  getDefaultComposerMode,
   isEligibleForFirstPostGuide,
 } from './firstPostComposer'
 
 describe('firstPostComposer', () => {
+  describe('getDefaultComposerMode', () => {
+    it('defaults the community post composer to Write freely mode', () => {
+      expect(getDefaultComposerMode()).toBe('free')
+    })
+  })
+
   describe('isEligibleForFirstPostGuide', () => {
     it('returns true only when postsCount is strictly 0', () => {
       expect(isEligibleForFirstPostGuide(0)).toBe(true)

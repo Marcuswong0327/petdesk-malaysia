@@ -291,6 +291,39 @@
   animation: pd-loading-dot 1.15s var(--ease-sheet) infinite;
 }
 
+/* Festive Happy New Year 2027 subtle GPU-only sparkle & firework motion */
+@keyframes pd-ny-twinkle {
+  0%,
+  100% {
+    transform: scale(0.82) rotate(0deg);
+    opacity: 0.45;
+  }
+  50% {
+    transform: scale(1.12) rotate(12deg);
+    opacity: 1;
+  }
+}
+
+@keyframes pd-ny-burst {
+  0%,
+  100% {
+    transform: scale(0.92);
+    opacity: 0.55;
+  }
+  50% {
+    transform: scale(1.06);
+    opacity: 0.95;
+  }
+}
+
+.motion-ny-twinkle {
+  animation: pd-ny-twinkle 2.8s ease-in-out infinite;
+}
+
+.motion-ny-burst {
+  animation: pd-ny-burst 3.4s ease-in-out infinite;
+}
+
 @media (prefers-reduced-motion: reduce) {
   .motion-backdrop-enter,
   .motion-backdrop-exit,
@@ -310,7 +343,9 @@
   .motion-pet-shadow,
   .motion-pet-aura,
   .motion-pet-sparkle,
-  .motion-loading-dot {
+  .motion-loading-dot,
+  .motion-ny-twinkle,
+  .motion-ny-burst {
     animation: none !important;
   }
 

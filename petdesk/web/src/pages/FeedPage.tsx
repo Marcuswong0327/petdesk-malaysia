@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
-import { Bell, Loader2, MessageSquarePlus, Search, X } from 'lucide-react'
+import { Bell, Loader2, MessageSquarePlus, Search, Sparkles, X } from 'lucide-react'
 import { useInfiniteQuery } from '@tanstack/react-query'
 import { useAuth } from '../contexts/AuthContext'
 import { useLanguage } from '../contexts/LanguageContext'
@@ -12,6 +12,7 @@ import { shouldAutoPollFeed } from '../lib/pullToRefresh'
 import { useOptimisticSocialMutations } from '../hooks/useOptimisticSocialMutations'
 import { AppShell } from '../components/Layout/AppShell'
 import { DashboardCard } from '../components/Feed/DashboardCard'
+import { NewYear2027Banner } from '../components/Feed/NewYear2027Banner'
 import { StarterQuestsBanner } from '../components/Feed/StarterQuestsBanner'
 import { ReferralCodeNudge } from '../components/Feed/ReferralCodeNudge'
 import { PostCard } from '../components/Feed/PostCard'
@@ -104,9 +105,15 @@ export function FeedPage() {
           {searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}
         </button>
 
-        <h1 className="truncate font-heading text-lg font-extrabold text-[var(--color-text)]">
-          {t('nav.community')}
-        </h1>
+        <div className="flex min-w-0 items-center gap-1.5">
+          <h1 className="truncate font-heading text-lg font-extrabold text-[var(--color-text)]">
+            {t('nav.community')}
+          </h1>
+          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-amber-300/80 bg-amber-100/80 px-2 py-0.5 text-[10px] font-extrabold text-amber-900 dark:border-amber-500/35 dark:bg-amber-500/20 dark:text-amber-300">
+            <Sparkles className="motion-ny-twinkle h-2.5 w-2.5" />
+            {t('newYear2027.badge')}
+          </span>
+        </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2">
           <button
@@ -152,6 +159,9 @@ export function FeedPage() {
           </button>
         </form>
       )}
+
+      {/* Festive Happy New Year 2027 Banner */}
+      {user && <NewYear2027Banner onOpenCompose={() => setComposeOpen(true)} />}
 
       {/* Compact Personal Dashboard Card */}
       {user && (
